@@ -155,7 +155,7 @@ npm run make         # 打包 .app / .zip / .dmg（含 Swift 点击执行器）
 - 经由 Codex 的每一步至少约 5 秒（Codex 每轮的固定开销，S11 实测 8–14 秒）；快速点击通道约 2 秒，但只适合画面里一眼可见的单个目标。
 - 静默操作需要给本应用"辅助功能"权限（本系统上叫 Privacy & Security → System & App Protection Override）；Electron 应用默认没有辅助功能名单，只能走 GPT-Live 念坐标。
 - 静默操作执行后还不读应用状态确认结果；Skydive 里打字的请求还不走静默操作。
-- 2026-12-23 起，Codex 那条路读不到 `node_repl`（单独启动 `codex app-server` 也一样，原因未查实），Skydive 的复杂操作暂时做不了；简单操作走静默操作，不受影响。
+- Codex 在不存在的工作目录里起不来 `node_repl`（computer use 就没有工具）；Skydive 线程因此在工作区不存在时改用主目录。普通模式的工作区被删时，任务会提示"工作目录不存在"，请重新选择。
 - “移动鼠标即暂停”暂时分不清是你还是工具在移动指针，默认关闭。
 - OpenAI 在 GPT-Live-1.2 新增了普通话音色 `tanyang`、`bailin`，但 Azure 部署目前不接受（2026-12-22 实测 HTTP 400），所以列表里没有；实时视频里的小字和数字可能看错，精确值以截图 / Codex 为准。
 - Azure S0 档位约每分钟 10 次新建实时会话。

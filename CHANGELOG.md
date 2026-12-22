@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1.1 (2026-12-23)
+
+### Fixed
+- Skydive's Codex executor lost its computer-use tools ("当前会话未提供 node_repl 的 js 工具") when the
+  workspace directory had been deleted: Codex cannot start `node_repl` in a missing working directory.
+  The Skydive thread now falls back to the home directory; failed MCP servers are logged (`codex.mcp.failed`).
+
 ## 0.2.1.0 (2026-12-23)
 
 ### Added
