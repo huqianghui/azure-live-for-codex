@@ -3,7 +3,8 @@
 // accessibility list, the user's setting, and whether the app can click at all. The only judgement
 // left to a model is the user's intent, and the model may only pick from `allowed`.
 //
-//   click       gpt-realtime names the elements to press (from the accessibility list); the app presses
+//   click       gpt-realtime lists the steps: elements to press (from the accessibility list), text to
+//               type, keys; the app performs them on the elements themselves, never by screen position
 //   liveCoords  GPT-Live says where to click in the shared frame; the app clicks there
 //   codex       hand the request to Codex (files, commands, multi-app or judgement-heavy work)
 //   answer      not an action: GPT-Live just answers
@@ -22,6 +23,8 @@ export interface RouteInput {
   sharing: "none" | "camera" | "window" | "desktop";
   /** Pressable elements with a name in the frontmost app, or null when it could not be read. */
   axElements: number | null;
+  /** The focused element accepts typing (a document, a text field): text can be entered without a list. */
+  axEditable?: boolean;
   /** The user's Skydive routing setting. */
   setting: RouteSetting;
   /** The app can act by itself: fast click on, executor built, Accessibility granted. */
@@ -56,13 +59,14 @@ export function route(r: RouteInput): Route {
   if (r.setting === "codex") return done(["codex"], "设置为总是交给 Codex");
 
   const screen = r.sharing === "window" || r.sharing === "desktop";
-  const axOk = r.axElements !== null && r.axElements >= MIN_AX_ELEMENTS;
+  const axOk = (r.axElements !== null && r.axElements >= MIN_AX_ELEMENTS) || Boolean(r.axEditable);
   const coords = r.canAct && screen;
 
   if (r.setting === "auto" && r.realtime && r.canAct && axOk) {
     // Named elements: gpt-realtime picks silently. Unnamed visible targets can still go to GPT-Live.
     const allowed: RouteOption[] = coords ? ["click", "liveCoords", "codex", "answer"] : ["click", "codex", "answer"];
-    return done(allowed, "当前应用有辅助功能名单：静默点击", "realtime");
+    const why = r.axElements !== null && r.axElements >= MIN_AX_ELEMENTS ? "当前应用有辅助功能名单：静默操作" : "焦点在可输入的位置：静默输入";
+    return done(allowed, why, "realtime");
   }
   if (coords) {
     const why =
@@ -83,12 +87,25 @@ export function route(r: RouteInput): Route {
 const TOOL: Record<Exclude<RouteOption, "answer">, object> = {
   click: {
     type: "function",
-    name: "click",
-    description: "按顺序按下界面元素。只用于给出的元素名单里有的元素。",
+    name: "act",
+    description: "按顺序操作界面：按下名单里的元素、在当前焦点输入文字、按回车等按键。只用于名单里有的元素。",
     parameters: {
       type: "object",
-      properties: { targets: { type: "array", items: { type: "string" }, description: "元素名，必须取自名单" } },
-      required: ["targets"],
+      properties: {
+        steps: {
+          type: "array",
+          description: "依次执行的步骤",
+          items: {
+            type: "object",
+            properties: {
+              press: { type: "string", description: "要按下的元素名，必须取自名单" },
+              type: { type: "string", description: "要输入的文字" },
+              key: { type: "string", enum: ["return", "tab", "escape"] },
+            },
+          },
+        },
+      },
+      required: ["steps"],
     },
   },
   liveCoords: {
@@ -117,8 +134,10 @@ export function realtimeTools(rt: Route): object[] {
   return rt.allowed.map((o) => (o === "answer" ? ANSWER_TOOL : TOOL[o]));
 }
 
+export type Step = { press: string } | { type: string } | { key: "return" | "tab" | "escape" };
+
 export type RealtimeDecision =
-  | { kind: "click"; targets: string[] }
+  | { kind: "click"; steps: Step[] }
   | { kind: "liveCoords"; what: string }
   | { kind: "codex"; reason: string }
   | { kind: "answer" }
@@ -132,21 +151,28 @@ export function decide(rt: Route, call: { name: string; arguments: string }): Re
   } catch {
     return { kind: "invalid", why: "参数不是 JSON" };
   }
-  const byName: Record<string, RouteOption> = { click: "click", point_visually: "liveCoords", handoff: "codex", not_an_action: "answer" };
+  const byName: Record<string, RouteOption> = { act: "click", point_visually: "liveCoords", handoff: "codex", not_an_action: "answer" };
   const opt = byName[call.name];
   if (!opt || !rt.allowed.includes(opt)) return { kind: "invalid", why: `不允许的选项：${call.name}` };
   if (opt === "click") {
-    const t = Array.isArray(args.targets) ? args.targets.filter((x): x is string => typeof x === "string") : [];
-    return t.length ? { kind: "click", targets: t } : { kind: "invalid", why: "没有给出要点的元素" };
+    const raw = Array.isArray(args.steps) ? (args.steps as Record<string, unknown>[]) : [];
+    const steps: Step[] = [];
+    for (const x of raw) {
+      if (typeof x?.press === "string" && x.press) steps.push({ press: x.press });
+      else if (typeof x?.type === "string" && x.type) steps.push({ type: x.type });
+      else if (x?.key === "return" || x?.key === "tab" || x?.key === "escape") steps.push({ key: x.key });
+      else return { kind: "invalid", why: "步骤格式不对" };
+    }
+    return steps.length ? { kind: "click", steps } : { kind: "invalid", why: "没有给出步骤" };
   }
   if (opt === "liveCoords") return { kind: "liveCoords", what: String(args.what ?? "") };
   if (opt === "codex") return { kind: "codex", reason: String(args.reason ?? "") };
   return { kind: "answer" };
 }
 
-/** Every target must be in the accessibility list; otherwise nothing is pressed. */
-export function checkClick(targets: string[], names: string[]): { ok: true } | { ok: false; unknown: string[] } {
+/** Every element to press must be in the accessibility list; otherwise no step runs. */
+export function checkClick(steps: Step[], names: string[]): { ok: true } | { ok: false; unknown: string[] } {
   const known = new Set(names);
-  const unknown = targets.filter((t) => !known.has(t));
+  const unknown = steps.flatMap((s) => ("press" in s && !known.has(s.press) ? [s.press] : []));
   return unknown.length ? { ok: false, unknown } : { ok: true };
 }

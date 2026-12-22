@@ -36,3 +36,14 @@ speech injected with `--alc-e2e-audio`; the camera is Chromium's test pattern. D
 3. Voice choice (30 GPT-Live voices, 试听 in Settings). The 8 older Realtime voices were dropped: not GPT-Live voices.
 4. Grant **Accessibility** to Azure Live for Codex once, so the fast click channel can be measured.
 5. Overall feel of Skydive (capsule, Control+Space, Esc).
+
+## Model-choice spikes (direct to Azure, not through the app) — 2026-12-23
+
+| Spike | What | Result |
+|---|---|---|
+| S10b | `gpt-realtime-2.1` on a synthetic keypad: Set-of-Marks letters, element names, three keys in one call | 10/10 each; mini 10/10 and 9/10 |
+| S10c | `gpt-realtime-2.1` names Calculator keys from the accessibility tree (S9's recordings) | key sequences 21/21 correct; 19/21 pressed (Calculator window closed mid-test twice) |
+| S11 | the app's `route()` + silent acting on Calculator, System Settings, Finder, a Safari page, TextEdit, this Electron app, plus 7 routing requests; 5 rounds × spoken / typed | **309/310**; speech end → done 1.2–2.1 s (median) |
+| S11 controls | GPT-Live speaking mark numbers / coordinates on Calculator (5 rounds); Codex + terra + `@oai/sky` (5 rounds) | 15/15 and 15/15 (5.0–11.6 s and 9.2–26.0 s); 25/30 (8.6–13.6 s per step; TextEdit 0/5) |
+
+Details and the decision: [`MODEL-CHOICE.md`](MODEL-CHOICE.md).
