@@ -1,0 +1,26 @@
+// Which Codex model and effort Skydive's executor uses. The preferred model (default terra) is only
+// used when this Codex actually offers it; otherwise fall back to the normal-mode model, then to the
+// Codex default, so Skydive still starts on a machine without terra.
+import type { ModelOption } from "../../shared/types";
+
+export function resolveSkydiveModel(
+  preferred: string,
+  codexModel: string,
+  models: ModelOption[],
+  codexDefault: string | null,
+): string | null {
+  const has = (id: string) => models.some((m) => m.model === id || m.id === id);
+  if (models.length === 0) return preferred || codexModel || codexDefault || null; // list not loaded yet: trust settings
+  if (preferred && has(preferred)) return preferred;
+  if (codexModel && has(codexModel)) return codexModel;
+  return models.find((m) => m.isDefault)?.model ?? codexDefault ?? models[0]?.model ?? null;
+}
+
+/** The chosen effort if the model supports it, else the closest the model offers ("low" when unknown). */
+export function resolveSkydiveEffort(effort: string, model: string | null, models: ModelOption[]): string {
+  const m = models.find((x) => x.model === model || x.id === model);
+  if (!m || m.efforts.length === 0 || m.efforts.includes(effort)) return effort || "low";
+  const order = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"];
+  const want = Math.max(0, order.indexOf(effort));
+  return [...m.efforts].sort((a, b) => Math.abs(order.indexOf(a) - want) - Math.abs(order.indexOf(b) - want))[0]!;
+}

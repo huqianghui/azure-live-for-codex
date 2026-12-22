@@ -54,7 +54,7 @@ export class SkydiveController {
   }
 
   /** Enter Skydive: take the desktop lease, start + warm the executor thread. */
-  async start(model: string | null): Promise<void> {
+  async start(model: string | null, effort = "low"): Promise<void> {
     if (this.st.active) return;
     this.set({ active: true, phase: "starting", message: "正在准备桌面操作…", model, leaseHolder: null });
     try {
@@ -66,7 +66,7 @@ export class SkydiveController {
       const leaseId = await this.lease.acquire();
       const threadId = await this.deps.startThread({ model, developerInstructions: SKYDIVE_INSTRUCTIONS(leaseId) });
       this.set({ threadId, message: "正在加载电脑操作工具…" });
-      this.warm = this.deps.runTurn({ threadId, text: WARMUP, model, effort: "low" }).then(() => undefined);
+      this.warm = this.deps.runTurn({ threadId, text: WARMUP, model, effort }).then(() => undefined);
       await this.warm;
       // "ready" is set by the caller when the warm-up turn completes (turnCompleted).
     } catch (e) {

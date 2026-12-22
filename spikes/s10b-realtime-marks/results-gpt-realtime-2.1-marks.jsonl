@@ -1,0 +1,10 @@
+{"targets": ["AB"], "calls": 1, "text": "好的，我来定位数字 37 对应的标签并点击。", "ms": 1691, "want": ["37"], "pressed": ["37"], "hit": true, "seed": 913882}
+{"targets": ["Y"], "calls": 1, "text": null, "ms": 1499, "want": ["34"], "pressed": ["34"], "hit": true, "seed": 936123}
+{"targets": ["J"], "calls": 1, "text": "好的，我先确认一下数字19对应的标签，然后进行点击。", "ms": 2037, "want": ["19"], "pressed": ["19"], "hit": true, "seed": 971139}
+{"targets": ["A"], "calls": 1, "text": null, "ms": 1682, "want": ["10"], "pressed": ["10"], "hit": true, "seed": 713917}
+{"targets": ["Z"], "calls": 1, "text": "好的，我来找一下数字 35 对应的标签。", "ms": 1802, "want": ["35"], "pressed": ["35"], "hit": true, "seed": 503363}
+{"targets": ["V"], "calls": 1, "text": null, "ms": 1681, "want": ["31"], "pressed": ["31"], "hit": true, "seed": 322082}
+{"targets": ["R"], "calls": 1, "text": "I’m finding the key with number 27 and will click its label.", "ms": 1943, "want": ["27"], "pressed": ["27"], "hit": true, "seed": 61148}
+{"targets": ["C"], "calls": 1, "text": null, "ms": 1857, "want": ["12"], "pressed": ["12"], "hit": true, "seed": 566688}
+{"targets": ["O"], "calls": 1, "text": "好的，我来找到数字 24 对应的标签并点击它。", "ms": 1943, "want": ["24"], "pressed": ["24"], "hit": true, "seed": 215929}
+{"targets": ["A"], "calls": 1, "text": null, "ms": 1669, "want": ["10"], "pressed": ["10"], "hit": true, "seed": 917357}

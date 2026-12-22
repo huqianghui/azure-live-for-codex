@@ -150,6 +150,7 @@ export function App() {
 
   const live = s.live;
   const model = s.codex.models.find((m) => m.model === (s.settings.codexModel || s.codex.models.find((x) => x.isDefault)?.model));
+  const skyModel = s.codex.models.find((m) => m.model === s.settings.skydiveModel || m.id === s.settings.skydiveModel);
   const save = (patch: Partial<Settings>) => void api.saveSettings(patch).then((n) => n && setS(n));
   const tasks = new Map<string, TaskView>([...s.history, ...(s.task ? [s.task] : [])].map((t) => [t.id, t]));
   const currentThread = threads.find((t) => t.id === s.codex.threadId);
@@ -457,9 +458,17 @@ export function App() {
             </div>
             <div className="form-section">Skydive（语音实时操作电脑）</div>
             <label>执行模型（Codex）
-              <select value={s.settings.skydiveModel} onChange={(e) => save({ skydiveModel: e.target.value })}>
-                <option value="">与后台推理模型相同</option>
+              {/* Same list as the normal-mode model: whatever this Codex offers (model/list). */}
+              <select value={skyModel?.model ?? model?.model ?? ""} onChange={(e) => save({ skydiveModel: e.target.value })}>
                 {s.codex.models.map((m) => <option key={m.id} value={m.model}>{m.displayName}</option>)}
+              </select>
+            </label>
+            {s.settings.skydiveModel && s.codex.models.length > 0 && !skyModel && (
+              <p className="hint">当前 Codex 没有 {s.settings.skydiveModel}，Skydive 会改用后台推理模型（{model?.displayName ?? "Codex 默认"}）。</p>
+            )}
+            <label>执行推理强度
+              <select value={s.settings.skydiveEffort} onChange={(e) => save({ skydiveEffort: e.target.value })}>
+                {((skyModel ?? model)?.efforts?.length ? (skyModel ?? model)!.efforts : ["low"]).map((e) => <option key={e} value={e}>{e}{e === "low" ? "（默认）" : ""}</option>)}
               </select>
             </label>
             <label className="check"><input type="checkbox" checked={s.settings.skydiveDirectClick} onChange={(e) => save({ skydiveDirectClick: e.target.checked })} />快速点击：画面里一眼能看到的单个目标，由 Live 直接给坐标、应用立刻点击（约 2 秒，需要“辅助功能”权限）</label>

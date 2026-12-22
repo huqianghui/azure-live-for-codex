@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0.3 (2026-12-22)
+
+### Added
+- Skydive settings: the executor model comes from the same Codex model list as the normal-mode model
+  (default `gpt-6.1-terra`; if this Codex has no terra it falls back to the normal-mode model, then the
+  Codex default), and the executor's reasoning effort is a setting (default low).
+- `src/main/skydive/route.ts`: which path a Skydive request may take, decided in code from the mode,
+  input, what is shared, the frontmost app's accessibility list, the setting and whether the app can
+  click; gpt-realtime only picks among the allowed options, and its answer is checked. Not wired in yet.
+- `docs/MODEL-CHOICE.md`: why each model is used, with S10b (synthetic keypad, Set-of-Marks and element
+  names: 10/10) and S10c (real Calculator: gpt-realtime-2.1 names the keys silently; 11 presses done
+  2.5 s after speech vs 9.2 s for GPT-Live speaking marks).
+
 ## 0.2.0.2 (2026-12-22)
 
 ### Changed

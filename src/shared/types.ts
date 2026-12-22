@@ -25,6 +25,8 @@ export interface Settings {
   allowComputerUse: boolean;
   /** Codex model for Skydive's executor thread; empty = same as codexModel. */
   skydiveModel: string;
+  /** Reasoning effort for Skydive's executor turns (clamped to what the model supports). */
+  skydiveEffort: string;
   /** Pause the current Skydive action when the user moves the mouse. */
   skydiveMouseTakeover: boolean;
   /** Skydive fast channel: GPT-Live says where to click and the app clicks (needs Accessibility). */
