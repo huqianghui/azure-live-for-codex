@@ -38,7 +38,8 @@ ship → `/ship`. Planning documents gstack writes to `~/.gstack/projects/…` a
 
 ## Quality bar
 
-- Every commit passes `npm run typecheck` and `npm test`; CI also packages the app.
+- Every commit passes `npm run typecheck` and `npm test` (CI runs them on Linux). Packaging
+  (`npm run make`) and the e2e suites in `scripts/` run on the owner's Mac before merging a feature.
 - `VERSION` (four parts, `0.x.y.z`) must equal the newest `CHANGELOG.md` heading — CI checks it.
 - Keep `docs/IMPLEMENTATION-STATUS.md` current. Mark each item as one of: unit-tested (mocked),
   verified against real Azure, verified with real Codex, or needs a human listening check.

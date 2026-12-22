@@ -17,8 +17,10 @@ jobs:
           echo "VERSION file = $file, CHANGELOG newest = $top"
           [ -n "$top" ] && [ "$file" = "$top" ] || { echo "::error::VERSION ($file) != newest CHANGELOG entry ($top)"; exit 1; }
 
+  # Linux only (macOS runners queue for a long time on this plan). Packaging and the end-to-end
+  # suites need the owner's Mac (real Azure, real Codex, the desktop) and run there.
   app:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,8 +32,6 @@ jobs:
         run: npm run typecheck
       - name: Unit tests
         run: npm test
-      - name: Package (unsigned)
-        run: npm run package
       - name: Redaction scan (public repo)
         run: |
           # Real Azure resource hostnames and keys must never be committed; examples use these names only.

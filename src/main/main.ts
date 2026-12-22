@@ -566,7 +566,8 @@ async function discoverEnvironment(): Promise<void> {
   state.env = {
     codexPath,
     codexVersion: codexPath ? await codexVersion(codexPath, childEnv) : null,
-    azureHost: codexCfg?.baseUrl ? new URL(codexCfg.baseUrl).host : null,
+    // Presentation mode (--alc-demo): never show the real resource name on screen (demos, recordings).
+    azureHost: codexCfg?.baseUrl ? (app.commandLine.hasSwitch("alc-demo") ? "your-resource.openai.azure.com" : new URL(codexCfg.baseUrl).host) : null,
     azureKeyEnv: keyEnv,
     hasAzureKey: Boolean(apiKey),
     codexProvider: codexCfg?.provider ?? null,

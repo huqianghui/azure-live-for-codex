@@ -44,6 +44,30 @@ http.createServer(async (req, res) => {
       res.end(text);
       return;
     }
+    if (req.method === "POST" && req.url === "/direct") {
+      // Client delegation path: our own Responses call with the transcript, the current frame and click.
+      const b = JSON.parse(await body(req));
+      const t = Date.now();
+      const up = await fetch(`${baseUrl.replace(/\/$/, "")}/responses`, {
+        method: "POST",
+        headers: { "api-key": key, "content-type": "application/json" },
+        body: JSON.stringify({
+          model: b.model ?? "gpt-6.3-astra",
+          reasoning: { effort: b.effort ?? "low" },
+          instructions: b.instructions,
+          input: [{ role: "user", content: [{ type: "input_text", text: b.text }, { type: "input_image", image_url: b.image }] }],
+          tools: [b.tool],
+          tool_choice: "required",
+          store: false,
+        }),
+      });
+      const j = await up.json();
+      const call = (j.output ?? []).find((o) => o.type === "function_call");
+      console.log(`[direct] ${up.status} in ${Date.now() - t}ms ${call ? call.arguments : JSON.stringify(j.error ?? j).slice(0, 300)}`);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ms: Date.now() - t, arguments: call?.arguments ?? null, usage: j.usage ?? null }));
+      return;
+    }
     if (req.method === "POST" && req.url === "/result") {
       const line = await body(req);
       await appendFile(results, line.trim() + "\n");

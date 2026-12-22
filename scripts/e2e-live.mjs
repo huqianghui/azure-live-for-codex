@@ -48,7 +48,11 @@ async function shot(name) {
 for (let i = 0; i < 40; i++) {
   try { execFileSync("pgrep", ["-f", "Azure Live for Codex.app/Contents/MacOS/"]); await sleep(250); } catch { break; }
 }
-spawn("open", ["-n", app, "--args", `--remote-debugging-port=${PORT}`, "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--alc-e2e-audio=${wav}`], { stdio: "ignore" });
+// Optional: E2E_CODEX_HOME runs the app against a separate Codex home (clean thread list), and
+// E2E_DEMO=1 adds --alc-demo (resource name hidden) — used for README screenshots.
+const openEnv = process.env.E2E_CODEX_HOME ? ["--env", `CODEX_HOME=${process.env.E2E_CODEX_HOME}`] : [];
+const demoArg = process.env.E2E_DEMO === "1" ? ["--alc-demo"] : [];
+spawn("open", ["-n", ...openEnv, app, "--args", ...demoArg, `--remote-debugging-port=${PORT}`, "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--alc-e2e-audio=${wav}`], { stdio: "ignore" });
 const checks = [];
 const check = (name, ok, detail = "") => { checks.push({ name, ok, detail }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`); };
 let s;
@@ -76,7 +80,7 @@ for (let i = 0; i < 120; i++) {
   if (i === 22) await shot("e2e-running");
   if (s.approvals.length) {
     approvalsSeen.push(s.approvals[0].title);
-    await evaluate(`(() => { const b = [...document.querySelectorAll('.modal button')].find(b => b.textContent.trim() === '允许'); b && b.click(); return !!b; })()`);
+    await evaluate(`(() => { const bs = [...document.querySelectorAll('.modal button')]; const b = bs.find(b => b.textContent.trim() === '本次会话都允许') || bs.find(b => b.textContent.trim() === '允许一次'); b && b.click(); return !!b; })()`);
   }
   if (task && ["completed", "failed", "interrupted"].includes(task.status)) break;
 }
