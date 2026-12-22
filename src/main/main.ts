@@ -15,6 +15,7 @@ import { DesktopLease, scriptRunner } from "./skydive/lease";
 import { SkydiveController, warmupSucceeded } from "./skydive/controller";
 import { DIRECT_CLICK_INSTRUCTIONS, frameToScreen, parseClick } from "./skydive/directClick";
 import { InputExecutor } from "./skydive/inputExecutor";
+import { resolveSkydiveEffort, resolveSkydiveModel } from "./skydive/modelChoice";
 import { IPC, type UiCommand, type AppState, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
 
 const DEFAULT_SETTINGS: Settings = {
@@ -29,6 +30,7 @@ const DEFAULT_SETTINGS: Settings = {
   codexPath: "",
   allowComputerUse: true,
   skydiveModel: "gpt-6.1-terra",
+  skydiveEffort: "low",
   skydiveMouseTakeover: false,
   skydiveDirectClick: true,
 };
@@ -121,7 +123,7 @@ function currentModel() {
 }
 
 function resolveModelAndEffort(request: string): { model: string | null; effort: string | null } {
-  if (skydive.state.active) return { model: skydive.state.model, effort: "low" };
+  if (skydive.state.active) return { model: skydive.state.model, effort: resolveSkydiveEffort(state.settings.skydiveEffort, skydive.state.model, state.codex.models) };
   const m = currentModel();
   if (!m) return { model: state.settings.codexModel || null, effort: state.settings.effort === "auto" ? null : state.settings.effort };
   const effort = state.settings.effort === "auto" ? autoEffort(request, m.efforts) : clampEffort(state.settings.effort, m.efforts);
@@ -239,13 +241,15 @@ async function startSkydive(): Promise<void> {
   log("skydive.start", { active: skydive.state.active });
   if (skydive.state.active) return showCapsule();
   showCapsule();
-  const model = state.settings.skydiveModel || state.settings.codexModel || codexCfg?.model || null;
+  const model = resolveSkydiveModel(state.settings.skydiveModel, state.settings.codexModel, state.codex.models, codexCfg?.model ?? null);
+  const effort = resolveSkydiveEffort(state.settings.skydiveEffort, model, state.codex.models);
+  log("skydive.model", { model, effort });
   // Desktop taken by another agent: say so in the capsule, and do not open a session for nothing.
   const st = await lease.status().catch(() => null);
-  if (st?.busy) return void (await skydive.start(model));
+  if (st?.busy) return void (await skydive.start(model, effort));
   // Like Codex: voice on, the whole desktop shared, while the executor warms up in parallel.
   uiCommand({ type: "startVoice", shareDesktop: true });
-  await skydive.start(model);
+  await skydive.start(model, effort);
   if (skydive.state.phase !== "blocked" && skydive.state.phase !== "error" && state.settings.skydiveDirectClick) {
     if (!executor.available) skydive.setDirectClick("unavailable");
     else {
@@ -654,7 +658,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveMouseTakeover", "skydiveDirectClick", "workspace"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "workspace"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];

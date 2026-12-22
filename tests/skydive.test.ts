@@ -95,3 +95,36 @@ describe("Skydive warm-up", () => {
     expect(warmupSucceeded(false, "就绪")).toBe(false);
   });
 });
+
+import { resolveSkydiveEffort, resolveSkydiveModel } from "../src/main/skydive/modelChoice";
+
+describe("Skydive model choice", () => {
+  const mk = (model: string, isDefault = false, efforts = ["low", "medium", "high"]) =>
+    ({ id: model, model, displayName: model, isDefault, defaultEffort: "medium", efforts });
+  const models = [mk("gpt-6.3-astra", true), mk("gpt-6.1-terra", false, ["none", "low", "medium"])];
+
+  it("uses the preferred model when Codex offers it", () => {
+    expect(resolveSkydiveModel("gpt-6.1-terra", "", models, "gpt-6.3-astra")).toBe("gpt-6.1-terra");
+  });
+  it("falls back to the normal-mode model, then the Codex default, when terra is missing", () => {
+    const noTerra = [mk("gpt-6.3-astra", true), mk("gpt-6.2-other")];
+    expect(resolveSkydiveModel("gpt-6.1-terra", "gpt-6.2-other", noTerra, null)).toBe("gpt-6.2-other");
+    expect(resolveSkydiveModel("gpt-6.1-terra", "", noTerra, null)).toBe("gpt-6.3-astra");
+  });
+  it("trusts the settings before the model list has loaded", () => {
+    expect(resolveSkydiveModel("gpt-6.1-terra", "", [], "gpt-6.3-astra")).toBe("gpt-6.1-terra");
+    expect(resolveSkydiveModel("", "", [], "gpt-6.3-astra")).toBe("gpt-6.3-astra");
+  });
+  it("keeps a supported effort and clamps an unsupported one to the nearest", () => {
+    expect(resolveSkydiveEffort("medium", "gpt-6.1-terra", models)).toBe("medium");
+    expect(resolveSkydiveEffort("high", "gpt-6.1-terra", models)).toBe("medium");
+    expect(resolveSkydiveEffort("", "unknown", models)).toBe("low");
+  });
+});
+
+describe("Skydive effort ordering", () => {
+  it("knows the max and ultra levels Codex lists", () => {
+    const m = [{ id: "t", model: "t", displayName: "t", isDefault: true, defaultEffort: "low", efforts: ["low", "max"] }];
+    expect(resolveSkydiveEffort("ultra", "t", m)).toBe("max");
+  });
+});
