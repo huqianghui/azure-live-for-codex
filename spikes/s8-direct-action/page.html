@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>S8 direct action spike</title></head>
+<body style="font-family: system-ui; margin: 8px">
+<canvas id="c" width="1280" height="800" style="width:640px;border:1px solid #888"></canvas>
+<pre id="log" style="white-space:pre-wrap;font-size:11px"></pre>
+<script type="module">
+// A synthetic "screen": ten digit keys at shuffled positions, redrawn every frame. Ground truth is
+// known, so a click can be scored exactly (hit / miss, distance to the key centre).
+const W = 1280, H = 800, KW = 150, KH = 110;
+const logEl = document.getElementById("log");
+const log = (...a) => { const s = a.join(" "); logEl.textContent += s + "\n"; fetch("/log", { method: "POST", body: s }).catch(() => {}); };
+const post = (o) => fetch("/result", { method: "POST", body: JSON.stringify(o) });
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+window.keys = [];
+window.marks = []; // clicks drawn on screen, so a saved frame shows where each click landed
+
+window.shuffle = (seed) => {
+  let s = seed >>> 0; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+  const cells = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) cells.push([c, r]);
+  for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+  const cw = W / 5, ch = H / 3;
+  window.keys = [...Array(10).keys()].map((d) => {
+    const [c, r] = cells[d];
+    const x = Math.round(c * cw + 10 + rnd() * (cw - KW - 20)), y = Math.round(r * ch + 10 + rnd() * (ch - KH - 20));
+    return { label: String(d), x, y, w: KW, h: KH, cx: x + KW / 2, cy: y + KH / 2 };
+  });
+  window.marks = [];
+};
+window.shuffle(1);
+function draw() {
+  ctx.fillStyle = "#f4f4f5"; ctx.fillRect(0, 0, W, H);
+  for (const k of window.keys) {
+    ctx.fillStyle = "#27272a"; ctx.beginPath(); ctx.roundRect(k.x, k.y, k.w, k.h, 14); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.font = "bold 72px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(k.label, k.cx, k.cy + 4);
+  }
+  for (const m of window.marks) { ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(m.x, m.y, 12, 0, 7); ctx.stroke(); }
+  requestAnimationFrame(draw);
+}
+draw();
+
+window.score = (label, x, y) => {
+  const k = window.keys.find((q) => q.label === label);
+  const hitKey = window.keys.find((q) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h);
+  window.marks.push({ x, y });
+  return { hit: hitKey?.label === label, landedOn: hitKey?.label ?? null, err: Math.round(Math.hypot(x - k.cx, y - k.cy)), target: { cx: k.cx, cy: k.cy } };
+};
+
+// One trial = current layout + one spoken command. Filled in by event handlers.
+window.trial = null;
+window.events = [];
+
+window.startLive = async ({ mode, session }) => {
+  window.mode = mode;
+  const pc = new RTCPeerConnection(); window.pc = pc;
+  const actx = new AudioContext({ sampleRate: 24000 }); window.actx = actx;
+  const osc = actx.createOscillator(); const g = actx.createGain(); g.gain.value = 0.0001;
+  const dest = actx.createMediaStreamDestination(); osc.connect(g).connect(dest); osc.start(); window.micDest = dest;
+  pc.addTrack(dest.stream.getAudioTracks()[0], dest.stream);
+  const vt = pc.addTransceiver("video", { direction: "sendonly" }); window.videoSender = vt.sender;
+  const dc = pc.createDataChannel("oai-events"); window.dc = dc;
+  const audio = new Audio(); audio.autoplay = true; pc.ontrack = (e) => { audio.srcObject = e.streams[0]; };
+  dc.onmessage = (e) => onEvent(JSON.parse(e.data));
+  const opened = new Promise((r) => (dc.onopen = r));
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise((r) => { if (pc.iceGatheringState === "complete") r(); pc.addEventListener("icegatheringstatechange", () => pc.iceGatheringState === "complete" && r()); setTimeout(r, 3000); });
+  const resp = await fetch("/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sdp: pc.localDescription.sdp, session }) });
+  const body = await resp.json();
+  if (!resp.ok) { log("session failed", resp.status, JSON.stringify(body).slice(0, 600)); return { ok: false, status: resp.status, body }; }
+  await pc.setRemoteDescription({ type: "answer", sdp: body.transport.sdp });
+  const track = canvas.captureStream(15).getVideoTracks()[0]; track.contentHint = "detail";
+  await window.videoSender.replaceTrack(track);
+  const p = window.videoSender.getParameters(); p.degradationPreference = "maintain-resolution";
+  p.encodings = p.encodings?.length ? p.encodings : [{}]; p.encodings[0].maxBitrate = 2_500_000;
+  await window.videoSender.setParameters(p).catch((e) => log("setParameters", e.message));
+  await opened;
+  log("live ready", body.session.id);
+  return { ok: true, sessionId: body.session.id };
+};
+
+window.videoStats = async () => {
+  const st = await window.pc.getStats(); let o = {};
+  st.forEach((s) => { if (s.type === "outbound-rtp" && s.kind === "video") o = { frames: s.framesEncoded, w: s.frameWidth, h: s.frameHeight, bytes: s.bytesSent }; });
+  return o;
+};
+
+const send = (ev) => window.dc.send(JSON.stringify(ev));
+const now = () => performance.now();
+const rel = (t) => (window.trial && t ? Math.round(t - window.trial.speechEnd) : null);
+
+function onEvent(ev) {
+  window.events.push({ t: now(), type: ev.type, inner: ev.event?.type });
+  const tr = window.trial;
+  if (ev.type === "error" || ev.type === "session.error") log("ERROR", JSON.stringify(ev).slice(0, 500));
+  if (!tr) return;
+  if (ev.type === "session.input_transcript.delta") { tr.inText += ev.delta; tr.tInFirst ??= now(); return; }
+  if (ev.type === "session.output_transcript.delta") {
+    tr.outText += ev.delta; tr.tOutFirst ??= now();
+    if (window.mode === "speak" && !tr.done) {
+      const m = /(\d{1,4})\s*[,，、 ]\s*(\d{1,4})/.exec(tr.outText);
+      if (m) finish(tr, Number(m[1]), Number(m[2]), "transcript");
+    }
+    return;
+  }
+  if (ev.type === "session.delegation.created") {
+    tr.tDelegation ??= now(); tr.delegations++;
+    if (window.mode === "fn" && window.attachFrame && !tr.frameSent) {
+      // GPT-Live did not forward frames to the backend on Azure, so attach the current frame ourselves.
+      tr.frameSent = true;
+      const url = canvas.toDataURL("image/jpeg", 0.8);
+      send({ type: "response.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text: "这是当前画面（1280×800）。" }, { type: "input_image", image_url: url }] } });
+      send({ type: "response.create" });
+      tr.tFrameSent = now();
+    }
+    return;
+  }
+  if (window.mode === "fn" && !/transcript\.delta$|audio/.test(ev.type)) log("EV", ev.type, JSON.stringify(ev).slice(0, 700));
+  if (ev.type === "response.event") {
+    const inner = ev.event ?? {};
+    if (inner.type === "response.created") tr.tBackendCreated ??= now();
+    if (inner.type === "response.output_item.done" && inner.item?.type === "function_call") {
+      const item = inner.item; tr.tCall ??= now();
+      let a = {}; try { a = JSON.parse(item.arguments); } catch {}
+      if (!tr.done && item.name === "click") finish(tr, Number(a.x), Number(a.y), "function_call");
+      send({ type: "response.item.create", item: { type: "function_call_output", call_id: item.call_id, output: JSON.stringify({ ok: true }) } });
+      send({ type: "response.create" });
+    }
+    if (inner.type === "response.completed" || inner.type === "response.failed") { tr.tBackendDone ??= now(); if (inner.type === "response.failed") log("backend failed", JSON.stringify(inner).slice(0, 400)); }
+    return;
+  }
+}
+
+function finish(tr, x, y, via) {
+  tr.done = true; tr.tAct = now();
+  const s = window.score(tr.label, x, y);
+  tr.result = { via, x, y, ...s };
+}
+
+window.runTrial = async ({ label, seed, wav }) => {
+  window.shuffle(seed);
+  await new Promise((r) => setTimeout(r, 2500)); // let the new layout reach the model
+  const buf = await (await fetch("/wav/" + wav)).arrayBuffer();
+  const ab = await window.actx.decodeAudioData(buf);
+  const src = window.actx.createBufferSource(); src.buffer = ab; src.connect(window.micDest);
+  const tStart = now(); src.start();
+  window.trial = { label, seed, inText: "", outText: "", delegations: 0, speechEnd: tStart + ab.duration * 1000, done: false };
+  const tr = window.trial;
+  const deadline = tStart + ab.duration * 1000 + 25000;
+  while (!tr.done && now() < deadline) await new Promise((r) => setTimeout(r, 100));
+  await new Promise((r) => setTimeout(r, 1500)); // collect trailing transcript
+  const out = {
+    mode: window.mode, label, seed, inText: tr.inText.trim(), outText: tr.outText.trim().slice(0, 200), delegations: tr.delegations,
+    ms: { firstInTranscript: rel(tr.tInFirst), delegation: rel(tr.tDelegation), backendCreated: rel(tr.tBackendCreated), call: rel(tr.tCall), firstOutTranscript: rel(tr.tOutFirst), act: rel(tr.tAct) },
+    result: tr.result ?? null, video: await window.videoStats(),
+  };
+  window.trial = null;
+  await post(out);
+  return out;
+};
+window.stopLive = () => { try { send({ type: "session.close" }); } catch {} setTimeout(() => window.pc?.close(), 500); };
+</script>
+</body>
+</html>

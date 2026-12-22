@@ -1,5 +1,76 @@
 # Changelog
 
+## 0.2.0.0 (2026-12-22)
+
+### Added
+- **The app: open one window, talk, share, and let Codex work.** `Azure Live for Codex.app` starts
+  its own `codex app-server`, connects to Azure `gpt-live-1.2` over WebRTC when you press 开始通话,
+  and hands anything that needs your files or a terminal to Codex.
+  - **Media:** microphone (mute keeps a silent track so the session stays alive), camera, a single
+    window or the whole desktop from the app's own picker, all on one video sender; stopping or a
+    system-ended share sends no further frames.
+  - **Codex task panel:** the request, each command/tool step, follow-up instructions, the final
+    answer, and a cancel button. Approvals from Codex appear as a dialog (允许 / 拒绝), and Live tells
+    you to confirm there.
+  - **Settings:** Live deployment, voice-only fallback, voice, backend model and effort (Auto or any
+    effort the model supports), read-only vs workspace-write, keyframes on delegation, working folder,
+    new or resumed Codex thread.
+  - **Typed tasks** go straight to Codex, or into the running task as a follow-up.
+- **Verified end to end against real Azure and real Codex** in the packaged app
+  (`docs/VERIFICATION.md`, `scripts/e2e-live.mjs`): the spoken request, the follow-up steered into the
+  same task, a keyframe attached, a read-only answer spoken back in Chinese, no frames after sharing
+  stops, graceful close, and only our own app-server child stopped on quit.
+- **The window looks and works like the ChatGPT desktop app**: sidebar with 新任务, 设置, the working
+  folder and 最近 (your Codex threads, shared with the ChatGPT desktop app; click to resume), a centred
+  conversation with light-blue user bubbles and plain assistant text, Codex work shown inline as a
+  collapsible “Codex 正在处理 · 14 秒” card, a blue voice orb that follows whoever is speaking, and a
+  pill composer (+ for camera/window/desktop, Auto effort picker, mic, 打断, round voice/end button).
+  Light and dark follow the system. The ChatGPT UI is not open source, so this is our own code.
+- **Computer use, by voice.** Ask Live to open, click, type in or read a desktop app; the task goes to
+  Codex, which drives the app with its own computer-use tools (`@oai/sky`, the service behind
+  Skydive). Approvals offer 拒绝 / 允许一次 / 本次会话都允许; one session-wide answer covers the burst
+  of confirmations a single action triggers (8 → 1 measured). A setting turns computer use off.
+- **Skydive-style controls:** Control+Space brings the window forward and, when it is in front, starts
+  or ends voice; pressing Esc twice stops Live's speech and cancels the background task.
+- **Codex threads are named after what you said** (“Azure Live：看看这里的报错…”) instead of showing
+  the prompt header in Recents.
+- App icon.
+
+- **Skydive mode, as in the Codex desktop app** — verified by voice on Calculator, 6.5–14.7 s per step: a Skydive entry at the bottom left,
+  Control+Space to start and stop, a floating top-centre capsule (status, what Live just said, mic,
+  stop, and approvals right there) that is kept out of the shared video, and a menu-bar icon.
+  Starting Skydive turns voice on, shares the whole desktop and warms a dedicated, unlisted Codex
+  thread with the computer-use tool loaded; spoken actions go to that thread with a one-line prompt.
+  If another agent holds the desktop lease, the capsule says who, and nothing starts. Every spoken
+  sentence goes to the executor (GPT-Live alone sometimes answered from the video instead). Executor
+  model gpt-6.1-terra (faster and more accurate than gpt-6.3-astra here). Pausing on mouse movement
+  is experimental and off by default. A diagnostics log is written to
+  `~/Library/Logs/Azure Live for Codex/main.log` (no secrets).
+- **Layout follows the Codex desktop app, with Azure Live's own identity**: threads grouped by project,
+  新线程, the Azure brand mark, Azure-blue accent and the live deployment in the top bar — so it is
+  not mistaken for the ChatGPT app.
+
+### Fixed
+- **Switching from a window to the whole desktop no longer leaves Live describing the old window.**
+  Video goes through a fixed-size 1280×800 mixer, so the track Azure receives never changes size.
+- **共享窗口 uses the macOS window picker**, which also finds windows that Stage Manager keeps off
+  the current stage (the app's own list missed them).
+- **Screen content is sent at 1280×800** instead of starting at 480×300.
+- **A black shared picture is detected and reported**, and Live is told not to guess what it cannot
+  see (it once invented a code from a black frame).
+- **Permissions survive rebuilds:** the app is signed with a fixed local identity
+  (`scripts/setup-signing.sh`) instead of an ad-hoc signature.
+- Screen Recording: the app asks macOS (and opens the right System Settings page) instead of giving
+  up early when the status reads “denied” before the first request.
+- Share buttons no longer say “请先开始通话” in the moment between session creation and the data
+  channel opening.
+- **MCP tool confirmations from Codex are no longer refused on your behalf.** They show up in the
+  approval dialog; flows that need a browser or another device are declined with a note.
+- The DMG is built with `hdiutil create -srcfolder` (`scripts/make-dmg.sh`); Forge's DMG maker failed
+  to detach its volume on this machine.
+- The working-folder hint explains macOS folder permission for Documents, Downloads and Desktop,
+  where Codex otherwise cannot read files.
+
 ## 0.1.0.0 (2026-12-22)
 
 ### Added

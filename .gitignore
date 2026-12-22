@@ -14,3 +14,12 @@ docs/planning/chatgpt-discussion.txt
 .claude/skills/
 .claude/worktrees/
 .gstack/
+build/native/
+# Spike artefacts that can contain the owner's real screen or machine state: never commit.
+spikes/**/*.mov
+spikes/**/*.mp4
+spikes/s9-real-desktop/frame-*.jpg
+spikes/**/lease.json
+spikes/**/server.log
+spikes/s9-real-desktop/click
+spikes/s9-real-desktop/press

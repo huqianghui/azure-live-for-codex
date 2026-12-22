@@ -21,7 +21,68 @@ export interface Settings {
   sendKeyframes: boolean;
   /** Override for the codex binary; empty = auto-detect. */
   codexPath: string;
+  /** Let Codex operate desktop apps (computer use via its own tools), still behind approvals. */
+  allowComputerUse: boolean;
+  /** Codex model for Skydive's executor thread; empty = same as codexModel. */
+  skydiveModel: string;
+  /** Pause the current Skydive action when the user moves the mouse. */
+  skydiveMouseTakeover: boolean;
+  /** Skydive fast channel: GPT-Live says where to click and the app clicks (needs Accessibility). */
+  skydiveDirectClick: boolean;
 }
+
+export interface VoiceOption {
+  id: string;
+  label: string;
+  note: string;
+}
+
+/**
+ * GPT-Live voices. From the OpenAI "Managing GPT-Live sessions" voice table plus the long-standing
+ * realtime voices. All 38 created a session on the owner's Azure gpt-live-1.2 deployment on
+ * 2026-12-22 (scripts/check-voices.mjs). None is a Mandarin voice; all speak Chinese with an accent of
+ * their own — use 试听 to choose.
+ */
+export const VOICE_CANDIDATES: VoiceOption[] = [
+  { id: "marin", label: "Marin", note: "默认" },
+  { id: "cedar", label: "Cedar", note: "" },
+  { id: "alloy", label: "Alloy", note: "" },
+  { id: "ash", label: "Ash", note: "" },
+  { id: "ballad", label: "Ballad", note: "" },
+  { id: "coral", label: "Coral", note: "" },
+  { id: "echo", label: "Echo", note: "" },
+  { id: "sage", label: "Sage", note: "" },
+  { id: "shimmer", label: "Shimmer", note: "" },
+  { id: "verse", label: "Verse", note: "" },
+  { id: "pearl", label: "Pearl", note: "英语 · 澳大利亚 · 女声" },
+  { id: "quartz", label: "Quartz", note: "英语 · 澳大利亚 · 女声（合成）" },
+  { id: "ripple", label: "Ripple", note: "英语 · 澳大利亚 · 男声" },
+  { id: "halo", label: "Halo", note: "英语 · 英国 · 女声" },
+  { id: "vesper", label: "Vesper", note: "英语 · 英国 · 男声" },
+  { id: "willow", label: "Willow", note: "英语 · 爱尔兰 · 女声" },
+  { id: "stone", label: "Stone", note: "英语 · 爱尔兰 · 男声" },
+  { id: "gleam", label: "Gleam", note: "英语 · 北美 · 女声" },
+  { id: "meridian", label: "Meridian", note: "英语 · 北美 · 男声" },
+  { id: "bossa", label: "Bossa", note: "葡萄牙语 · 巴西 · 女声" },
+  { id: "tempo", label: "Tempo", note: "葡萄牙语 · 巴西 · 男声" },
+  { id: "beacon", label: "Beacon", note: "英语 · 菲律宾 · 男声（合成）" },
+  { id: "delta", label: "Delta", note: "英语 · 美国南部 · 女声（合成）" },
+  { id: "cinder", label: "Cinder", note: "英语 · 美国南部 · 男声（合成）" },
+  { id: "calandria", label: "Calandria", note: "西班牙语 · 阿根廷 · 女声" },
+  { id: "compas", label: "Compás", note: "西班牙语 · 阿根廷 · 男声" },
+  { id: "hornero", label: "Hornero", note: "西班牙语 · 阿根廷 · 男声" },
+  { id: "luciernaga", label: "Luciérnaga", note: "西班牙语 · 墨西哥 · 女声" },
+  { id: "destello", label: "Destello", note: "西班牙语 · 墨西哥 · 男声" },
+  { id: "nuri", label: "Nuri", note: "德语 · 女声" },
+  { id: "juni", label: "Juni", note: "德语 · 女声" },
+  { id: "flitz", label: "Flitz", note: "德语 · 男声" },
+  { id: "brise", label: "Brise", note: "法语 · 女声" },
+  { id: "sillage", label: "Sillage", note: "法语 · 男声" },
+  { id: "nira", label: "Nira", note: "印地语 · 女声" },
+  { id: "harema", label: "Harema", note: "日语 · 女声" },
+  { id: "shida", label: "Shida", note: "日语 · 男声" },
+  { id: "noeul", label: "Noeul", note: "韩语 · 女声" },
+];
 
 export interface ModelOption {
   id: string;
@@ -51,6 +112,9 @@ export type ShareKind = "none" | "camera" | "window" | "screen";
 export interface ShareState {
   kind: ShareKind;
   label: string | null;
+  /** Captured video size, used to map Skydive's frame coordinates back to the screen. */
+  srcW?: number;
+  srcH?: number;
 }
 
 export interface TranscriptEntry {
@@ -59,6 +123,8 @@ export interface TranscriptEntry {
   text: string;
   startMs: number;
   endMs: number;
+  /** Set on the placeholder entry that marks where a Codex task started in the conversation. */
+  taskId?: string;
 }
 
 export type TaskStatus = "preparing" | "running" | "completed" | "interrupted" | "failed";
@@ -92,9 +158,15 @@ export interface TaskView {
 
 export interface ApprovalView {
   requestId: string | number;
-  kind: "command" | "fileChange" | "permissions" | "other";
+  kind: "command" | "fileChange" | "permissions" | "mcp";
   title: string;
   detail: string;
+  /** Codex offers "allow for this session" for this request. */
+  canAllowSession: boolean;
+  /** Risk level reported by Codex for MCP tool calls (e.g. "low"). */
+  risk: string | null;
+  /** Groups requests that one "allow for session" answer covers (connector or command kind). */
+  groupKey: string | null;
 }
 
 export interface ThreadSummary {
@@ -103,6 +175,20 @@ export interface ThreadSummary {
   name: string | null;
   updatedAt: number | null;
   source: string | null;
+}
+
+export type SkydivePhase = "idle" | "starting" | "ready" | "acting" | "blocked" | "error";
+
+export interface SkydiveState {
+  active: boolean;
+  phase: SkydivePhase;
+  message: string | null;
+  model: string | null;
+  threadId: string | null;
+  /** Who holds the desktop when Skydive cannot take it. */
+  leaseHolder: string | null;
+  /** Fast channel state: "on", or why it is off. */
+  directClick?: "on" | "needs-permission" | "off" | "unavailable";
 }
 
 export interface AppState {
@@ -128,6 +214,7 @@ export interface AppState {
   task: TaskView | null;
   history: TaskView[];
   approvals: ApprovalView[];
+  skydive: SkydiveState;
 }
 
 export interface CaptureSource {
@@ -137,7 +224,7 @@ export interface CaptureSource {
   thumbnail: string;
 }
 
-export type ApprovalDecision = "accept" | "decline";
+export type ApprovalDecision = "accept" | "acceptSession" | "decline";
 
 export interface CreateSessionResult {
   ok: boolean;
@@ -147,6 +234,8 @@ export interface CreateSessionResult {
   error?: string;
   /** True when the failure looks like a video negotiation problem, so the UI can offer voice-only. */
   videoRelated?: boolean;
+  /** Azure rate limit (HTTP 429): seconds to wait before trying again. */
+  retryAfterSec?: number;
 }
 
 /** The narrow API the preload script exposes on `window.azureLive`. */
@@ -172,7 +261,18 @@ export interface RendererApi {
   onLiveSend(cb: (event: Record<string, unknown>) => void): () => void;
   onKeyframeRequest(cb: (reqId: string) => void): () => void;
   keyframeResult(reqId: string, dataUrl: string | null): void;
+  /** Only in E2E runs (`--alc-e2e-audio=<wav>`): audio to send instead of the microphone. */
+  e2eAudio(): Promise<Uint8Array | null>;
+  /** Global shortcut (Control+Space): the renderer toggles voice. */
+  onShortcut(cb: (name: "toggleVoice") => void): () => void;
+  /** Skydive: enter / leave; the main window renderer also receives UI commands from the capsule. */
+  skydive(cmd: "start" | "stop" | "toggleMic" | "showMain"): Promise<void>;
+  /** Voice preview: a short audio-only session in `voice` that greets once. */
+  createPreviewSession(req: { sdp: string; voice: string }): Promise<CreateSessionResult>;
+  onUiCommand(cb: (cmd: UiCommand) => void): () => void;
 }
+
+export type UiCommand = { type: "startVoice"; shareDesktop: boolean } | { type: "endVoice" } | { type: "toggleMic" } | { type: "interrupt" };
 
 export const IPC = {
   getState: "app:getState",
@@ -196,4 +296,9 @@ export const IPC = {
   liveSend: "live:send",
   keyframeRequest: "live:keyframeRequest",
   keyframeResult: "live:keyframeResult",
+  e2eAudio: "e2e:audio",
+  shortcut: "ui:shortcut",
+  skydive: "skydive:command",
+  previewSession: "live:previewSession",
+  uiCommand: "ui:command",
 } as const;

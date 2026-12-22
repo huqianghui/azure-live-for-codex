@@ -1,0 +1,40 @@
+// Sandboxed preload: exposes a fixed, typed API. No credentials and no Node APIs reach the page.
+import { contextBridge, ipcRenderer } from "electron";
+import { IPC, type RendererApi } from "../shared/types";
+
+function on<T extends unknown[]>(channel: string, cb: (...args: T) => void): () => void {
+  const listener = (_e: Electron.IpcRendererEvent, ...args: unknown[]) => cb(...(args as T));
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+}
+
+const api: RendererApi = {
+  getState: () => ipcRenderer.invoke(IPC.getState),
+  saveSettings: (patch) => ipcRenderer.invoke(IPC.saveSettings, patch),
+  pickWorkspace: () => ipcRenderer.invoke(IPC.pickWorkspace),
+  createSession: (req) => ipcRenderer.invoke(IPC.createSession, req),
+  liveEvent: (sessionId, event) => ipcRenderer.send(IPC.liveEvent, sessionId, event),
+  liveEnded: (sessionId, reason) => ipcRenderer.send(IPC.liveEnded, sessionId, reason),
+  shareChanged: (share) => ipcRenderer.send(IPC.shareChanged, share),
+  listCaptureSources: (kind) => ipcRenderer.invoke(IPC.listCaptureSources, kind),
+  selectCaptureSource: (id) => ipcRenderer.invoke(IPC.selectCaptureSource, id),
+  requestMediaAccess: (kind) => ipcRenderer.invoke(IPC.requestMediaAccess, kind),
+  cancelTask: () => ipcRenderer.invoke(IPC.cancelTask),
+  submitText: (text) => ipcRenderer.invoke(IPC.submitText, text),
+  respondApproval: (id, decision) => ipcRenderer.invoke(IPC.respondApproval, id, decision),
+  newThread: () => ipcRenderer.invoke(IPC.newThread),
+  listThreads: () => ipcRenderer.invoke(IPC.listThreads),
+  resumeThread: (id) => ipcRenderer.invoke(IPC.resumeThread, id),
+  restartCodex: () => ipcRenderer.invoke(IPC.restartCodex),
+  onState: (cb) => on(IPC.state, cb),
+  onLiveSend: (cb) => on(IPC.liveSend, cb),
+  onKeyframeRequest: (cb) => on(IPC.keyframeRequest, cb),
+  keyframeResult: (reqId, dataUrl) => ipcRenderer.send(IPC.keyframeResult, reqId, dataUrl),
+  e2eAudio: () => ipcRenderer.invoke(IPC.e2eAudio),
+  onShortcut: (cb) => on(IPC.shortcut, cb),
+  skydive: (cmd) => ipcRenderer.invoke(IPC.skydive, cmd),
+  createPreviewSession: (req) => ipcRenderer.invoke(IPC.previewSession, req),
+  onUiCommand: (cb) => on(IPC.uiCommand, cb),
+};
+
+contextBridge.exposeInMainWorld("azureLive", api);

@@ -193,4 +193,27 @@ describe("DelegationBridge", () => {
     expect(h.bridge.task?.status).toBe("failed");
     expect(h.sent.pop().content).toContain("boom");
   });
+
+  it("Skydive auto-route: an utterance GPT-Live does not delegate still becomes a task, once", async () => {
+    let now = 0;
+    const timers: (() => void)[] = [];
+    const h = harness({ now: () => now, sleep: async (ms) => void (now += ms), autoRoute: () => true });
+    const realSetTimeout = globalThis.setTimeout;
+    (globalThis as any).setTimeout = (fn: () => void) => { timers.push(fn); return 0 as any; };
+    try {
+      h.ev("s1", started("s1"));
+      h.bridge.handleLiveEvent("s1", { type: "session.input_transcript.delta", delta: "现在计算器显示的是多少", start_ms: 0, end_ms: 100 });
+      now += 2000;
+      timers.shift()?.();
+      await h.flush();
+      expect(h.turns).toHaveLength(1);
+      expect(h.turns[0]!.text).toContain("现在计算器显示的是多少");
+      // A late delegation for the same words must not start a second task.
+      h.ev("s1", delegation("late"));
+      await h.flush();
+      expect(h.turns).toHaveLength(1);
+    } finally {
+      (globalThis as any).setTimeout = realSetTimeout;
+    }
+  });
 });

@@ -1,0 +1,906 @@
+// Electron main process: owns credentials, the Live session request, the codex app-server child,
+// and the delegation bridge. The renderer handles media and UI only.
+import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, screen, session, shell, systemPreferences, Tray } from "electron";
+import { randomUUID } from "node:crypto";
+import { appendFileSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { CodexAppServer } from "./codex/appServer";
+import type { ServerRequest } from "./codex/jsonRpc";
+import { DelegationBridge } from "./bridge/delegationBridge";
+import { autoEffort, clampEffort, shortCommand } from "./bridge/text";
+import { codexVersion, findCodex, liveSessionsUrl, mergeEnv, readCodexConfig, readLoginShellEnv, type CodexConfigInfo } from "./environment";
+import { buildPreviewConfig, buildSessionConfig, createLiveSession } from "./live/liveSession";
+import { DesktopLease, scriptRunner } from "./skydive/lease";
+import { SkydiveController, warmupSucceeded } from "./skydive/controller";
+import { DIRECT_CLICK_INSTRUCTIONS, frameToScreen, parseClick } from "./skydive/directClick";
+import { InputExecutor } from "./skydive/inputExecutor";
+import { IPC, type UiCommand, type AppState, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
+
+const DEFAULT_SETTINGS: Settings = {
+  liveModel: "gpt-live-1.2",
+  fallbackLiveModel: "gpt-live-1",
+  voice: "marin",
+  codexModel: "",
+  effort: "auto",
+  sandbox: "readOnly",
+  workspace: null,
+  sendKeyframes: true,
+  codexPath: "",
+  allowComputerUse: true,
+  skydiveModel: "gpt-6.1-terra",
+  skydiveMouseTakeover: false,
+  skydiveDirectClick: true,
+};
+
+let win: BrowserWindow | null = null;
+let capsule: BrowserWindow | null = null;
+let tray: Tray | null = null;
+let childEnv: NodeJS.ProcessEnv = process.env;
+let codexCfg: CodexConfigInfo | null = null;
+let apiKey: string | null = null;
+let codex: CodexAppServer | null = null;
+let pendingSourceId: string | null = null;
+let quitting = false;
+/** Set when a thread was just created; the first task names it after the user's words. */
+let pendingThreadName = false;
+const keyframeWaiters = new Map<string, (dataUrl: string | null) => void>();
+const approvalRequests = new Map<string | number, ServerRequest>();
+/** Groups the user allowed for the rest of this app-server session ("本次会话都允许"). */
+const sessionAllowed = new Set<string>();
+const keyframeDir = path.join(os.tmpdir(), "azure-live-for-codex", "keyframes");
+
+const state: AppState = {
+  env: { codexPath: null, codexVersion: null, azureHost: null, azureKeyEnv: "AZURE_OPENAI_API_KEY", hasAzureKey: false, codexProvider: null, problems: [] },
+  settings: { ...DEFAULT_SETTINGS },
+  codex: { status: "stopped", error: null, models: [], threadId: null, threadCwd: null },
+  live: { status: "idle", sessionId: null, model: null, withVideo: false, error: null, usageSeconds: 0 },
+  share: { kind: "none", label: null },
+  transcript: [],
+  task: null,
+  history: [],
+  approvals: [],
+  skydive: { active: false, phase: "idle", message: null, model: null, threadId: null, leaseHolder: null },
+};
+
+// ---- diagnostics log (no secrets) --------------------------------------------------------------
+
+function log(event: string, detail: unknown = ""): void {
+  try {
+    const dir = app.getPath("logs");
+    mkdirSync(dir, { recursive: true });
+    const line = `${new Date().toISOString()} ${event} ${typeof detail === "string" ? detail : JSON.stringify(detail)}`.slice(0, 2000);
+    appendFileSync(path.join(dir, "main.log"), line + "\n");
+  } catch {
+    /* logging must never break the app */
+  }
+}
+
+// ---- settings persistence ----------------------------------------------------------------------
+
+const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
+
+function loadSettings(): Settings {
+  try {
+    if (existsSync(settingsFile())) return { ...DEFAULT_SETTINGS, ...JSON.parse(readFileSync(settingsFile(), "utf8")) };
+  } catch {
+    /* fall back to defaults */
+  }
+  return { ...DEFAULT_SETTINGS };
+}
+
+function saveSettings(): void {
+  mkdirSync(path.dirname(settingsFile()), { recursive: true });
+  writeFileSync(settingsFile(), JSON.stringify(state.settings, null, 2));
+}
+
+// ---- state push (throttled) --------------------------------------------------------------------
+
+let pushTimer: NodeJS.Timeout | null = null;
+function snapshot(): AppState {
+  return { ...state, transcript: bridge.transcriptEntries.slice(-120), task: bridge.taskView(), history: bridge.history, share: bridge.shareState, skydive: skydive.state };
+}
+function pushState(): void {
+  if (pushTimer) return;
+  pushTimer = setTimeout(() => {
+    pushTimer = null;
+    const snap = snapshot();
+    win?.webContents.send(IPC.state, snap);
+    capsule?.webContents.send(IPC.state, snap);
+    if (capsule && !capsule.isDestroyed()) capsule.setSize(CAPSULE_W, snap.approvals.length ? 196 : 76);
+    updateTray();
+  }, 80);
+}
+
+// ---- model / effort ----------------------------------------------------------------------------
+
+function currentModel() {
+  const models = state.codex.models;
+  const want = state.settings.codexModel || codexCfg?.model || "";
+  return models.find((m) => m.model === want || m.id === want) ?? models.find((m) => m.isDefault) ?? models[0] ?? null;
+}
+
+function resolveModelAndEffort(request: string): { model: string | null; effort: string | null } {
+  if (skydive.state.active) return { model: skydive.state.model, effort: "low" };
+  const m = currentModel();
+  if (!m) return { model: state.settings.codexModel || null, effort: state.settings.effort === "auto" ? null : state.settings.effort };
+  const effort = state.settings.effort === "auto" ? autoEffort(request, m.efforts) : clampEffort(state.settings.effort, m.efforts);
+  return { model: m.model, effort };
+}
+
+// ---- bridge ------------------------------------------------------------------------------------
+
+const bridge = new DelegationBridge({
+  sendLive: (event) => win?.webContents.send(IPC.liveSend, event),
+  ensureThread,
+  startTurn: async ({ threadId, text, imagePaths, model, effort, readOnly }) => {
+    const input: unknown[] = [{ type: "text", text }, ...imagePaths.map((p) => ({ type: "localImage", path: p }))];
+    const params: Record<string, unknown> = {
+      threadId,
+      input,
+      sandboxPolicy: readOnly ? { type: "readOnly" } : { type: "workspaceWrite", writableRoots: state.codex.threadCwd ? [state.codex.threadCwd] : [] },
+      approvalPolicy: "on-request",
+    };
+    if (model) params.model = model;
+    if (effort) params.effort = effort;
+    const res = await requireCodex().request<any>("turn/start", params);
+    if (pendingThreadName) {
+      pendingThreadName = false;
+      // Without a name, ChatGPT desktop's Recents shows the prompt header; name it after the request.
+      const request = bridge.task?.request ?? "";
+      const name = `Azure Live：${request.replace(/\s+/g, " ").trim().slice(0, 40) || "语音任务"}`;
+      void requireCodex().request("thread/name/set", { threadId, name }).catch(() => undefined);
+    }
+    return { turnId: String(res.turn.id) };
+  },
+  steerTurn: async ({ threadId, turnId, text }) => {
+    await requireCodex().request("turn/steer", { threadId, expectedTurnId: turnId, input: [{ type: "text", text }] });
+  },
+  interruptTurn: async ({ threadId, turnId }) => {
+    await requireCodex().request("turn/interrupt", { threadId, turnId });
+  },
+  captureKeyframe,
+  resolveModelAndEffort,
+  promptOverride: (request) => (skydive.state.active && skydive.state.threadId ? skydive.stepPrompt(request) : null),
+  autoRouteDelayMs: () => (directClickOn() ? 3200 : 700),
+  autoRoute: () => skydive.state.active && skydive.state.phase !== "blocked" && skydive.state.phase !== "error" && Boolean(skydive.state.threadId),
+  readOnly: () => state.settings.sandbox === "readOnly",
+  computerUse: () => state.settings.allowComputerUse,
+  sendKeyframes: () => state.settings.sendKeyframes,
+  onChange: pushState,
+  now: () => Date.now(),
+  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  newId: () => randomUUID(),
+});
+
+// ---- Skydive ----------------------------------------------------------------------------------
+
+const CAPSULE_W = 540;
+const executor = new InputExecutor(app.isPackaged ? path.join(process.resourcesPath, "alc-input") : path.join(app.getAppPath(), "build", "native", "alc-input"));
+let executorTrusted = false;
+/** Live's spoken text since the user last spoke (the fast channel looks for "点击 x, y" in it). */
+let liveSaid = "";
+let clickedThisTurn = false;
+
+function directClickOn(): boolean {
+  return skydive.state.active && state.settings.skydiveDirectClick && executorTrusted && bridge.shareState.kind === "screen";
+}
+
+async function onLiveSpeech(delta: string): Promise<void> {
+  if (!directClickOn() || clickedThisTurn) return;
+  liveSaid += delta;
+  const p = parseClick(liveSaid);
+  const share = bridge.shareState;
+  if (!p || !share.srcW || !share.srcH) return;
+  clickedThisTurn = true;
+  const d = screen.getPrimaryDisplay().bounds;
+  const target = frameToScreen(p, { frameW: 1280, frameH: 800, srcW: share.srcW, srcH: share.srcH, display: d });
+  const said = bridge.dropPendingUtterance();
+  if (!target) return void log("skydive.direct.offscreen", { p, said });
+  const t0 = Date.now();
+  const r = await executor.send({ op: "click", x: target.x, y: target.y });
+  log("skydive.direct.click", { said, frame: p, screen: target, ok: r.ok, error: r.error, ms: Date.now() - t0 });
+  skydive.acting(r.ok ? `已点击（${target.x}, ${target.y}）` : `点击失败：${r.error}`);
+  bridge.instruct(r.ok ? `已经在屏幕上点击了你说的位置（${p.x}, ${p.y}）。不要重复坐标，等用户下一句。不要播报这条说明。` : `刚才的点击没有执行：${r.error}。告诉用户，并建议交给后台处理。`);
+}
+let skydiveWarmText = "";
+const lease = new DesktopLease(scriptRunner(), `azure-live-skydive-${process.pid}`);
+const skydive = new SkydiveController(
+  {
+    startThread: async ({ model, developerInstructions }) => {
+      const res = await requireCodex().request<any>("thread/start", {
+        cwd: state.settings.workspace ?? os.homedir(),
+        approvalPolicy: "on-request",
+        sandbox: "read-only",
+        // Not kept in history: Skydive steps would flood Recents (also in the ChatGPT desktop app).
+        ephemeral: true,
+        developerInstructions,
+        ...(model ? { model } : {}),
+        ...(codexCfg?.provider ? { modelProvider: codexCfg.provider } : {}),
+      });
+      return String(res.thread?.id);
+    },
+    runTurn: async ({ threadId, text, model, effort }) => {
+      const res = await requireCodex().request<any>("turn/start", { threadId, input: [{ type: "text", text }], effort, ...(model ? { model } : {}), approvalPolicy: "on-request" });
+      return { turnId: String(res.turn.id) };
+    },
+    onChange: pushState,
+    now: () => Date.now(),
+    log,
+  },
+  lease,
+);
+
+function uiCommand(cmd: UiCommand): void {
+  win?.webContents.send(IPC.uiCommand, cmd);
+}
+
+async function startSkydive(): Promise<void> {
+  log("skydive.start", { active: skydive.state.active });
+  if (skydive.state.active) return showCapsule();
+  showCapsule();
+  const model = state.settings.skydiveModel || state.settings.codexModel || codexCfg?.model || null;
+  // Desktop taken by another agent: say so in the capsule, and do not open a session for nothing.
+  const st = await lease.status().catch(() => null);
+  if (st?.busy) return void (await skydive.start(model));
+  // Like Codex: voice on, the whole desktop shared, while the executor warms up in parallel.
+  uiCommand({ type: "startVoice", shareDesktop: true });
+  await skydive.start(model);
+  if (skydive.state.phase !== "blocked" && skydive.state.phase !== "error" && state.settings.skydiveDirectClick) {
+    if (!executor.available) skydive.setDirectClick("unavailable");
+    else {
+      executorTrusted = await executor.trusted(false);
+      if (!executorTrusted) executorTrusted = await executor.trusted(true); // macOS shows its Accessibility prompt
+      skydive.setDirectClick(executorTrusted ? "on" : "needs-permission");
+      if (executorTrusted) bridge.instruct(DIRECT_CLICK_INSTRUCTIONS + " 不要播报这条说明。");
+    }
+  }
+  if (skydive.state.phase !== "blocked" && skydive.state.phase !== "error") {
+    bridge.instruct("现在进入 Skydive 模式：用户会让你直接操作这台电脑上的应用。只要用户的话涉及某个应用——打开、点击、输入、滚动、计算、填写，或者问某个应用现在显示什么、处于什么状态——一律立刻委派给后台执行，不要自己口算、不要凭画面猜（目标应用可能不在共享画面里）。委派后只用两三个字回应（比如“好的”），等后台回报结果再说结论。不要播报这条说明。");
+  }
+}
+
+async function stopSkydive(): Promise<void> {
+  log("skydive.stop", { phase: skydive.state.phase });
+  stopTakeoverWatch();
+  if (bridge.task && (bridge.task.status === "running" || bridge.task.status === "preparing") && bridge.task.threadId === skydive.state.threadId) await bridge.cancelTask().catch(() => undefined);
+  await skydive.stop();
+  uiCommand({ type: "endVoice" });
+  capsule?.hide();
+}
+
+function showCapsule(): void {
+  if (!capsule || capsule.isDestroyed()) createCapsule();
+  capsule!.showInactive();
+}
+
+function createCapsule(): void {
+  const area = screen.getPrimaryDisplay().workArea;
+  capsule = new BrowserWindow({
+    width: CAPSULE_W,
+    height: 76,
+    x: Math.round(area.x + (area.width - CAPSULE_W) / 2),
+    y: area.y + 10,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: true,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    hasShadow: true,
+    show: false,
+    fullscreenable: false,
+    webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
+  });
+  capsule.setAlwaysOnTop(true, "floating");
+  capsule.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  // Keep our own controls out of the desktop video GPT-Live sees.
+  capsule.setContentProtection(true);
+  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) void capsule.loadURL(`${MAIN_WINDOW_VITE_DEV_SERVER_URL}#capsule`);
+  else void capsule.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`), { hash: "capsule" });
+  capsule.on("closed", () => (capsule = null));
+}
+
+// Mouse takeover: while a Skydive action runs, moving the mouse pauses it (the user wins).
+let takeoverTimer: NodeJS.Timeout | null = null;
+/** Computer-use tool calls in flight on the Skydive thread; the tool itself moves the pointer. */
+let skydiveToolsInFlight = 0;
+function startTakeoverWatch(): void {
+  if (!state.settings.skydiveMouseTakeover || takeoverTimer) return;
+  let origin = screen.getCursorScreenPoint();
+  takeoverTimer = setInterval(() => {
+    const t = bridge.task;
+    const running = t && (t.status === "running" || t.status === "preparing") && t.threadId === skydive.state.threadId;
+    if (!running) {
+      origin = screen.getCursorScreenPoint();
+      return;
+    }
+    const p = screen.getCursorScreenPoint();
+    if (skydiveToolsInFlight > 0) {
+      origin = p; // pointer moves now are the tool's own clicks
+      return;
+    }
+    if (Math.hypot(p.x - origin.x, p.y - origin.y) > 40) {
+      log("skydive.takeover", { from: origin, to: p });
+      origin = p;
+      void bridge.cancelTask();
+      skydive.acting("你移动了鼠标，已暂停当前操作。说“继续”或给新的指令。");
+    }
+  }, 150);
+}
+function stopTakeoverWatch(): void {
+  if (takeoverTimer) clearInterval(takeoverTimer);
+  takeoverTimer = null;
+}
+
+function trayIconPath(name: string): string {
+  return app.isPackaged ? path.join(process.resourcesPath, name) : path.join(app.getAppPath(), "build", name);
+}
+
+function createTray(): void {
+  const img = nativeImage.createFromPath(trayIconPath("trayTemplate.png"));
+  img.setTemplateImage(true);
+  tray = new Tray(img);
+  tray.setToolTip("Azure Live for Codex");
+  updateTray();
+}
+
+function updateTray(): void {
+  if (!tray) return;
+  const sky = skydive.state;
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: sky.active ? `Skydive：${sky.message ?? sky.phase}` : "Skydive 未开启", enabled: false },
+      sky.active ? { label: "停止 Skydive（Control+Space）", click: () => void stopSkydive() } : { label: "开始 Skydive（Control+Space）", click: () => void startSkydive() },
+      { type: "separator" },
+      { label: "打开 Azure Live for Codex", click: () => { if (!win) createWindow(); win!.show(); win!.focus(); } },
+      { label: "退出", role: "quit" },
+    ]),
+  );
+}
+
+function requireCodex(): CodexAppServer {
+  if (!codex) throw new Error(state.env.problems[0] ?? "没有找到 codex 命令");
+  return codex;
+}
+
+async function ensureThread(): Promise<string> {
+  if (skydive.state.active && skydive.state.threadId) return skydive.state.threadId;
+  if (state.codex.threadId) return state.codex.threadId;
+  const cwd = state.settings.workspace;
+  if (!cwd) throw new Error("请先在界面上选择 Codex 的工作目录");
+  if (!existsSync(cwd)) throw new Error(`工作目录不存在：${cwd}`);
+  const res = await requireCodex().request<any>("thread/start", {
+    cwd,
+    approvalPolicy: "on-request",
+    sandbox: state.settings.sandbox === "readOnly" ? "read-only" : "workspace-write",
+    ...(codexCfg?.provider ? { modelProvider: codexCfg.provider } : {}),
+  });
+  state.codex.threadId = String(res.thread?.id);
+  state.codex.threadCwd = String(res.cwd ?? cwd);
+  pendingThreadName = true;
+  pushState();
+  return state.codex.threadId;
+}
+
+function captureKeyframe(): Promise<string | null> {
+  if (!win) return Promise.resolve(null);
+  const reqId = randomUUID();
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      keyframeWaiters.delete(reqId);
+      resolve(null);
+    }, 3000);
+    keyframeWaiters.set(reqId, (dataUrl) => {
+      clearTimeout(timer);
+      keyframeWaiters.delete(reqId);
+      const m = dataUrl ? /^data:image\/(png|jpeg);base64,(.+)$/.exec(dataUrl) : null;
+      if (!m) return resolve(null);
+      mkdirSync(keyframeDir, { recursive: true });
+      const file = path.join(keyframeDir, `${Date.now()}-${reqId.slice(0, 8)}.${m[1] === "jpeg" ? "jpg" : "png"}`);
+      writeFileSync(file, Buffer.from(m[2]!, "base64"));
+      resolve(file);
+    });
+    win!.webContents.send(IPC.keyframeRequest, reqId);
+  });
+}
+
+// ---- codex app-server --------------------------------------------------------------------------
+
+function onServerRequest(req: ServerRequest): void {
+  const p: any = req.params ?? {};
+  let view: ApprovalView | null = null;
+  if (req.method === "item/commandExecution/requestApproval") {
+    view = { requestId: req.id, kind: "command", title: `执行命令：${shortCommand(p.command ?? "")}`, detail: [p.reason, p.cwd ? `目录：${p.cwd}` : ""].filter(Boolean).join("\n"), canAllowSession: true, risk: null, groupKey: null };
+  } else if (req.method === "item/fileChange/requestApproval") {
+    view = { requestId: req.id, kind: "fileChange", title: "修改文件", detail: [p.reason, p.grantRoot ? `写入范围：${p.grantRoot}` : ""].filter(Boolean).join("\n"), canAllowSession: true, risk: null, groupKey: "fileChange" };
+  } else if (req.method === "item/permissions/requestApproval") {
+    view = { requestId: req.id, kind: "permissions", title: "申请额外权限", detail: [p.reason, JSON.stringify(p.permissions ?? {}).slice(0, 400)].filter(Boolean).join("\n"), canAllowSession: false, risk: null, groupKey: null };
+  } else if (req.method === "mcpServer/elicitation/request") {
+    const mode = String(p.mode ?? "");
+    const meta = p._meta ?? {};
+    if (mode === "form" || mode === "openai/form" || mode === "openaiForm") {
+      const connector = String(meta.connector_name ?? meta.connector_id ?? p.serverName ?? "MCP");
+      const isComputerUse = /computer/i.test(String(meta.connector_id ?? meta.connector_name ?? ""));
+      if (isComputerUse && !state.settings.allowComputerUse) {
+        codex?.respond(req.id, { action: "decline" });
+        bridge.noteStep("Codex 想操作电脑上的应用，但设置里没有允许 computer use，已拒绝。");
+        return;
+      }
+      const groupKey = `mcp:${meta.connector_id ?? p.serverName ?? "?"}`;
+      const persist: string[] = Array.isArray(meta.persist) ? meta.persist : [];
+      if (sessionAllowed.has(groupKey)) {
+        codex?.respond(req.id, { action: "accept", content: formDefaults(p), _meta: { persist: "session" } });
+        return;
+      }
+      view = {
+        requestId: req.id,
+        kind: "mcp",
+        title: `${isComputerUse ? "操作电脑" : connector}：${meta.tool_title ?? meta.tool_name ?? "工具调用"}`,
+        detail: [String(p.message ?? "").slice(0, 600), meta.tool_name ? `工具：${connector} / ${meta.tool_name}` : ""].filter(Boolean).join("\n"),
+        canAllowSession: persist.includes("session"),
+        risk: typeof meta.riskLevel === "string" ? meta.riskLevel : null,
+        groupKey,
+      };
+    } else {
+      // URL / device-verification flows must be completed elsewhere; decline so Codex can carry on.
+      codex?.respond(req.id, { action: "decline" });
+      bridge.noteStep(`MCP 请求需要在浏览器或其他设备上完成授权（${mode}），本应用已拒绝；可在 ChatGPT 桌面版或终端里完成后重试。`);
+      return;
+    }
+  }
+  if (!view) {
+    // Interactive requests this client does not implement (free-form questions, auth refresh).
+    codex?.respondError(req.id, `Azure Live for Codex does not support ${req.method}`);
+    return;
+  }
+  approvalRequests.set(req.id, req);
+  const first = state.approvals.length === 0;
+  state.approvals = [...state.approvals, view];
+  // One spoken prompt per burst: computer use can ask several times within a few hundred ms.
+  if (first) bridge.approvalRequested(view.title);
+  pushState();
+}
+
+function formDefaults(p: any): Record<string, unknown> {
+  const props = (p?.requestedSchema?.properties ?? {}) as Record<string, any>;
+  const content: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(props)) if (v && v.default !== undefined && v.default !== null) content[k] = v.default;
+  return content;
+}
+
+function answer(req: ServerRequest, decision: ApprovalDecision): void {
+  if (!codex) return;
+  const p: any = req.params ?? {};
+  if (req.method === "mcpServer/elicitation/request") {
+    codex.respond(req.id, decision === "decline" ? { action: "decline" } : { action: "accept", content: formDefaults(p), ...(decision === "acceptSession" ? { _meta: { persist: "session" } } : {}) });
+  } else if (req.method === "item/permissions/requestApproval") {
+    codex.respond(req.id, { permissions: decision === "decline" ? {} : (p.permissions ?? {}) });
+  } else {
+    codex.respond(req.id, { decision: decision === "acceptSession" ? "acceptForSession" : decision });
+  }
+}
+
+function respondApproval(requestId: string | number, decision: ApprovalDecision): void {
+  const req = approvalRequests.get(requestId);
+  const view = state.approvals.find((a) => a.requestId === requestId);
+  if (!req || !codex) return;
+  approvalRequests.delete(requestId);
+  answer(req, decision);
+  let remaining = state.approvals.filter((a) => a.requestId !== requestId);
+  if (decision === "acceptSession" && view?.groupKey) {
+    sessionAllowed.add(view.groupKey);
+    // Release queued requests the same answer covers.
+    for (const a of remaining.filter((x) => x.groupKey === view.groupKey)) {
+      const r = approvalRequests.get(a.requestId);
+      if (r) answer(r, "acceptSession");
+      approvalRequests.delete(a.requestId);
+    }
+    remaining = remaining.filter((x) => x.groupKey !== view.groupKey);
+  }
+  state.approvals = remaining;
+  pushState();
+}
+
+async function startCodex(): Promise<void> {
+  if (!state.env.codexPath) return;
+  await codex?.stop();
+  codex = new CodexAppServer({ codexPath: state.env.codexPath, env: childEnv, clientVersion: app.getVersion() });
+  codex.on("status", (s, err) => {
+    log("codex.status", { status: s, error: err });
+    state.codex.status = s;
+    state.codex.error = err;
+    if (s !== "ready") {
+      // A restarted app-server has no loaded threads; a new thread is created on the next task.
+      state.codex.threadId = null;
+      sessionAllowed.clear();
+      for (const id of approvalRequests.keys()) state.approvals = state.approvals.filter((a) => a.requestId !== id);
+      approvalRequests.clear();
+    }
+    pushState();
+  });
+  codex.on("notification", (method, params) => {
+    bridge.handleCodexNotification(method, params);
+    if (!skydive.state.active || params?.threadId !== skydive.state.threadId) return;
+    if (method === "item/completed" && params.item?.type === "agentMessage" && bridge.task?.turnId !== params.turnId) {
+      skydiveWarmText += String(params.item.text ?? "");
+    } else if (method === "turn/completed") {
+      const isTask = bridge.task?.turnId === params.turn?.id;
+      if (isTask) skydive.turnCompleted(params.turn?.status === "completed", (bridge.task?.finalText || undefined)?.slice(0, 120));
+      else {
+        const ok = warmupSucceeded(params.turn?.status === "completed", skydiveWarmText);
+        log("skydive.warmup", { ok, text: skydiveWarmText.slice(0, 200) });
+        skydive.turnCompleted(ok, ok ? undefined : `电脑操作工具没有就绪：${skydiveWarmText.slice(0, 80) || params.turn?.status}`);
+        skydiveWarmText = "";
+      }
+    } else if (method === "item/started" && params.item?.type === "mcpToolCall") {
+      skydiveToolsInFlight++;
+      skydive.acting("正在操作…");
+      startTakeoverWatch();
+    }
+    if (method === "item/completed" && params.item?.type === "mcpToolCall") skydiveToolsInFlight = Math.max(0, skydiveToolsInFlight - 1);
+    if (method === "turn/completed") skydiveToolsInFlight = 0;
+  });
+  codex.on("request", onServerRequest);
+  try {
+    await codex.start();
+    state.codex.models = await codex.listModels();
+    const m = currentModel();
+    if (m && state.settings.effort !== "auto" && !m.efforts.includes(state.settings.effort)) state.settings.effort = "auto";
+  } catch (e) {
+    state.codex.error = (e as Error).message;
+  }
+  pushState();
+}
+
+// ---- environment -------------------------------------------------------------------------------
+
+async function discoverEnvironment(): Promise<void> {
+  const problems: string[] = [];
+  const login = await readLoginShellEnv();
+  childEnv = mergeEnv(process.env, login);
+  codexCfg = readCodexConfig(childEnv);
+  const keyEnv = codexCfg?.envKey ?? "AZURE_OPENAI_API_KEY";
+  apiKey = childEnv[keyEnv] || null;
+  const codexPath = findCodex(state.settings.codexPath, childEnv.PATH);
+  state.env = {
+    codexPath,
+    codexVersion: codexPath ? await codexVersion(codexPath, childEnv) : null,
+    azureHost: codexCfg?.baseUrl ? new URL(codexCfg.baseUrl).host : null,
+    azureKeyEnv: keyEnv,
+    hasAzureKey: Boolean(apiKey),
+    codexProvider: codexCfg?.provider ?? null,
+    problems,
+  };
+  if (!codexPath) problems.push("没有找到 codex 命令。请安装 Codex CLI（例如 brew install --cask codex），或在设置里填写 codex 的完整路径。");
+  if (!codexCfg) problems.push("没有找到 ~/.codex/config.toml。请先在终端运行一次 codex 并配置 Azure provider。");
+  else if (!codexCfg.baseUrl) problems.push(`Codex 配置里的 provider “${codexCfg.provider ?? "（未设置）"}” 没有 base_url，无法确定 Azure endpoint。`);
+  if (!apiKey) problems.push(`没有读到环境变量 ${keyEnv}。请在 ~/.zshrc 或 ~/.zprofile 里 export 它，然后重启本应用。`);
+  pushState();
+}
+
+// ---- window ------------------------------------------------------------------------------------
+
+function nativeThemeBackground(): string {
+  return nativeTheme.shouldUseDarkColors ? "#212121" : "#ffffff";
+}
+
+function createWindow(): void {
+  win = new BrowserWindow({
+    width: 1320,
+    height: 880,
+    minWidth: 980,
+    minHeight: 640,
+    title: "Azure Live for Codex",
+    titleBarStyle: "hiddenInset",
+    trafficLightPosition: { x: 18, y: 18 },
+    backgroundColor: nativeThemeBackground(),
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      // Keep sending frames and audio while the window is behind other apps (e.g. while sharing).
+      backgroundThrottling: false,
+    },
+  });
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) void win.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
+  else void win.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
+  win.on("closed", () => (win = null));
+}
+
+function installMediaHandlers(): void {
+  const ses = session.defaultSession;
+  ses.setPermissionRequestHandler((wc, permission, cb) => cb(wc === win?.webContents && (permission === "media" || permission === "display-capture")));
+  ses.setPermissionCheckHandler((wc, permission) => wc === win?.webContents && (permission === "media" || permission === "display-capture"));
+  registerDisplayMediaHandler(false);
+}
+
+/**
+ * Our picker resolves `pendingSourceId`; with `system` the next request opens the macOS content
+ * picker instead, which also finds windows that Stage Manager or other Spaces keep off screen
+ * (desktopCapturer only lists on-screen windows).
+ */
+function registerDisplayMediaHandler(useSystemPicker: boolean): void {
+  session.defaultSession.setDisplayMediaRequestHandler(
+    async (_req, cb) => {
+      try {
+        const sources = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 0, height: 0 } });
+        const src = sources.find((s) => s.id === pendingSourceId) ?? (useSystemPicker ? sources.find((s) => s.id.startsWith("screen:")) : undefined);
+        pendingSourceId = null;
+        if (!src) return cb({});
+        cb({ video: src });
+      } catch {
+        cb({});
+      }
+    },
+    { useSystemPicker },
+  );
+}
+
+// ---- IPC ---------------------------------------------------------------------------------------
+
+function registerIpc(): void {
+  const fromWin = (e: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent) => e.sender === win?.webContents;
+  const fromAnyWindow = (e: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent) => fromWin(e) || e.sender === capsule?.webContents;
+
+  ipcMain.handle(IPC.getState, (e) => (fromAnyWindow(e) ? snapshot() : null));
+
+  ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
+    if (!fromWin(e)) return null;
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveMouseTakeover", "skydiveDirectClick", "workspace"];
+    const prev = state.settings;
+    const next = { ...prev };
+    for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];
+    state.settings = next;
+    saveSettings();
+    if (next.sandbox !== prev.sandbox || next.workspace !== prev.workspace) state.codex.threadId = null; // chosen at thread start
+    if (next.codexPath !== prev.codexPath) {
+      await discoverEnvironment();
+      await startCodex();
+    }
+    pushState();
+    return snapshot();
+  });
+
+  ipcMain.handle(IPC.pickWorkspace, async (e) => {
+    if (!fromWin(e) || !win) return null;
+    const r = await dialog.showOpenDialog(win, { title: "选择 Codex 工作目录", properties: ["openDirectory"], defaultPath: state.settings.workspace ?? os.homedir() });
+    if (r.canceled || !r.filePaths[0]) return null;
+    state.settings.workspace = r.filePaths[0];
+    state.codex.threadId = null;
+    saveSettings();
+    pushState();
+    return r.filePaths[0];
+  });
+
+  ipcMain.handle(IPC.createSession, async (e, req: { sdp: string; model: string; withVideo: boolean }) => {
+    if (!fromWin(e)) return { ok: false, error: "forbidden" };
+    if (!codexCfg?.baseUrl || !apiKey) return { ok: false, error: state.env.problems.join("\n") || "缺少 Azure endpoint 或密钥" };
+    state.live = { ...state.live, status: "connecting", error: null, model: req.model, withVideo: req.withVideo };
+    pushState();
+    const r = await createLiveSession({
+      url: liveSessionsUrl(codexCfg.baseUrl),
+      apiKey,
+      sdp: req.sdp,
+      session: buildSessionConfig(req.model, state.settings.voice),
+      withVideo: req.withVideo,
+    });
+    log("live.create", { ok: r.ok, status: r.status, sessionId: r.sessionId, model: req.model, video: req.withVideo, error: r.error });
+    if (r.ok && r.sessionId) {
+      state.live = { ...state.live, status: "connected", sessionId: r.sessionId, usageSeconds: 0 };
+      bridge.sessionStarted(r.sessionId);
+    } else {
+      state.live = { ...state.live, status: "error", error: r.error ?? "创建会话失败" };
+    }
+    pushState();
+    return r;
+  });
+
+  ipcMain.handle(IPC.previewSession, async (e, req: { sdp: string; voice: string }) => {
+    if (!fromWin(e)) return { ok: false, error: "forbidden" };
+    if (!codexCfg?.baseUrl || !apiKey) return { ok: false, error: state.env.problems.join("\n") || "缺少 Azure endpoint 或密钥" };
+    const r = await createLiveSession({ url: liveSessionsUrl(codexCfg.baseUrl), apiKey, sdp: req.sdp, session: buildPreviewConfig(state.settings.liveModel, String(req.voice)) as any, withVideo: false });
+    log("voice.preview", { voice: req.voice, ok: r.ok, status: r.status, error: r.error });
+    return r;
+  });
+
+  ipcMain.on(IPC.liveEvent, (e, sessionId: string, event: any) => {
+    if (!fromWin(e)) return;
+    if (event?.type === "__connection_state__") return void log("live.connection", event.state);
+    if (event?.type === "session.input_transcript.delta") { liveSaid = ""; clickedThisTurn = false; }
+    if (event?.type === "session.output_transcript.delta") void onLiveSpeech(String(event.delta ?? ""));
+    if (event?.type === "error" || event?.type === "session.closed" || event?.type === "session.delegation.created") log(`live.${event.type}`, event.type === "error" ? event.error : event.type === "session.closed" ? { reason: event.reason, usage: event.usage } : event.delegation?.id);
+    if (event?.type === "session.usage.updated" && sessionId === state.live.sessionId) state.live.usageSeconds = Number(event.usage?.seconds ?? 0);
+    bridge.handleLiveEvent(sessionId, event);
+    if (event?.type === "session.closed" && sessionId === state.live.sessionId) {
+      state.live.usageSeconds = Number(event.usage?.seconds ?? state.live.usageSeconds);
+    }
+    pushState();
+  });
+
+  ipcMain.on(IPC.liveEnded, (e, sessionId: string, reason: string) => {
+    if (!fromWin(e)) return;
+    log("live.ended", { sessionId, reason });
+    bridge.sessionEnded(sessionId, reason);
+    if (sessionId === state.live.sessionId) state.live = { ...state.live, status: "idle", sessionId: null };
+    pushState();
+  });
+
+  ipcMain.on(IPC.shareChanged, (e, share: ShareState) => {
+    if (!fromWin(e)) return;
+    bridge.setShare(share);
+  });
+
+  ipcMain.handle(IPC.listCaptureSources, async (e, kind: "window" | "screen"): Promise<CaptureSource[]> => {
+    if (!fromWin(e)) return [];
+    // Do not pre-check: macOS reports "denied" for Screen Recording even before it has asked, and
+    // only a real capture request makes it prompt (and list this app in System Settings).
+    const sources = await desktopCapturer.getSources({ types: [kind], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: false });
+    if (systemPreferences.getMediaAccessStatus("screen") !== "granted") {
+      void shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
+      throw new Error("需要“屏幕与系统录音”权限：已为你打开系统设置，请打开 Azure Live for Codex 的开关，然后重启本应用。");
+    }
+    const own = win?.getMediaSourceId();
+    return sources
+      .filter((s) => s.id !== own && !(kind === "window" && /^Azure Live for Codex$/.test(s.name)))
+      .map((s) => ({ id: s.id, name: s.name || (kind === "screen" ? "整个桌面" : "未命名窗口"), kind, thumbnail: s.thumbnail.toDataURL() }));
+  });
+
+  ipcMain.handle(IPC.selectCaptureSource, (e, id: string) => {
+    if (!fromWin(e)) return;
+    if (id === "system") {
+      pendingSourceId = null;
+      registerDisplayMediaHandler(true);
+    } else {
+      pendingSourceId = id;
+      registerDisplayMediaHandler(false);
+    }
+  });
+
+  ipcMain.handle(IPC.requestMediaAccess, async (e, kind: "microphone" | "camera") => {
+    if (!fromWin(e)) return false;
+    if (process.platform !== "darwin") return true;
+    // E2E runs: audio comes from --alc-e2e-audio and video from Chromium's test pattern, so the real
+    // microphone and camera are never opened and no TCC prompt is needed.
+    if (kind === "microphone" && app.commandLine.hasSwitch("alc-e2e-audio")) return true;
+    if (kind === "camera" && app.commandLine.hasSwitch("use-fake-device-for-media-stream")) return true;
+    const status = systemPreferences.getMediaAccessStatus(kind);
+    if (status === "granted") return true;
+    if (status === "denied" || status === "restricted") return false;
+    return systemPreferences.askForMediaAccess(kind);
+  });
+
+  ipcMain.handle(IPC.cancelTask, async (e) => {
+    if (fromAnyWindow(e)) await bridge.cancelTask().catch((err) => (state.codex.error = (err as Error).message));
+    pushState();
+  });
+
+  ipcMain.handle(IPC.submitText, async (e, text: string) => {
+    if (fromWin(e)) await bridge.submitText(String(text ?? ""));
+  });
+
+  ipcMain.handle(IPC.respondApproval, (e, id: string | number, decision: ApprovalDecision) => {
+    if (fromAnyWindow(e)) respondApproval(id, decision === "accept" || decision === "acceptSession" ? decision : "decline");
+  });
+
+  ipcMain.handle(IPC.newThread, (e) => {
+    if (!fromWin(e)) return;
+    state.codex.threadId = null;
+    state.codex.threadCwd = null;
+    pushState();
+  });
+
+  ipcMain.handle(IPC.listThreads, async (e): Promise<ThreadSummary[]> => {
+    if (!fromWin(e) || !codex) return [];
+    const res = await codex.request<any>("thread/list", { limit: 30 });
+    return (res?.data ?? []).map((t: any) => ({
+      id: String(t.id),
+      cwd: t.cwd ?? null,
+      name: t.name ?? (typeof t.preview === "string" ? t.preview.slice(0, 60) : null),
+      updatedAt: typeof t.updatedAt === "number" ? t.updatedAt : null,
+      source: t.source ? String(typeof t.source === "string" ? t.source : (t.source.type ?? "")) : null,
+    }));
+  });
+
+  ipcMain.handle(IPC.resumeThread, async (e, id: string) => {
+    if (!fromWin(e) || !codex) return { ok: false, error: "Codex 未就绪" };
+    if (bridge.task && (bridge.task.status === "running" || bridge.task.status === "preparing")) return { ok: false, error: "当前有后台任务在运行，请先取消或等它完成" };
+    try {
+      const read = await codex.request<any>("thread/read", { threadId: id });
+      const t = read?.thread ?? {};
+      if (codexCfg?.provider && t.modelProvider && t.modelProvider !== codexCfg.provider) {
+        return { ok: false, error: `这个线程使用的 provider 是 ${t.modelProvider}，与当前配置 ${codexCfg.provider} 不一致，不能恢复。` };
+      }
+      if (t.status?.type === "active") return { ok: false, error: "这个线程正在别处执行任务（例如 ChatGPT 桌面版），为避免两个客户端同时控制，暂不恢复。" };
+      const res = await codex.request<any>("thread/resume", { threadId: id, sandbox: state.settings.sandbox === "readOnly" ? "read-only" : "workspace-write", approvalPolicy: "on-request", excludeTurns: true });
+      state.codex.threadId = String(res.thread?.id ?? id);
+      state.codex.threadCwd = String(res.cwd ?? t.cwd ?? "");
+      pushState();
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    }
+  });
+
+  ipcMain.handle(IPC.restartCodex, async (e) => {
+    if (!fromWin(e)) return;
+    await discoverEnvironment();
+    await startCodex();
+  });
+
+  ipcMain.handle(IPC.e2eAudio, (e) => {
+    const file = app.commandLine.getSwitchValue("alc-e2e-audio");
+    if (!fromWin(e) || !file || !existsSync(file)) return null;
+    return new Uint8Array(readFileSync(file));
+  });
+
+  ipcMain.handle(IPC.skydive, async (e, cmd: string) => {
+    if (e.sender !== win?.webContents && e.sender !== capsule?.webContents) return;
+    if (cmd === "start") await startSkydive();
+    else if (cmd === "stop") await stopSkydive();
+    else if (cmd === "toggleMic") uiCommand({ type: "toggleMic" });
+    else if (cmd === "showMain") { if (!win) createWindow(); win!.show(); win!.focus(); }
+  });
+
+  ipcMain.on(IPC.keyframeResult, (e, reqId: string, dataUrl: string | null) => {
+    if (fromWin(e)) keyframeWaiters.get(reqId)?.(typeof dataUrl === "string" ? dataUrl : null);
+  });
+}
+
+// ---- lifecycle ---------------------------------------------------------------------------------
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+    }
+  });
+
+  app.whenReady().then(async () => {
+    state.settings = loadSettings();
+    registerIpc();
+    installMediaHandlers();
+    createWindow();
+    // As in Codex: Control+Space starts Skydive, and the same shortcut stops it.
+    globalShortcut.register("Control+Space", () => void (skydive.state.active ? stopSkydive() : startSkydive()));
+    createTray();
+    await discoverEnvironment();
+    await startCodex();
+  });
+
+  app.on("activate", () => {
+    if (!win) createWindow();
+  });
+
+  app.on("window-all-closed", () => app.quit());
+  app.on("will-quit", () => globalShortcut.unregisterAll());
+
+  app.on("before-quit", (e) => {
+    if (quitting) return;
+    quitting = true;
+    e.preventDefault();
+    // Ask the renderer to close the Live session gracefully, then stop our own app-server child.
+    win?.webContents.send(IPC.liveSend, { type: "__app_quit__" });
+    const done = async () => {
+      await skydive.stop().catch(() => undefined);
+      executor.stop();
+      await codex?.stop().catch(() => undefined);
+      try {
+        rmSync(keyframeDir, { recursive: true, force: true });
+      } catch {
+        /* ignore */
+      }
+      app.exit(0);
+    };
+    setTimeout(() => void done(), 1200);
+  });
+}

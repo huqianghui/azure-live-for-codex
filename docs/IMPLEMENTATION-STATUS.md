@@ -1,17 +1,20 @@
 # Implementation status
 
-Legend: **U** unit-tested with mocks · **A** verified against real Azure · **C** verified with real
-Codex · **H** needs the owner's hands-on / listening check · — not started
+Legend: **M** unit-tested with mocks · **A** verified against real Azure · **C** verified with real
+Codex · **H** still needs the owner's hands-on / listening check. Details: [`VERIFICATION.md`](VERIFICATION.md).
 
 | Req | Feature | Version | State |
 |---|---|---|---|
-| R1 | Finder launch, environment discovery, clean quit | 0.1.0.0 | U (discovery) |
-| R2 | Live session creation (client delegation) | 0.1.0.0 | U, A (spike) |
-| R3 | Mic / camera / window / desktop sharing | — | A for canvas video (spike) |
-| R4 | Share-change context to Live | 0.1.0.0 | U |
-| R5 | Codex app-server lifecycle, threads | 0.1.0.0 | U (RPC), C (spike) |
-| R6 | Delegation bridge | 0.1.0.0 | U, A+C (spike, separately) |
-| R7 | Model / effort selection | 0.1.0.0 | U (routing) |
-| R8 | Approvals | — | — |
-| R9 | Keyframes | 0.1.0.0 | U (bridge side) |
-| R10 | Interrupt speech vs cancel task | 0.1.0.0 | U (cancel) |
+| R1 | Finder launch, environment discovery, clean quit (own child only) | 0.2.0.0 | M, A, C |
+| R2 | Live session creation, client delegation, voice-only fallback offer | 0.2.0.0 | M, A (fallback path: M only) |
+| R3 | Microphone (silent track on mute), camera, window (macOS picker), desktop, fixed-size mixer, black-frame detection, stop = no frames | 0.2.0.0 | A: window + desktop + switch verified with pixel checks (owner picked the window); test camera; **H** real mic and real camera |
+| R4 | Share-change context to Live | 0.2.0.0 | M, A |
+| R5 | Codex app-server lifecycle, new/resume thread, restart | 0.2.0.0 | M, C (resume: not yet run) |
+| R6 | Delegation bridge (transcript, dedupe, steer, cancel, progress, ≤500-token result) | 0.2.0.0 | M, A+C |
+| R7 | Backend model / effort selection, Auto | 0.2.0.0 | M, C (Auto → medium observed) |
+| R8 | Approvals (allow / decline); MCP form confirmations | 0.2.0.0 | A+C for commands (manual run); MCP confirmations A+C (Tavily, scripted run) |
+| R9 | Keyframes on delegation | 0.2.0.0 | A+C |
+| R10 | Interrupt speech vs cancel task | 0.2.0.0 | Cancel: M, C · Interrupt speech: **H** |
+| R11 | Computer use via Codex's own tools, session-wide approvals | 0.2.0.0 | A+C (Calculator clicked by voice once; one run hit a capture failure — see VERIFICATION) |
+| R12 | Skydive mode: entry, Control+Space, capsule, tray, lease-once, warm executor thread, auto-routing | 0.2.0.0 | A+C: 3 spoken Calculator steps 7/7 (6.5–14.7 s each); blocked-by-lease verified; mouse takeover experimental/off |
+| R13 | Codex-style layout with Azure branding | 0.2.0.0 | screenshots in this PR |

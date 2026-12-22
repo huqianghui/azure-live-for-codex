@@ -118,4 +118,17 @@ describe("createLiveSession", () => {
     const r = await createLiveSession({ url: "https://x", apiKey: "k", sdp: "o", session, withVideo: false, fetchFn });
     expect(r.error).toContain("DeploymentNotFound");
   });
+  it("turns an Azure 429 into a wait time", async () => {
+    const fetchFn = (async () => new Response(JSON.stringify({ error: { message: "Your requests ... exceeded the call rate limit ... Please retry after 48 seconds." } }), { status: 429 })) as unknown as typeof fetch;
+    const r = await createLiveSession({ url: "https://x", apiKey: "k", sdp: "o", session, withVideo: false, fetchFn });
+    expect(r).toMatchObject({ ok: false, status: 429, retryAfterSec: 48 });
+    expect(r.error).toContain("48 秒后再试");
+  });
+  it("explains an unknown deployment and a bad key", async () => {
+    const mk = (status: number, message: string) => (async () => new Response(JSON.stringify({ error: { message } }), { status })) as unknown as typeof fetch;
+    const bad = await createLiveSession({ url: "https://x", apiKey: "k", sdp: "o", session: buildSessionConfig("gpt-live-nope", "marin"), withVideo: false, fetchFn: mk(400, "The request body must contain at least a primary valid deployment.") });
+    expect(bad.error).toContain("找不到部署“gpt-live-nope”");
+    const denied = await createLiveSession({ url: "https://x", apiKey: "k", sdp: "o", session, withVideo: false, fetchFn: mk(401, "Access denied") });
+    expect(denied.error).toContain("拒绝了这个密钥");
+  });
 });

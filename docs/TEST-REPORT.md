@@ -1,0 +1,38 @@
+# Test report — 2026-12-22 (build 0.2.0.0, installed app `/Applications/Azure Live for Codex.app`)
+
+Everything below ran on the owner's Mac against **real Azure** (`gpt-live-1.2`, `gpt-live-1`,
+`gpt-6.1-terra`, `gpt-6.3-astra`, Sweden Central, S0) and the **real Codex** (`codex-cli 0.179.0`,
+`@oai/sky` computer use), unless marked *unit*. Microphone input in automated runs is synthesised
+speech injected with `--alc-e2e-audio`; the camera is Chromium's test pattern. Details and history:
+[`VERIFICATION.md`](VERIFICATION.md).
+
+## Automated suites (final run of the day)
+
+| Suite | What it covers | Result |
+|---|---|---|
+| `npm test` (*unit*) | delegation bridge, JSON-RPC, env/config discovery, session creation & error mapping (400/401/429), Skydive lease + controller + warm-up, click parsing + frame→screen mapping, inline Markdown | **44/44** |
+| `scripts/e2e-live.mjs` | Finder-style launch, voice request → one Codex task, spoken follow-up steered into it, keyframe, read-only answer spoken back, no frames after stop, graceful close, our app-server stopped on quit | **14/14** |
+| `scripts/e2e-share.mjs` | window (macOS picker, owner picks) and whole desktop, window → desktop switch, saved-frame colour checks, no frames after stop | **10/10** (with the owner); desktop-only **7/7** unattended |
+| `scripts/e2e-computer-use.mjs` | spoken “open Calculator, 12 × 34” → Codex + `@oai/sky` presses keys → 408 spoken | **9/9** at 17:18; see *intermittent* below |
+| `scripts/e2e-skydive.mjs` | Control+Space path: lease once, voice + desktop on, warm executor, three spoken steps on Calculator, lease released | **7/7** (11.6 / 13.4 / 9.1 s per step) |
+| `scripts/e2e-extra.mjs` | settings persist; app-server SIGKILL → restart → next task works; typed task; cancel (27–35 ms); read-only write refused; voice-only `gpt-live-1`; unknown deployment message; mute keeps audio flowing; resume an earlier thread; Skydive blocked by another agent's lease | **9/10** + item f re-checked by hand after a test-timing fix |
+| `scripts/check-voices.mjs` | every voice creates a session on the deployment | **38/38** |
+| Voice 试听 | Cedar says the sample line | first audio **3.9 s** |
+
+## Known issues found today and their state
+
+| Issue | State |
+|---|---|
+| Codex's computer-use tool sometimes fails to read the screen and Codex computes the answer instead | **Intermittent**: 3 of 5 normal-mode runs pressed the keys; both failures happened while another agent was recording/operating the desktop. Skydive path 3/3 runs fine. Cause not proven. The e2e now fails on any such fallback. |
+| Azure S0 limits new live sessions to about 10 per minute | Message “请 N 秒后再试” in the app; scripts pace themselves |
+| Mouse-move takeover cannot tell the tool's pointer moves from the user's | Off by default (experimental setting) |
+| GPT-Live misread one digit (PURPLE-5830 → “58830”) once | Exact values should come from the keyframe / Codex, not live video alone |
+| Fast click channel (Live says “点击 x, y”) | Implemented + unit-tested; **real-desktop run pending the Accessibility grant** for the app |
+
+## Left for the owner (cannot be automated)
+
+1. Real microphone: talk, interrupt Live mid-sentence (full duplex feel, echo).
+2. Real camera.
+3. Voice choice (38 voices, 试听 in Settings).
+4. Grant **Accessibility** to Azure Live for Codex once, so the fast click channel can be measured.
+5. Overall feel of Skydive (capsule, Control+Space, Esc).
