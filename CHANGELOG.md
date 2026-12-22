@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0.1 (2026-12-22)
+
+### Fixed
+- Collapsing the sidebar no longer squeezes the whole window into a narrow strip on the left: the
+  main area kept a 0-wide grid column once the sidebar was hidden.
+- The voice notes now say that GPT-Live-1.2 has two Mandarin voices (`tanyang`, `bailin`) that Azure
+  does not accept yet, instead of saying there are none.
+
 ## 0.2.0.0 (2026-12-22)
 
 ### Added

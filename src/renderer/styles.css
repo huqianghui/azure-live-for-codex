@@ -57,7 +57,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .row.end { justify-content: flex-end; }
 
 .app { display: grid; grid-template-columns: 260px minmax(0, 1fr); height: 100%; }
-.app.no-sidebar { grid-template-columns: 0 minmax(0, 1fr); }
+.app.no-sidebar { grid-template-columns: minmax(0, 1fr); } /* one track: a hidden sidebar must not leave main in a 0-wide column */
 .app.no-sidebar .sidebar { display: none; }
 
 /* ---- sidebar ---- */
