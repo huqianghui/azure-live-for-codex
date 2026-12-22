@@ -6,8 +6,26 @@ export interface PreviewResult {
   ok: boolean;
   error?: string;
   spoken?: string;
+  /** ms from start to the first output-transcript words. */
   firstAudioMs?: number;
+  /** ms from start until the decoded audio from Live was audible (RMS above 0.01). */
+  firstSoundMs?: number;
+  /** Highest RMS of the decoded audio (Web Audio analyser on the received track); ~0 means silence. */
+  peakRms?: number;
+  /** How many 50 ms windows were audible. */
+  audibleWindows?: number;
+  /** RTP audio bytes received from Live. */
+  audioBytes?: number;
 }
+
+async function receivedBytes(pc: RTCPeerConnection): Promise<number> {
+  let bytes = 0;
+  (await pc.getStats()).forEach((r: { type: string; kind?: string; bytesReceived?: number }) => {
+    if (r.type === "inbound-rtp" && r.kind === "audio") bytes += r.bytesReceived ?? 0;
+  });
+  return bytes;
+}
+
 
 export async function previewVoice(api: RendererApi, voice: string, opts: { maxMs?: number; muted?: boolean; closeAfterStart?: boolean } = {}): Promise<PreviewResult> {
   const ctx = new AudioContext();
@@ -22,14 +40,35 @@ export async function previewVoice(api: RendererApi, voice: string, opts: { maxM
   const dc = pc.createDataChannel("oai-events");
   const audio = new Audio();
   audio.autoplay = true;
-  audio.muted = Boolean(opts.muted);
+  audio.muted = Boolean(opts.muted); // the analyser below still measures the received track
   const t0 = performance.now();
   let spoken = "";
   let firstAudioMs: number | undefined;
   let lastDelta = 0;
+  let firstSoundMs: number | undefined;
+  let peakRms = 0;
+  let audibleWindows = 0;
+  let meter: ReturnType<typeof setInterval> | undefined;
   pc.ontrack = (e) => {
     audio.srcObject = e.streams[0] ?? new MediaStream([e.track]);
     void audio.play().catch(() => undefined);
+    // Measure what was actually decoded. (inbound-rtp totalAudioEnergy stays 0 in this Electron build.)
+    if (e.track.kind !== "audio" || meter) return;
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    ctx.createMediaStreamSource(new MediaStream([e.track])).connect(analyser);
+    const buf = new Float32Array(analyser.fftSize);
+    meter = setInterval(() => {
+      analyser.getFloatTimeDomainData(buf);
+      let sum = 0;
+      for (const x of buf) sum += x * x;
+      const rms = Math.sqrt(sum / buf.length);
+      peakRms = Math.max(peakRms, rms);
+      if (rms > 0.01) {
+        audibleWindows++;
+        firstSoundMs ??= Math.round(performance.now() - t0);
+      }
+    }, 50);
   };
   dc.onmessage = (m) => {
     try {
@@ -50,6 +89,7 @@ export async function previewVoice(api: RendererApi, voice: string, opts: { maxM
       /* ignore */
     }
     await new Promise((r) => setTimeout(r, 400));
+    if (meter) clearInterval(meter);
     pc.close();
     void ctx.close().catch(() => undefined);
     audio.srcObject = null;
@@ -79,8 +119,9 @@ export async function previewVoice(api: RendererApi, voice: string, opts: { maxM
       if (spoken && performance.now() - lastDelta > 1500) break;
     }
     await new Promise((r) => setTimeout(r, 800)); // let the last audio play out
+    const audioBytes = await receivedBytes(pc).catch(() => 0);
     await cleanup();
-    return { ok: true, spoken, firstAudioMs };
+    return { ok: true, spoken, firstAudioMs, firstSoundMs, peakRms: Math.round(peakRms * 1000) / 1000, audibleWindows, audioBytes };
   } catch (e) {
     await cleanup();
     return { ok: false, error: (e as Error).message };

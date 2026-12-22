@@ -16,8 +16,8 @@ speech injected with `--alc-e2e-audio`; the camera is Chromium's test pattern. D
 | `scripts/e2e-computer-use.mjs` | spoken “open Calculator, 12 × 34” → Codex + `@oai/sky` presses keys → 408 spoken | **9/9** at 17:18; see *intermittent* below |
 | `scripts/e2e-skydive.mjs` | Control+Space path: lease once, voice + desktop on, warm executor, three spoken steps on Calculator, lease released | **7/7** (11.6 / 13.4 / 9.1 s per step) |
 | `scripts/e2e-extra.mjs` | settings persist; app-server SIGKILL → restart → next task works; typed task; cancel (27–35 ms); read-only write refused; voice-only `gpt-live-1`; unknown deployment message; mute keeps audio flowing; resume an earlier thread; Skydive blocked by another agent's lease | **9/10** + item f re-checked by hand after a test-timing fix |
-| `scripts/check-voices.mjs` | every voice creates a session on the deployment | **38/38** |
-| Voice 试听 | Cedar says the sample line | first audio **3.9 s** |
+| `scripts/check-voices.mjs` | every listed voice speaks on the deployment: decoded audio audible ≥0.5 s (Web Audio RMS) and a spoken transcript | **30/30** (11 needed a retry after a transient network error; first sound 3.8–13.3 s) |
+| Voice 试听 | Marin says the sample line in the installed app | audible after **4.7 s**, peak RMS 0.108 |
 
 ## Known issues found today and their state
 
@@ -33,6 +33,6 @@ speech injected with `--alc-e2e-audio`; the camera is Chromium's test pattern. D
 
 1. Real microphone: talk, interrupt Live mid-sentence (full duplex feel, echo).
 2. Real camera.
-3. Voice choice (38 voices, 试听 in Settings).
+3. Voice choice (30 GPT-Live voices, 试听 in Settings). The 8 older Realtime voices were dropped: not GPT-Live voices.
 4. Grant **Accessibility** to Azure Live for Codex once, so the fast click channel can be measured.
 5. Overall feel of Skydive (capsule, Control+Space, Esc).
