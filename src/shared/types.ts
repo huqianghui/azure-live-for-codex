@@ -31,6 +31,10 @@ export interface Settings {
   skydiveMouseTakeover: boolean;
   /** Skydive fast channel: GPT-Live says where to click and the app clicks (needs Accessibility). */
   skydiveDirectClick: boolean;
+  /** Skydive routing: auto (code decides, docs/MODEL-CHOICE.md §5), always GPT-Live pointing, or always Codex. */
+  skydiveRoute: "auto" | "live" | "codex";
+  /** Azure deployment for silent acting (gpt-realtime family, text output); empty = off. */
+  skydiveRealtimeModel: string;
 }
 
 export interface VoiceOption {
@@ -79,6 +83,12 @@ export const VOICE_CANDIDATES: VoiceOption[] = [
   { id: "harema", label: "Harema", note: "日语 · 女声" },
   { id: "shida", label: "Shida", note: "日语 · 男声" },
   { id: "noeul", label: "Noeul", note: "韩语 · 女声" },
+];
+
+/** Suggested deployments for Skydive's silent acting (S10b/S10c/S11 measured both); any name can be typed. */
+export const REALTIME_MODEL_CANDIDATES: { id: string; note: string }[] = [
+  { id: "gpt-realtime-2.1", note: "默认：S11 实测 309/310" },
+  { id: "gpt-realtime-2.1-mini", note: "更便宜：S10b 合成按键盘 10/10、连点 9/10，真实应用未测" },
 ];
 
 export interface ModelOption {
@@ -254,6 +264,8 @@ export interface RendererApi {
   listThreads(): Promise<ThreadSummary[]>;
   resumeThread(id: string): Promise<{ ok: boolean; error?: string }>;
   restartCodex(): Promise<void>;
+  /** Open a short realtime session on the deployment to see whether it exists and answers. */
+  checkRealtime(model: string): Promise<{ ok: boolean; ms?: number; error?: string }>;
   onState(cb: (s: AppState) => void): () => void;
   onLiveSend(cb: (event: Record<string, unknown>) => void): () => void;
   onKeyframeRequest(cb: (reqId: string) => void): () => void;
@@ -289,6 +301,7 @@ export const IPC = {
   listThreads: "codex:listThreads",
   resumeThread: "codex:resumeThread",
   restartCodex: "codex:restart",
+  checkRealtime: "skydive:checkRealtime",
   state: "state:update",
   liveSend: "live:send",
   keyframeRequest: "live:keyframeRequest",

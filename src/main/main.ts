@@ -16,6 +16,8 @@ import { SkydiveController, warmupSucceeded } from "./skydive/controller";
 import { DIRECT_CLICK_INSTRUCTIONS, frameToScreen, parseClick } from "./skydive/directClick";
 import { InputExecutor } from "./skydive/inputExecutor";
 import { resolveSkydiveEffort, resolveSkydiveModel } from "./skydive/modelChoice";
+import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
+import { ActSession, checkDeployment, nodeWs, realtimeUrl, type AxList } from "./skydive/realtimeAct";
 import { IPC, type UiCommand, type AppState, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
 
 const DEFAULT_SETTINGS: Settings = {
@@ -33,6 +35,8 @@ const DEFAULT_SETTINGS: Settings = {
   skydiveEffort: "low",
   skydiveMouseTakeover: false,
   skydiveDirectClick: true,
+  skydiveRoute: "auto",
+  skydiveRealtimeModel: "gpt-realtime-2.1",
 };
 
 let win: BrowserWindow | null = null;
@@ -164,8 +168,13 @@ const bridge = new DelegationBridge({
   captureKeyframe,
   resolveModelAndEffort,
   promptOverride: (request) => (skydive.state.active && skydive.state.threadId ? skydive.stepPrompt(request) : null),
-  autoRouteDelayMs: () => (directClickOn() ? 3200 : 700),
-  autoRoute: () => skydive.state.active && skydive.state.phase !== "blocked" && skydive.state.phase !== "error" && Boolean(skydive.state.threadId),
+  // Silent acting answers within ~1 s of the settled utterance; GPT-Live pointing needs ~2 s to speak.
+  autoRouteDelayMs: () => (skydiveRoute("voice").chooser === "realtime" ? 0 : directClickOn() ? 3200 : 700),
+  intercept: (text) => actSilently(text),
+  autoRouteAtTurnEnd: () => skydiveRoute("voice").chooser === "realtime",
+  onUserSpeech: () => prepareAct(),
+  // Silent acting needs no Codex thread: route as soon as Skydive is on (the warm-up takes ~10 s).
+  autoRoute: () => skydive.state.active && skydive.state.phase !== "blocked" && skydive.state.phase !== "error" && (Boolean(skydive.state.threadId) || skydiveRoute("voice").chooser === "realtime"),
   readOnly: () => state.settings.sandbox === "readOnly",
   computerUse: () => state.settings.allowComputerUse,
   sendKeyframes: () => state.settings.sendKeyframes,
@@ -188,13 +197,149 @@ function directClickOn(): boolean {
   return skydive.state.active && state.settings.skydiveDirectClick && executorTrusted && bridge.shareState.kind === "screen";
 }
 
+// ---- Skydive silent acting (gpt-realtime + accessibility list), docs/MODEL-CHOICE.md §5–7 ----------
+
+/** Latest accessibility list of the app the user works in (the helper caches the elements for axact). */
+let axList: AxList | null = null;
+let axTimer: NodeJS.Timeout | null = null;
+let axBusy = false; // a request is being decided/acted on: keep the list the model saw
+let axInFlight = false;
+let prepared: { session: ActSession; list: AxList; rt: Route; at: number } | null = null;
+/** GPT-Live was asked to point at something not in the list ("那个蓝色按钮"). */
+let liveCoordsArmed = false;
+/** When the last input-transcript words arrived (≈ end of speech + transcription), for the log. */
+let lastWordAt = 0;
+
+function realtimeReady(): boolean {
+  return Boolean(state.settings.skydiveRealtimeModel && codexCfg?.baseUrl && apiKey);
+}
+
+function skydiveRoute(input: "voice" | "text"): Route {
+  const kind = bridge.shareState.kind;
+  return route({
+    skydive: skydive.state.active,
+    input,
+    sharing: kind === "screen" ? "desktop" : kind,
+    axElements: axList ? axList.elements.length : null,
+    axEditable: axList?.focusedEditable ?? false,
+    setting: state.settings.skydiveRoute,
+    canAct: state.settings.skydiveDirectClick && executorTrusted,
+    realtime: realtimeReady(),
+  });
+}
+
+async function refreshAxList(): Promise<void> {
+  if (axBusy || axInFlight || !skydive.state.active || !executorTrusted) return;
+  axInFlight = true;
+  try {
+    const r = await executor.send({ op: "axlist", skipPid: process.pid }, 8000);
+    if (r.ok && !axBusy) axList = { app: String(r.app), pid: Number(r.pid), window: String(r.window ?? ""), focusedEditable: Boolean(r.focusedEditable), elements: Array.isArray(r.elements) ? r.elements : [] };
+  } finally {
+    axInFlight = false;
+  }
+}
+
+function startAxWatch(): void {
+  stopAxWatch();
+  void refreshAxList();
+  axTimer = setInterval(() => void refreshAxList(), 1500);
+}
+
+function stopAxWatch(): void {
+  if (axTimer) clearInterval(axTimer);
+  axTimer = null;
+  axList = null;
+  prepared?.session.close();
+  prepared = null;
+  axBusy = false;
+  liveCoordsArmed = false;
+}
+
+function newActSession(list: AxList, rt: Route): ActSession {
+  return new ActSession(nodeWs(realtimeUrl(codexCfg!.baseUrl!, state.settings.skydiveRealtimeModel), apiKey!), list, realtimeTools(rt));
+}
+
+/** The user started speaking: open the realtime session now, so the connection is ready when they stop. */
+function prepareAct(): void {
+  lastWordAt = Date.now();
+  if (!skydive.state.active) return;
+  // Unused for 30 s (the words went elsewhere): drop it and let the list refresh again.
+  if (prepared && Date.now() - prepared.at > 30000) { prepared.session.close(); prepared = null; axBusy = false; }
+  // A running Codex task takes follow-ups as steering; no realtime session for those.
+  const t = bridge.task;
+  if (t && (t.status === "running" || t.status === "preparing")) return;
+  if (prepared || !axList) return;
+  const rt = skydiveRoute("voice");
+  if (rt.chooser !== "realtime") return;
+  axBusy = true;
+  prepared = { session: newActSession(axList, rt), list: axList, rt, at: Date.now() };
+}
+
+function describeSteps(steps: Step[]): string {
+  return steps.map((s) => ("press" in s ? s.press : "type" in s ? `输入“${s.type}”` : s.key === "return" ? "回车" : s.key)).join("、");
+}
+
+/** Bridge intercept: true = handled here (acted, or left to GPT-Live), false = send on to Codex. */
+async function actSilently(text: string): Promise<boolean> {
+  const rt = prepared?.rt ?? skydiveRoute("voice");
+  if (rt.chooser !== "realtime" || !axList) { prepared?.session.close(); prepared = null; axBusy = false; return false; }
+  const list = prepared?.list ?? axList;
+  const session = prepared?.session ?? newActSession(list, rt);
+  prepared = null;
+  axBusy = true;
+  const t0 = Date.now();
+  try {
+    const r = await session.ask(text);
+    const d = r.call ? decide(rt, r.call) : ({ kind: "invalid", why: r.error ?? "没有给出操作" } as const);
+    log("skydive.route", { text, app: list.app, elements: list.elements.length, allowed: rt.allowed, decision: d.kind, decideMs: r.ms, sinceLastWordMs: Date.now() - lastWordAt, error: r.error });
+    if (d.kind === "answer") return true; // GPT-Live answers by itself
+    if (d.kind === "liveCoords") {
+      liveCoordsArmed = true;
+      clickedThisTurn = false;
+      liveSaid = "";
+      skydive.acting(`请 Live 在画面上指出：${d.what}`);
+      bridge.instruct(`用户要点的是“${d.what}”，它不在应用拿到的元素名单里。看共享画面，用“点击 x, y”的格式说出它的位置；看不到就直说。不要播报这条说明。`);
+      return true;
+    }
+    if (d.kind !== "click") {
+      skydive.acting(d.kind === "codex" ? "交给后台处理" : `交给后台处理（${d.why}）`);
+      return false;
+    }
+    const chk = checkClick(d.steps, list.elements.map((e) => e.name));
+    if (!chk.ok) {
+      log("skydive.act.refused", { unknown: chk.unknown });
+      skydive.acting(`名单里没有“${chk.unknown.join("、")}”，交给后台处理`);
+      return false;
+    }
+    const x = await executor.send({ op: "axact", steps: d.steps }, 15000);
+    const desc = describeSteps(d.steps);
+    log("skydive.act", { steps: d.steps, ok: x.ok, done: x.done, error: x.error, totalMs: Date.now() - t0, sinceLastWordMs: Date.now() - lastWordAt });
+    if (!x.ok) {
+      skydive.acting(`静默操作没做完（${x.error}），交给后台处理`);
+      return false;
+    }
+    skydive.acting(`静默操作：${desc}`);
+    bridge.instruct(`应用已经替用户完成了：${desc}（在「${list.app}」里）。只用一句很短的话确认，不要复述步骤，不要说坐标。不要播报这条说明。`);
+    return true;
+  } catch (e) {
+    log("skydive.route.error", String(e));
+    return false;
+  } finally {
+    axBusy = false;
+    void refreshAxList();
+  }
+}
+
 async function onLiveSpeech(delta: string): Promise<void> {
   if (!directClickOn() || clickedThisTurn) return;
+  // With silent acting in charge, GPT-Live's coordinates count only when the app asked for them.
+  if (skydiveRoute("voice").chooser === "realtime" && !liveCoordsArmed) return;
   liveSaid += delta;
   const p = parseClick(liveSaid);
   const share = bridge.shareState;
   if (!p || !share.srcW || !share.srcH) return;
   clickedThisTurn = true;
+  liveCoordsArmed = false;
   const d = screen.getPrimaryDisplay().bounds;
   const target = frameToScreen(p, { frameW: 1280, frameH: 800, srcW: share.srcW, srcH: share.srcH, display: d });
   const said = bridge.dropPendingUtterance();
@@ -249,14 +394,27 @@ async function startSkydive(): Promise<void> {
   if (st?.busy) return void (await skydive.start(model, effort));
   // Like Codex: voice on, the whole desktop shared, while the executor warms up in parallel.
   uiCommand({ type: "startVoice", shareDesktop: true });
-  await skydive.start(model, effort);
-  if (skydive.state.phase !== "blocked" && skydive.state.phase !== "error" && state.settings.skydiveDirectClick) {
+  // Fast actions first: silent acting needs no Codex warm-up, and the first request can come within
+  // seconds (the e2e run lost its first request to Codex while the ~10 s warm-up was still running).
+  const warm = skydive.start(model, effort);
+  await enableFastActions();
+  await warm;
+}
+
+async function enableFastActions(): Promise<void> {
+  if (state.settings.skydiveDirectClick) {
     if (!executor.available) skydive.setDirectClick("unavailable");
     else {
       executorTrusted = await executor.trusted(false);
       if (!executorTrusted) executorTrusted = await executor.trusted(true); // macOS shows its Accessibility prompt
       skydive.setDirectClick(executorTrusted ? "on" : "needs-permission");
-      if (executorTrusted) bridge.instruct(DIRECT_CLICK_INSTRUCTIONS + " 不要播报这条说明。");
+      if (executorTrusted && state.settings.skydiveRoute === "auto" && realtimeReady()) {
+        // Silent acting does the clicking; GPT-Live speaks coordinates only when the app asks.
+        bridge.instruct("Skydive 模式里，界面上的点击和输入由应用直接完成。用户让你操作时，只用两三个字回应（比如“好”），不要说坐标；只有应用明确请你指出某个位置时，才用“点击 x, y”说出画面坐标。不要播报这条说明。");
+        startAxWatch();
+      } else if (executorTrusted) {
+        bridge.instruct(DIRECT_CLICK_INSTRUCTIONS + " 不要播报这条说明。");
+      }
     }
   }
   if (skydive.state.phase !== "blocked" && skydive.state.phase !== "error") {
@@ -267,6 +425,7 @@ async function startSkydive(): Promise<void> {
 async function stopSkydive(): Promise<void> {
   log("skydive.stop", { phase: skydive.state.phase });
   stopTakeoverWatch();
+  stopAxWatch();
   if (bridge.task && (bridge.task.status === "running" || bridge.task.status === "preparing") && bridge.task.threadId === skydive.state.threadId) await bridge.cancelTask().catch(() => undefined);
   await skydive.stop();
   uiCommand({ type: "endVoice" });
@@ -534,7 +693,9 @@ async function startCodex(): Promise<void> {
       else {
         const ok = warmupSucceeded(params.turn?.status === "completed", skydiveWarmText);
         log("skydive.warmup", { ok, text: skydiveWarmText.slice(0, 200) });
-        skydive.turnCompleted(ok, ok ? undefined : `电脑操作工具没有就绪：${skydiveWarmText.slice(0, 80) || params.turn?.status}`);
+        // Silent acting does not need Codex: a failed warm-up only costs the Codex path.
+        if (!ok && skydiveRoute("voice").chooser === "realtime") skydive.degraded("Codex 的电脑操作工具没有就绪；界面上的简单操作仍可直接完成");
+        else skydive.turnCompleted(ok, ok ? undefined : `电脑操作工具没有就绪：${skydiveWarmText.slice(0, 80) || params.turn?.status}`);
         skydiveWarmText = "";
       }
     } else if (method === "item/started" && params.item?.type === "mcpToolCall") {
@@ -658,7 +819,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "workspace"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "workspace"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];
@@ -831,6 +992,16 @@ function registerIpc(): void {
     } catch (err) {
       return { ok: false, error: (err as Error).message };
     }
+  });
+
+  ipcMain.handle(IPC.checkRealtime, async (e, model: string) => {
+    if (!fromWin(e)) return { ok: false, error: "forbidden" };
+    if (!codexCfg?.baseUrl || !apiKey) return { ok: false, error: "缺少 Azure endpoint 或密钥" };
+    const name = String(model ?? "").trim();
+    if (!name) return { ok: false, error: "请先填写部署名" };
+    const r = await checkDeployment(nodeWs(realtimeUrl(codexCfg.baseUrl, name), apiKey));
+    log("skydive.realtime.check", { model: name, ...r });
+    return r;
   });
 
   ipcMain.handle(IPC.restartCodex, async (e) => {

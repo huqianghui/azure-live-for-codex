@@ -35,6 +35,20 @@ export interface BridgeDeps {
   autoRoute?(): boolean;
   /** Extra wait before auto-routing (the fast channel needs ~2 s for Live to say a click). */
   autoRouteDelayMs?(): number;
+  /**
+   * Skydive: offered a settled utterance before it goes to Codex (silent acting, docs/MODEL-CHOICE.md §7).
+   * Resolve true when it was handled (acted, or left to Live); false sends it on to Codex as before.
+   * Not called while a Codex task is running: follow-ups still steer that task.
+   */
+  intercept?(text: string): Promise<boolean>;
+  /** The user is speaking (every input-transcript delta); lets the app prepare ahead of the request. */
+  onUserSpeech?(): void;
+  /**
+   * Auto-route only at the end of the user's turn: GPT-Live has started replying after the last words
+   * (it is full duplex and replies when it judges the turn over), or the user has been quiet
+   * `endOfTurnQuietMs`. Without this a pause at a comma splits one request in two (S11 e2e).
+   */
+  autoRouteAtTurnEnd?(): boolean;
   readOnly(): boolean;
   /** Codex may operate desktop apps with its computer-use tools (behind approvals). */
   computerUse?(): boolean;
@@ -57,6 +71,8 @@ export interface BridgeOptions {
 }
 
 const DEFAULTS: BridgeOptions = { settleQuietMs: 600, settleMaxMs: 3000, progressIntervalMs: 8000, mergeGapMs: 2000 };
+/** Quiet after which the turn counts as over even if GPT-Live has not replied. */
+const END_OF_TURN_QUIET_MS = 1500;
 
 interface Task extends TaskView {
   cancelRequested: boolean;
@@ -73,6 +89,7 @@ export class DelegationBridge {
   private userDeltas: string[] = [];
   private consumed = 0;
   private lastUserDeltaAt = 0;
+  private lastLiveDeltaAt = 0;
   private seenDelegations = new Set<string>();
   private eventSeq = 0;
   private share: ShareState = { kind: "none", label: null };
@@ -155,10 +172,12 @@ export class DelegationBridge {
         this.appendTranscript("user", String(ev.delta ?? ""), ev.start_ms ?? 0, ev.end_ms ?? 0);
         this.userDeltas.push(String(ev.delta ?? ""));
         this.lastUserDeltaAt = this.deps.now();
+        this.deps.onUserSpeech?.();
         this.scheduleAutoRoute(sessionId);
         this.deps.onChange();
         break;
       case "session.output_transcript.delta":
+        this.lastLiveDeltaAt = this.deps.now();
         this.appendTranscript("assistant", String(ev.delta ?? ""), ev.start_ms ?? 0, ev.end_ms ?? 0);
         this.deps.onChange();
         break;
@@ -237,12 +256,35 @@ export class DelegationBridge {
     this.autoTimer = setTimeout(() => {
       this.autoTimer = null;
       if (sessionId !== this.sessionId || this.delegationsPending > 0 || !this.deps.autoRoute?.()) return;
-      if (this.deps.now() - this.lastUserDeltaAt < this.opts.settleQuietMs) return this.scheduleAutoRoute(sessionId);
+      const quiet = this.deps.now() - this.lastUserDeltaAt;
+      if (quiet < this.opts.settleQuietMs) return this.scheduleAutoRoute(sessionId);
+      if (this.deps.autoRouteAtTurnEnd?.() && this.lastLiveDeltaAt <= this.lastUserDeltaAt && quiet < END_OF_TURN_QUIET_MS) {
+        return this.scheduleAutoRoute(sessionId); // not the end of the turn yet: GPT-Live has not replied
+      }
       const text = this.takeNewUserText();
       if (!text) return;
       const active = this.task && this.isActive(this.task) ? this.task : null;
-      void (active ? this.steer(active, text, null) : this.startTask(text, null));
+      if (active) return void this.steer(active, text, null);
+      void this.offer(text, null);
     }, this.opts.settleQuietMs + (this.deps.autoRouteDelayMs?.() ?? 700));
+  }
+
+  /** Give the intercept a chance first; anything it does not handle becomes a Codex task. */
+  private async offer(text: string, delegationId: string | null): Promise<void> {
+    if (this.deps.intercept) {
+      let handled = false;
+      try {
+        handled = await this.deps.intercept(text);
+      } catch {
+        handled = false;
+      }
+      if (handled) {
+        if (delegationId) this.send({ type: "session.thinking.append", delegation_id: delegationId, content: "这个请求已经由应用直接完成了。" });
+        this.deps.onChange();
+        return;
+      }
+    }
+    await this.startTask(text, delegationId);
   }
 
   /** The fast channel handled the latest utterance: do not also route it to Codex. */
@@ -290,6 +332,8 @@ export class DelegationBridge {
       await this.steer(active, text, delegationId);
       return;
     }
+    // Skydive: a delegated utterance gets the same first chance as an auto-routed one.
+    if (this.deps.autoRoute?.()) return void (await this.offer(text, delegationId));
     await this.startTask(text, delegationId);
   }
 
