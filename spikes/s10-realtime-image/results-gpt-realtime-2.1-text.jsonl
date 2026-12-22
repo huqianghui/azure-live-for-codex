@@ -1,0 +1,10 @@
+{"args": {"x": 1080, "y": 150}, "ms": 2070, "vad_ms": null, "response_created_ms": 736, "hit": true, "err": 32, "landed": "7", "label": "7", "seed": 508272}
+{"args": {"x": 700, "y": 570}, "ms": 2641, "vad_ms": null, "response_created_ms": 739, "hit": false, "err": 124, "landed": null, "label": "2", "seed": 338034}
+{"args": {"x": 180, "y": 390}, "ms": 3458, "vad_ms": null, "response_created_ms": 936, "hit": false, "err": 94, "landed": null, "label": "0", "seed": 887422}
+{"args": {"x": 240, "y": 330}, "ms": 2070, "vad_ms": null, "response_created_ms": 602, "hit": false, "err": 96, "landed": null, "label": "5", "seed": 972895}
+{"args": {"x": 120, "y": 360}, "ms": 2356, "vad_ms": null, "response_created_ms": 580, "hit": false, "err": 70, "landed": null, "label": "9", "seed": 323522}
+{"args": {"x": 400, "y": 620}, "ms": 2001, "vad_ms": null, "response_created_ms": 610, "hit": true, "err": 38, "landed": "1", "label": "1", "seed": 115913}
+{"args": {"x": 1120, "y": 150}, "ms": 2251, "vad_ms": null, "response_created_ms": 593, "hit": true, "err": 27, "landed": "7", "label": "7", "seed": 765335}
+{"args": {"x": 610, "y": 180}, "ms": 1813, "vad_ms": null, "response_created_ms": 572, "hit": true, "err": 56, "landed": "2", "label": "2", "seed": 488831}
+{"args": {"x": 820, "y": 420}, "ms": 2428, "vad_ms": null, "response_created_ms": 625, "hit": false, "err": 88, "landed": null, "label": "9", "seed": 328717}
+{"args": {"x": 160, "y": 560}, "ms": 3232, "vad_ms": null, "response_created_ms": 817, "hit": false, "err": 64, "landed": null, "label": "2", "seed": 569766}
