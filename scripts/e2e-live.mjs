@@ -20,7 +20,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function evaluate(expr) {
   const pages = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
-  const ws = new WebSocket(pages.find((p) => p.type === "page").webSocketDebuggerUrl);
+  const ws = new WebSocket((pages.find((p) => p.type === "page" && !p.url.includes("#capsule")) ?? pages[0]).webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener("open", r, { once: true }));
   ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: `(async () => (${expr}))()`, awaitPromise: true, returnByValue: true, userGesture: true } }));
   const msg = await new Promise((r) => ws.addEventListener("message", (m) => { const j = JSON.parse(m.data); if (j.id === 1) r(j); }));
@@ -35,7 +35,7 @@ const shotDir = process.env.E2E_SHOTS;
 async function shot(name) {
   if (!shotDir) return;
   const pages = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
-  const ws = new WebSocket(pages.find((p) => p.type === "page").webSocketDebuggerUrl);
+  const ws = new WebSocket((pages.find((p) => p.type === "page" && !p.url.includes("#capsule")) ?? pages[0]).webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener("open", r, { once: true }));
   ws.send(JSON.stringify({ id: 1, method: "Page.captureScreenshot", params: { format: "png" } }));
   const msg = await new Promise((r) => ws.addEventListener("message", (m) => { const j = JSON.parse(m.data); if (j.id === 1) r(j); }));

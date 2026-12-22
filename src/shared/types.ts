@@ -23,6 +23,10 @@ export interface Settings {
   codexPath: string;
   /** Let Codex operate desktop apps (computer use via its own tools), still behind approvals. */
   allowComputerUse: boolean;
+  /** Codex model for Skydive's executor thread; empty = same as codexModel. */
+  skydiveModel: string;
+  /** Pause the current Skydive action when the user moves the mouse. */
+  skydiveMouseTakeover: boolean;
 }
 
 export interface ModelOption {
@@ -115,6 +119,18 @@ export interface ThreadSummary {
   source: string | null;
 }
 
+export type SkydivePhase = "idle" | "starting" | "ready" | "acting" | "blocked" | "error";
+
+export interface SkydiveState {
+  active: boolean;
+  phase: SkydivePhase;
+  message: string | null;
+  model: string | null;
+  threadId: string | null;
+  /** Who holds the desktop when Skydive cannot take it. */
+  leaseHolder: string | null;
+}
+
 export interface AppState {
   env: EnvironmentInfo;
   settings: Settings;
@@ -138,6 +154,7 @@ export interface AppState {
   task: TaskView | null;
   history: TaskView[];
   approvals: ApprovalView[];
+  skydive: SkydiveState;
 }
 
 export interface CaptureSource {
@@ -186,7 +203,12 @@ export interface RendererApi {
   e2eAudio(): Promise<Uint8Array | null>;
   /** Global shortcut (Control+Space): the renderer toggles voice. */
   onShortcut(cb: (name: "toggleVoice") => void): () => void;
+  /** Skydive: enter / leave; the main window renderer also receives UI commands from the capsule. */
+  skydive(cmd: "start" | "stop" | "toggleMic" | "showMain"): Promise<void>;
+  onUiCommand(cb: (cmd: UiCommand) => void): () => void;
 }
+
+export type UiCommand = { type: "startVoice"; shareDesktop: boolean } | { type: "endVoice" } | { type: "toggleMic" } | { type: "interrupt" };
 
 export const IPC = {
   getState: "app:getState",
@@ -212,4 +234,6 @@ export const IPC = {
   keyframeResult: "live:keyframeResult",
   e2eAudio: "e2e:audio",
   shortcut: "ui:shortcut",
+  skydive: "skydive:command",
+  uiCommand: "ui:command",
 } as const;

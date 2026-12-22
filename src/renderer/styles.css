@@ -1,17 +1,18 @@
-/* Visual language modelled on the ChatGPT desktop app: white canvas, soft grey sidebar, system font,
-   light-blue user bubbles, plain assistant text, a pill composer and a blue voice orb. Follows the
-   system light/dark setting. */
+/* Layout follows the Codex desktop app (project-grouped threads, task-centred) with Azure Live's own
+   identity: Azure blue accent, an Azure-tinted sidebar, the brand mark, and the live deployment shown
+   in the top bar — so it is never mistaken for the ChatGPT app. Follows system light/dark. */
 :root {
   --bg: #ffffff;
-  --sidebar: #f9f9f9;
+  --sidebar: #f3f7fb;
   --hover: #ececec;
   --active: #e3e3e3;
   --line: #e5e5e5;
   --text: #0d0d0d;
   --muted: #8f8f8f;
   --soft: #5d5d5d;
-  --bubble: #e9f0fb;
-  --accent: #2463eb;
+  --bubble: #e5f1fb;
+  --accent: #0078d4;
+  --accent-soft: #e5f1fb;
   --accent-ink: #ffffff;
   --composer: #ffffff;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.06);
@@ -24,14 +25,16 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #212121;
-    --sidebar: #181818;
+    --sidebar: #141a21;
     --hover: #2a2a2a;
     --active: #303030;
     --line: #333333;
     --text: #ececec;
     --muted: #9a9a9a;
     --soft: #b4b4b4;
-    --bubble: #303a4d;
+    --bubble: #1d3a57;
+    --accent: #3a96dd;
+    --accent-soft: #16324d;
     --composer: #2a2a2a;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.35);
     --code: #2a2a2a;
@@ -134,10 +137,10 @@ button:disabled { opacity: 0.4; cursor: default; }
 .orb {
   --lvl: 0;
   width: 112px; height: 112px; border-radius: 50%;
-  background: radial-gradient(circle at 70% 78%, rgba(255, 255, 255, 0.92) 0 16%, rgba(255, 255, 255, 0) 42%), radial-gradient(circle at 35% 30%, #4f7dff, #1f4fe0 58%, #1a3fc4);
+  background: radial-gradient(circle at 70% 78%, rgba(255, 255, 255, 0.9) 0 16%, rgba(255, 255, 255, 0) 42%), radial-gradient(circle at 35% 30%, #50e6ff, #0078d4 58%, #243a5e);
   transform: scale(calc(1 + var(--lvl) * 0.12));
   transition: transform 80ms linear, filter 200ms ease;
-  box-shadow: 0 0 calc(var(--lvl) * 40px) rgba(36, 99, 235, 0.45);
+  box-shadow: 0 0 calc(var(--lvl) * 40px) rgba(0, 120, 212, 0.45);
   animation: drift 9s ease-in-out infinite;
 }
 .orb[data-speaker="you"] { filter: saturate(1.15) brightness(1.05); }
@@ -197,3 +200,47 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
 .risk { margin-left: 8px; font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 999px; background: var(--hover); color: var(--soft); }
 .risk.high { background: #fde2e2; color: #b42318; }
 .risk.medium { background: #fff1d6; color: #8a5300; }
+
+/* ---- Codex-style sidebar with Azure identity ---- */
+.brand-row { display: flex; align-items: baseline; gap: 8px; padding: 8px 10px 16px; }
+.brand-mark { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; color: #fff; background: linear-gradient(135deg, #50e6ff, #0078d4 55%, #243a5e); align-self: center; }
+.brand-name { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+.brand-sub { color: var(--muted); font-size: 13px; }
+.row-between { display: flex; align-items: center; justify-content: space-between; }
+.icon-btn.small { width: 26px; height: 26px; }
+.project { display: grid; gap: 1px; margin-bottom: 6px; }
+.project-head { font-weight: 550; }
+.project-head.current .icon { color: var(--accent); }
+.project .recent { padding-left: 38px; color: var(--soft); }
+.project .recent.active { color: var(--text); background: var(--active); }
+.side-footer { display: grid; gap: 8px; }
+.skydive-entry { display: flex; align-items: center; gap: 8px; width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 12px; padding: 8px 10px; color: var(--text); }
+.skydive-entry:hover { border-color: var(--accent); }
+.skydive-entry .icon { color: var(--accent); }
+.skydive-entry.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.skydive-entry.on .icon { color: #fff; }
+.skydive-entry kbd { margin-left: auto; font: 11px ui-monospace, Menlo, monospace; color: inherit; opacity: 0.65; }
+.status-row { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 12px; padding: 0 4px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; max-width: 220px; }
+.chip.azure { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: var(--accent-soft); }
+
+/* ---- Skydive capsule window ---- */
+html.capsule-window, html.capsule-window body, html.capsule-window #root { background: transparent; overflow: hidden; }
+.capsule-root { padding: 6px; display: grid; gap: 6px; }
+.capsule { -webkit-app-region: drag; display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 10px 0 14px; border-radius: 30px; background: rgba(20, 24, 32, 0.88); color: #f2f5f8; backdrop-filter: blur(18px); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.08); }
+.capsule > button { -webkit-app-region: no-drag; }
+.capsule-text { flex: 1; font-size: 13.5px; }
+.mini-orb { width: 28px; height: 28px; border-radius: 50%; flex: none; background: radial-gradient(circle at 35% 30%, #50e6ff, #0078d4 60%, #243a5e); }
+.mini-orb.acting, .mini-orb.starting { animation: breathe 1.2s ease-in-out infinite; }
+.mini-orb.blocked, .mini-orb.error { background: radial-gradient(circle at 35% 30%, #ffb4a8, #d13438 60%, #6b1215); }
+@keyframes breathe { 50% { transform: scale(0.82); opacity: 0.75; } }
+.cap-btn { width: 34px; height: 34px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); color: #f2f5f8; }
+.cap-btn:hover { background: rgba(255, 255, 255, 0.16); }
+.cap-btn.stop { background: #d13438; }
+.capsule-approval { -webkit-app-region: no-drag; background: rgba(20, 24, 32, 0.92); color: #f2f5f8; border-radius: 18px; padding: 12px 14px; display: grid; gap: 10px; font-size: 13px; border: 1px solid rgba(255, 255, 255, 0.08); }
+.cap-pill { border: 1px solid rgba(255, 255, 255, 0.2); background: transparent; color: #f2f5f8; border-radius: 999px; padding: 5px 12px; font-size: 12.5px; }
+.cap-pill.primary { background: #0078d4; border-color: #0078d4; }
+.sidebar { overflow: hidden; user-select: none; }
+.side-footer { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.status-row { min-width: 0; }
+.skydive-entry { min-width: 0; box-sizing: border-box; }

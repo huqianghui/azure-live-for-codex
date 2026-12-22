@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { DesktopLease, parseLeaseOutput, type LeaseRunner } from "../src/main/skydive/lease";
+import { SkydiveController, SKYDIVE_INSTRUCTIONS } from "../src/main/skydive/controller";
+
+function fakeLease(initial: { busy: boolean; owner: string | null; lease: string | null }) {
+  let st = { ...initial };
+  const calls: string[][] = [];
+  const runner: LeaseRunner = {
+    run: async (args) => {
+      calls.push(args);
+      if (args[0] === "status") return JSON.stringify(st);
+      if (args[0] === "native-begin") { st = { busy: true, owner: args[2]!, lease: "abc123abc123abc123" }; return JSON.stringify({ lease: st.lease }); }
+      if (args[0] === "native-end") { st = { busy: false, owner: null, lease: null }; return "{}"; }
+      return "{}";
+    },
+  };
+  return { runner, calls };
+}
+
+describe("desktop lease", () => {
+  it("parses JSON and loose text", () => {
+    expect(parseLeaseOutput('{"busy": true, "owner": "x", "lease": "7a1d"}')).toEqual({ busy: true, owner: "x", lease: "7a1d" });
+    expect(parseLeaseOutput("ok lease=0123456789abcdef0123").lease).toBe("0123456789abcdef0123");
+  });
+  it("refuses when someone else holds the desktop, naming them", async () => {
+    const { runner } = fakeLease({ busy: true, owner: "mindforge-agent", lease: "zzz" });
+    await expect(new DesktopLease(runner, "azure-live").acquire()).rejects.toThrow("mindforge-agent");
+  });
+  it("takes one lease and releases it", async () => {
+    const { runner, calls } = fakeLease({ busy: false, owner: null, lease: null });
+    const l = new DesktopLease(runner, "azure-live-skydive");
+    expect(await l.acquire()).toBe("abc123abc123abc123");
+    expect(await l.acquire()).toBe("abc123abc123abc123");
+    await l.release();
+    expect(calls.filter((c) => c[0] === "native-begin")).toHaveLength(1);
+    expect(calls.at(-1)).toEqual(["native-end", "--lease", "abc123abc123abc123"]);
+  });
+  it("is a no-op without a coordinator", async () => {
+    const l = new DesktopLease(null, "x");
+    expect(await l.acquire()).toBeNull();
+    expect((await l.status()).available).toBe(false);
+  });
+});
+
+describe("SkydiveController", () => {
+  function setup(lease: DesktopLease) {
+    const turns: any[] = [];
+    const threads: any[] = [];
+    const ctl = new SkydiveController({
+      startThread: async (p) => { threads.push(p); return "sky-thread"; },
+      runTurn: async (p) => { turns.push(p); return { turnId: "t1" }; },
+      onChange: () => undefined,
+      now: () => 0,
+    }, lease);
+    return { ctl, turns, threads };
+  }
+  it("blocks with the holder's name when the desktop is busy", async () => {
+    const { runner } = fakeLease({ busy: true, owner: "mindforge-agent", lease: "zzz" });
+    const { ctl, threads } = setup(new DesktopLease(runner, "me"));
+    await ctl.start("gpt-6.1-terra");
+    expect(ctl.state.phase).toBe("blocked");
+    expect(ctl.state.message).toContain("mindforge-agent");
+    expect(threads).toHaveLength(0);
+  });
+  it("takes the lease once, tells Codex its id, warms sky, and releases on stop", async () => {
+    const { runner, calls } = fakeLease({ busy: false, owner: null, lease: null });
+    const { ctl, turns, threads } = setup(new DesktopLease(runner, "me"));
+    await ctl.start("gpt-6.1-terra");
+    expect(threads[0].developerInstructions).toContain("abc123abc123abc123");
+    expect(threads[0].developerInstructions).toContain("不要再执行 native-begin");
+    expect(turns[0].text).toContain("@oai/sky");
+    expect(turns[0].effort).toBe("low");
+    ctl.turnCompleted(true);
+    expect(ctl.state.phase).toBe("ready");
+    await ctl.stop();
+    expect(calls.at(-1)?.[0]).toBe("native-end");
+    expect(ctl.state.active).toBe(false);
+  });
+  it("keeps step prompts short", () => {
+    const { ctl } = setup(new DesktopLease(null, "x"));
+    expect(ctl.stepPrompt("把深色模式打开", ["先别保存"])).toBe("用户刚说：把深色模式打开\n补充：先别保存");
+    expect(SKYDIVE_INSTRUCTIONS(null)).toContain("没有桌面租约机制");
+  });
+});

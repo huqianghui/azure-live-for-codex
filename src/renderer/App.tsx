@@ -103,9 +103,24 @@ export function App() {
     return () => cancelAnimationFrame(raf);
   }, [inCall, client]);
 
-  // Skydive-style controls: Control+Space toggles voice; Esc twice stops speech and the task.
+  // Commands from the main process (Skydive start/stop, capsule buttons) and Esc twice to stop.
   useEffect(() => {
-    const off = api.onShortcut(() => void (client.sessionId ? client.close("user") : startCall()));
+    const off = api.onUiCommand(async (cmd) => {
+      if (cmd.type === "startVoice") {
+        if (!client.sessionId) await startCall();
+        if (cmd.shareDesktop && client.sessionId) {
+          const screens = await api.listCaptureSources("screen").catch((e) => (setToast((e as Error).message), []));
+          if (screens[0]) await client.shareSource("screen", screens[0].id, screens[0].name);
+        }
+      } else if (cmd.type === "endVoice") {
+        await client.stopShare();
+        await client.close("user");
+      } else if (cmd.type === "toggleMic") {
+        await client.setMic(!client.micEnabled);
+      } else if (cmd.type === "interrupt") {
+        client.interruptSpeech();
+      }
+    });
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       const tag = (document.activeElement?.tagName ?? "").toLowerCase();
@@ -115,6 +130,7 @@ export function App() {
         lastEsc.current = 0;
         if (client.sessionId) client.interruptSpeech();
         void api.cancelTask();
+        if (s?.skydive.active) void api.skydive("stop");
         setToast("已停止：打断播报并取消后台任务（已执行的操作不会回滚）");
       } else lastEsc.current = now;
       setMenu(null);
@@ -133,7 +149,7 @@ export function App() {
   const save = (patch: Partial<Settings>) => void api.saveSettings(patch).then((n) => n && setS(n));
   const tasks = new Map<string, TaskView>([...s.history, ...(s.task ? [s.task] : [])].map((t) => [t.id, t]));
   const currentThread = threads.find((t) => t.id === s.codex.threadId);
-  const title = currentThread?.name ?? (s.codex.threadId ? "Codex 线程" : "新任务");
+  const title = (currentThread?.name ?? (s.codex.threadId ? "Codex 线程" : "新线程")).replace(/^Azure Live：/, "");
 
   async function startCall(modelName = s!.settings.liveModel, withVideo = true) {
     setToast(null);
@@ -169,41 +185,62 @@ export function App() {
         <div className="side-top">
           <button className="icon-btn" title="收起侧栏" onClick={() => setSidebar(false)}><Icon name="sidebar" /></button>
         </div>
-        <div className="side-brand">Azure Live for Codex</div>
+        <div className="brand-row">
+          <span className="brand-mark" aria-hidden="true"><Icon name="waveform" size={16} /></span>
+          <span className="brand-name">Azure Live</span>
+          <span className="brand-sub">for Codex</span>
+        </div>
         <nav className="side-nav">
-          <button className="nav-item" disabled={taskActive} onClick={() => void api.newThread()}><Icon name="edit" />新任务</button>
+          <button className="nav-item" disabled={taskActive} onClick={() => void api.newThread()}><Icon name="edit" />新线程</button>
           <button className="nav-item" onClick={() => setSettingsOpen(true)}><Icon name="sliders" />设置</button>
         </nav>
 
-        <div className="side-section">工作目录</div>
-        <button className="nav-item folder" title={s.settings.workspace ?? ""} onClick={() => void api.pickWorkspace()}>
-          <Icon name="folder" />
-          <span className="ellipsis">{s.settings.workspace ? s.settings.workspace.split("/").filter(Boolean).pop() : "选择目录…"}</span>
-        </button>
+        <div className="side-section row-between">
+          <span>项目</span>
+          <button className="icon-btn small" title="添加项目（选择工作目录）" onClick={() => void api.pickWorkspace()}><Icon name="plus" size={15} /></button>
+        </div>
         {s.settings.workspace && /\/(Documents|Downloads|Desktop)(\/|$)/.test(s.settings.workspace) && (
-          <p className="side-hint">这个目录受 macOS 隐私保护。请点上面重新选择一次，或在“系统设置 → 隐私与安全性 → 文件与文件夹”里允许本应用。</p>
+          <p className="side-hint">当前项目在受 macOS 隐私保护的目录里。请点“+”重新选择一次，或在“系统设置 → 隐私与安全性 → 文件与文件夹”里允许本应用。</p>
         )}
-
-        <div className="side-section">最近</div>
         <div className="recents">
-          {threads.length === 0 && <p className="side-hint">还没有 Codex 线程。</p>}
-          {threads.map((t) => (
-            <button
-              key={t.id}
-              className={`nav-item recent ${t.id === s.codex.threadId ? "active" : ""}`}
-              title={`${t.name ?? ""}\n${t.cwd ?? ""}`}
-              disabled={taskActive}
-              onClick={() => void api.resumeThread(t.id).then((r) => !r.ok && setToast(r.error ?? "恢复失败"))}
-            >
-              <span className="ellipsis">{t.name ?? t.id.slice(0, 8)}</span>
-              {t.id === s.codex.threadId && taskActive && <span className="spinner" />}
-            </button>
+          {projects(threads, s.settings.workspace).map((p) => (
+            <div key={p.cwd} className="project">
+              <button
+                className={`nav-item project-head ${p.cwd === s.settings.workspace ? "current" : ""}`}
+                title={p.cwd}
+                disabled={taskActive}
+                onClick={() => void api.saveSettings({ workspace: p.cwd } as Partial<Settings>).then((n) => n && setS(n))}
+              >
+                <Icon name="folder" />
+                <span className="ellipsis">{p.name}</span>
+              </button>
+              {p.threads.slice(0, p.cwd === s.settings.workspace ? 8 : 3).map((t) => (
+                <button
+                  key={t.id}
+                  className={`nav-item recent ${t.id === s.codex.threadId ? "active" : ""}`}
+                  title={t.name ?? ""}
+                  disabled={taskActive}
+                  onClick={() => void api.resumeThread(t.id).then((r) => !r.ok && setToast(r.error ?? "恢复失败"))}
+                >
+                  <span className="ellipsis">{(t.name ?? t.id.slice(0, 8)).replace(/^Azure Live：/, "")}</span>
+                  {t.id === s.codex.threadId && taskActive && <span className="spinner" />}
+                </button>
+              ))}
+            </div>
           ))}
+          {threads.length === 0 && <p className="side-hint">还没有 Codex 线程。</p>}
         </div>
 
         <div className="side-footer">
-          <span className={`dot ${s.codex.status === "ready" ? "ok" : s.codex.status === "error" ? "err" : "warn"}`} />
-          <span className="ellipsis">Codex {s.env.codexVersion ?? ""} · {s.env.azureHost ? s.env.azureHost.split(".")[0] : "未配置 Azure"}</span>
+          <button className={`skydive-entry ${s.skydive.active ? "on" : ""}`} title="Skydive：语音实时操作电脑（Control+Space）" onClick={() => void api.skydive(s.skydive.active ? "stop" : "start")}>
+            <Icon name="cursor" size={16} />
+            <span>Skydive</span>
+            <kbd>⌃Space</kbd>
+          </button>
+          <div className="status-row" title={`${s.env.azureHost ?? ""} · Codex ${s.env.codexVersion ?? ""}`}>
+            <span className={`dot ${s.codex.status === "ready" ? "ok" : s.codex.status === "error" ? "err" : "warn"}`} />
+            <span className="ellipsis">Azure · {s.env.azureHost ? s.env.azureHost.split(".")[0] : "未配置"} · Codex {s.env.codexVersion ?? ""}</span>
+          </div>
         </div>
       </aside>
 
@@ -211,8 +248,10 @@ export function App() {
         <header className="topbar">
           {!sidebar && <button className="icon-btn" title="展开侧栏" onClick={() => setSidebar(true)}><Icon name="sidebar" /></button>}
           <div className="title ellipsis">{title}</div>
+          {s.settings.workspace && <span className="chip" title={s.settings.workspace}><Icon name="folder" size={13} />{s.settings.workspace.split("/").filter(Boolean).pop()}</span>}
           <div className="spacer" />
-          {inCall && <span className="usage">{live.model}{!live.withVideo ? " · 纯语音" : ""} · {fmtDuration(live.usageSeconds)} · 约 ${((live.usageSeconds / 60) * (live.withVideo ? 0.07 : 0.05)).toFixed(2)}</span>}
+          <span className="chip azure" title="实时模型（Azure GPT-Live）">Azure · {s.settings.liveModel}</span>
+          {inCall && <span className="usage">{!live.withVideo ? "纯语音 · " : ""}{fmtDuration(live.usageSeconds)} · 约 ${((live.usageSeconds / 60) * (live.withVideo ? 0.07 : 0.05)).toFixed(2)}</span>}
           <button className="icon-btn" title="设置" onClick={() => setSettingsOpen(true)}><Icon name="sliders" /></button>
         </header>
 
@@ -394,8 +433,15 @@ export function App() {
             <div className="row">
               <button className="btn" onClick={() => void api.restartCodex()}>重启 Codex</button>
             </div>
-            <div className="form-section">快捷键</div>
-            <p className="hint">Control+Space：唤起窗口；窗口在前台时开始或结束语音。连按两次 Esc：打断播报并取消后台任务。</p>
+            <div className="form-section">Skydive（语音实时操作电脑）</div>
+            <label>执行模型（Codex）
+              <select value={s.settings.skydiveModel} onChange={(e) => save({ skydiveModel: e.target.value })}>
+                <option value="">与后台推理模型相同</option>
+                {s.codex.models.map((m) => <option key={m.id} value={m.model}>{m.displayName}</option>)}
+              </select>
+            </label>
+            <label className="check"><input type="checkbox" checked={s.settings.skydiveMouseTakeover} onChange={(e) => save({ skydiveMouseTakeover: e.target.checked })} />移动鼠标时暂停当前操作（你优先）</label>
+            <p className="hint">Control+Space 开始或停止 Skydive；停止键或 Esc 也能停止。电脑操作经由 Codex 自带的 computer use 完成，每步约 5 秒以上。</p>
           </div>
         </Modal>
       )}
@@ -442,6 +488,18 @@ function Modal({ title, children, wide, onClose }: { title: string; children: Re
       </div>
     </div>
   );
+}
+
+/** Group Codex threads by project (working directory), current project first — like Codex. */
+function projects(threads: ThreadSummary[], current: string | null): { cwd: string; name: string; threads: ThreadSummary[] }[] {
+  const map = new Map<string, ThreadSummary[]>();
+  if (current) map.set(current, []);
+  for (const t of threads) {
+    if (!t.cwd) continue;
+    if (!map.has(t.cwd)) map.set(t.cwd, []);
+    map.get(t.cwd)!.push(t);
+  }
+  return [...map.entries()].map(([cwd, list]) => ({ cwd, name: cwd.split("/").filter(Boolean).pop() ?? cwd, threads: list }));
 }
 
 function fmtDuration(sec: number): string {

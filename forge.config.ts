@@ -11,6 +11,7 @@ const config: ForgeConfig = {
     appBundleId: "dev.local.azure-live-for-codex",
     appCategoryType: "public.app-category.developer-tools",
     icon: "build/icon",
+    extraResource: ["build/trayTemplate.png", "build/trayTemplate@2x.png"],
     asar: true,
     // Sign with a fixed local identity when it exists (scripts/setup-signing.sh). macOS ties privacy
     // grants (microphone, camera, Screen Recording) to the signature; ad-hoc signatures change on every

@@ -1,0 +1,85 @@
+// Optional desktop lease. Some machines run a local coordinator that lets only one agent operate the
+// UI at a time (here: ~/.codex/jev-runtime/control.py with status / native-begin / native-end). When
+// it exists, Skydive takes ONE lease for its whole session instead of one per step, and reports who
+// holds the desktop when it is busy. Without it, everything is a no-op.
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+export interface LeaseStatus {
+  available: boolean; // the coordinator exists on this machine
+  busy: boolean;
+  owner: string | null;
+  lease: string | null;
+}
+
+export interface LeaseRunner {
+  run(args: string[]): Promise<string>;
+}
+
+export function defaultLeaseScript(): string {
+  return path.join(os.homedir(), ".codex", "jev-runtime", "control.py");
+}
+
+export function scriptRunner(script = defaultLeaseScript(), env: NodeJS.ProcessEnv = process.env): LeaseRunner | null {
+  if (!existsSync(script)) return null;
+  return {
+    run: (args) =>
+      new Promise((resolve, reject) => {
+        execFile("python3", [script, ...args], { env, timeout: 15_000 }, (err, stdout, stderr) => {
+          if (err) reject(new Error((stderr || stdout || err.message).trim().slice(0, 400)));
+          else resolve(stdout);
+        });
+      }),
+  };
+}
+
+/** Parse the coordinator's JSON (or loose "lease: <id>" text). Pure, exported for tests. */
+export function parseLeaseOutput(out: string): { busy?: boolean; owner?: string | null; lease?: string | null } {
+  try {
+    const j = JSON.parse(out);
+    return { busy: Boolean(j.busy), owner: j.owner ?? null, lease: j.lease ?? null };
+  } catch {
+    const lease = /lease[^a-f0-9]*([a-f0-9]{16,})/i.exec(out)?.[1] ?? null;
+    return { lease };
+  }
+}
+
+export class DesktopLease {
+  private held: string | null = null;
+
+  constructor(
+    private readonly runner: LeaseRunner | null,
+    private readonly owner: string,
+  ) {}
+
+  get heldLease(): string | null {
+    return this.held;
+  }
+
+  async status(): Promise<LeaseStatus> {
+    if (!this.runner) return { available: false, busy: false, owner: null, lease: null };
+    const p = parseLeaseOutput(await this.runner.run(["status"]));
+    return { available: true, busy: Boolean(p.busy), owner: p.owner ?? null, lease: p.lease ?? null };
+  }
+
+  /** Take the desktop for the session. Throws with the holder's name when someone else has it. */
+  async acquire(): Promise<string | null> {
+    if (!this.runner) return null;
+    if (this.held) return this.held;
+    const st = await this.status();
+    if (st.busy && st.lease !== this.held) throw new Error(`桌面正被其他任务占用（${st.owner ?? "未知"}），等它结束后再开始 Skydive。`);
+    const out = await this.runner.run(["native-begin", "--owner", this.owner]);
+    const p = parseLeaseOutput(out);
+    this.held = p.lease ?? (await this.status()).lease;
+    return this.held;
+  }
+
+  async release(): Promise<void> {
+    if (!this.runner || !this.held) return;
+    const lease = this.held;
+    this.held = null;
+    await this.runner.run(["native-end", "--lease", lease]).catch(() => undefined);
+  }
+}

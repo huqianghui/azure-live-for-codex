@@ -29,6 +29,8 @@ export interface BridgeDeps {
   /** Grab a still of the shared source and return a local file path, or null. */
   captureKeyframe(): Promise<string | null>;
   resolveModelAndEffort(request: string): { model: string | null; effort: string | null };
+  /** Skydive mode: a short per-step prompt replaces the task template, and no keyframe is attached. */
+  promptOverride?(request: string): string | null;
   readOnly(): boolean;
   /** Codex may operate desktop apps with its computer-use tools (behind approvals). */
   computerUse?(): boolean;
@@ -305,7 +307,8 @@ export class DelegationBridge {
     try {
       task.threadId = await this.deps.ensureThread();
       const imagePaths: string[] = [];
-      if (this.share.kind !== "none" && this.deps.sendKeyframes()) {
+      const override = this.deps.promptOverride?.(task.request) ?? null;
+      if (!override && this.share.kind !== "none" && this.deps.sendKeyframes()) {
         const p = await this.deps.captureKeyframe().catch(() => null);
         if (p) {
           imagePaths.push(p);
@@ -313,7 +316,7 @@ export class DelegationBridge {
           this.step(task, "info", "已附上当前共享画面的截图", true);
         }
       }
-      const prompt = buildTaskPrompt({
+      const prompt = override ?? buildTaskPrompt({
         // task.request may have grown if the user added instructions while the turn was being prepared.
         request: task.request,
         recentContext: this.recentContext(),
@@ -405,6 +408,11 @@ export class DelegationBridge {
     if (t) this.step(t, "approval", `等待你的确认：${title}`);
     if (this.sessionId) this.send({ type: "session.commentary.append", delegation_id: t ? this.primaryDelegation(t) : null, content: `Codex 需要你确认一个操作：${title.slice(0, 120)}。请在应用界面上选择允许或拒绝。` });
     this.deps.onChange();
+  }
+
+  /** Send a trusted application instruction to the current Live session. */
+  instruct(content: string): void {
+    this.send({ type: "session.instructions.append", delegation_id: null, content });
   }
 
   /** Record an informational step on the current task (shown in the UI only). */

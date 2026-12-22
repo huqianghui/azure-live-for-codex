@@ -16,3 +16,5 @@ Codex · **H** still needs the owner's hands-on / listening check. Details: [`VE
 | R9 | Keyframes on delegation | 0.2.0.0 | A+C |
 | R10 | Interrupt speech vs cancel task | 0.2.0.0 | Cancel: M, C · Interrupt speech: **H** |
 | R11 | Computer use via Codex's own tools, session-wide approvals | 0.2.0.0 | A+C (Calculator clicked by voice once; one run hit a capture failure — see VERIFICATION) |
+| R12 | Skydive mode: entry, Control+Space, capsule, tray, lease-once, warm executor thread, mouse takeover | 0.2.0.0 | M (lease + controller); blocked-by-lease path verified on the real machine; action latency not yet measured (desktop held by another agent) |
+| R13 | Codex-style layout with Azure branding | 0.2.0.0 | screenshots in this PR |
