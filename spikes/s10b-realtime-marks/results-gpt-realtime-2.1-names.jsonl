@@ -1,0 +1,10 @@
+{"targets": ["按键38"], "calls": 1, "text": null, "ms": 650, "want": ["38"], "pressed": ["38"], "hit": true, "seed": 722348}
+{"targets": ["按键14"], "calls": 1, "text": null, "ms": 623, "want": ["14"], "pressed": ["14"], "hit": true, "seed": 164984}
+{"targets": ["按键26"], "calls": 1, "text": null, "ms": 632, "want": ["26"], "pressed": ["26"], "hit": true, "seed": 214403}
+{"targets": ["按键32"], "calls": 1, "text": null, "ms": 678, "want": ["32"], "pressed": ["32"], "hit": true, "seed": 574913}
+{"targets": ["按键25"], "calls": 1, "text": null, "ms": 581, "want": ["25"], "pressed": ["25"], "hit": true, "seed": 475879}
+{"targets": ["按键27"], "calls": 1, "text": null, "ms": 564, "want": ["27"], "pressed": ["27"], "hit": true, "seed": 655150}
+{"targets": ["按键37"], "calls": 1, "text": null, "ms": 564, "want": ["37"], "pressed": ["37"], "hit": true, "seed": 444726}
+{"targets": ["按键10"], "calls": 1, "text": null, "ms": 597, "want": ["10"], "pressed": ["10"], "hit": true, "seed": 141969}
+{"targets": ["按键14"], "calls": 1, "text": null, "ms": 603, "want": ["14"], "pressed": ["14"], "hit": true, "seed": 3700}
+{"targets": ["按键32"], "calls": 1, "text": null, "ms": 602, "want": ["32"], "pressed": ["32"], "hit": true, "seed": 324453}

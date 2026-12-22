@@ -1,0 +1,10 @@
+{"targets": ["M"], "calls": 1, "text": null, "ms": 1788, "want": ["22"], "pressed": ["22"], "hit": true, "seed": 452062}
+{"targets": ["U"], "calls": 1, "text": "点一下30对应的标签字母，然后按顺序处理。", "ms": 2012, "want": ["30"], "pressed": ["30"], "hit": true, "seed": 976905}
+{"targets": ["J"], "calls": 1, "text": "Okay, let me quickly identify that key and trigger the click for you.", "ms": 1706, "want": ["19"], "pressed": ["19"], "hit": true, "seed": 790051}
+{"targets": ["E"], "calls": 1, "text": null, "ms": 1637, "want": ["14"], "pressed": ["14"], "hit": true, "seed": 415775}
+{"targets": ["I"], "calls": 1, "text": null, "ms": 2701, "want": ["18"], "pressed": ["18"], "hit": true, "seed": 155863}
+{"targets": ["G"], "calls": 1, "text": null, "ms": 1670, "want": ["16"], "pressed": ["16"], "hit": true, "seed": 152232}
+{"targets": ["S"], "calls": 1, "text": "好的，我们按用户指定的数字对应标签字母来进行一次点击。", "ms": 1347, "want": ["28"], "pressed": ["28"], "hit": true, "seed": 971846}
+{"targets": ["C"], "calls": 1, "text": null, "ms": 1546, "want": ["12"], "pressed": ["12"], "hit": true, "seed": 145163}
+{"targets": ["I"], "calls": 1, "text": null, "ms": 1576, "want": ["18"], "pressed": ["18"], "hit": true, "seed": 53191}
+{"targets": ["D"], "calls": 1, "text": null, "ms": 1567, "want": ["13"], "pressed": ["13"], "hit": true, "seed": 333871}

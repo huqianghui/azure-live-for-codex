@@ -1,0 +1,10 @@
+{"targets": ["D", "AB", "Y"], "calls": 1, "text": "Got it—I'll click those keys in order.", "ms": 1774, "want": ["13", "37", "34"], "pressed": ["13", "37", "34"], "hit": true, "seed": 806620}
+{"targets": ["D", "K", "A"], "calls": 1, "text": null, "ms": 1593, "want": ["13", "20", "10"], "pressed": ["13", "20", "10"], "hit": true, "seed": 752899}
+{"targets": ["L", "X", "O"], "calls": 1, "text": "I’ll click those in the order you requested—21, then 33, then 24.", "ms": 2823, "want": ["21", "33", "24"], "pressed": ["21", "33", "24"], "hit": true, "seed": 447750}
+{"targets": ["P", "AD", "O"], "calls": 1, "text": "Got it—I'll trigger those clicks in order based on the labels you provided.", "ms": 1841, "want": ["25", "39", "24"], "pressed": ["25", "39", "24"], "hit": true, "seed": 58012}
+{"targets": ["A", "S"], "calls": 1, "text": null, "ms": 3398, "want": ["10", "28", "26"], "pressed": ["10", "28"], "hit": false, "seed": 194833}
+{"targets": ["W", "T", "P"], "calls": 1, "text": "我看到你指定了按键数字，接下来按顺序执行点击。", "ms": 1617, "want": ["32", "29", "25"], "pressed": ["32", "29", "25"], "hit": true, "seed": 674355}
+{"targets": ["V", "Y", "J"], "calls": 1, "text": null, "ms": 2239, "want": ["31", "34", "19"], "pressed": ["31", "34", "19"], "hit": true, "seed": 221092}
+{"targets": ["M", "F", "U"], "calls": 1, "text": "Proceeding with the requested clicks in order.", "ms": 2741, "want": ["22", "15", "30"], "pressed": ["22", "15", "30"], "hit": true, "seed": 136772}
+{"targets": ["T", "B", "I"], "calls": 1, "text": "I’m going to trigger those clicks in order, based on the labels on the corresponding keys.", "ms": 1636, "want": ["29", "11", "18"], "pressed": ["29", "11", "18"], "hit": true, "seed": 500004}
+{"targets": ["A", "D", "L"], "calls": 1, "text": "Got it, I’ll click those in order.", "ms": 1723, "want": ["10", "13", "21"], "pressed": ["10", "13", "21"], "hit": true, "seed": 152896}
