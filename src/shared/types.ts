@@ -40,8 +40,9 @@ export interface VoiceOption {
 /**
  * GPT-Live voices. From the OpenAI "Managing GPT-Live sessions" voice table plus the long-standing
  * realtime voices. All 38 created a session on the owner's Azure gpt-live-1.2 deployment on
- * 2026-12-22 (scripts/check-voices.mjs). None is a Mandarin voice; all speak Chinese with an accent of
- * their own — use 试听 to choose.
+ * 2026-12-22 (scripts/check-voices.mjs). OpenAI's API added ten voices in 1.2, two of them Mandarin (`tanyang`,
+ * `bailin`), but the owner's Azure deployment rejected all ten on 2026-12-22 (HTTP 400 "Invalid voice"),
+ * so they are not listed. Every listed voice speaks Chinese with an accent of its own — use 试听 to choose.
  */
 export const VOICE_CANDIDATES: VoiceOption[] = [
   { id: "marin", label: "Marin", note: "默认" },
