@@ -14,3 +14,4 @@ docs/planning/chatgpt-discussion.txt
 .claude/skills/
 .claude/worktrees/
 .gstack/
+build/native/

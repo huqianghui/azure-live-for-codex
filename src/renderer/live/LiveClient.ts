@@ -244,6 +244,12 @@ export class LiveClient {
     this.ev.onShare(kind, label, track);
   }
 
+  /** Captured size of the current source (for mapping frame coordinates back to the screen). */
+  sourceSize(): { srcW?: number; srcH?: number } {
+    const st = this.video?.getSettings();
+    return st?.width && st?.height ? { srcW: st.width, srcH: st.height } : {};
+  }
+
   /** Still frame of the shared source as a JPEG data URL, for delegated Codex tasks. */
   async keyframe(): Promise<string | null> {
     const track = this.video;

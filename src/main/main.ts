@@ -13,6 +13,8 @@ import { codexVersion, findCodex, liveSessionsUrl, mergeEnv, readCodexConfig, re
 import { buildPreviewConfig, buildSessionConfig, createLiveSession } from "./live/liveSession";
 import { DesktopLease, scriptRunner } from "./skydive/lease";
 import { SkydiveController, warmupSucceeded } from "./skydive/controller";
+import { DIRECT_CLICK_INSTRUCTIONS, frameToScreen, parseClick } from "./skydive/directClick";
+import { InputExecutor } from "./skydive/inputExecutor";
 import { IPC, type UiCommand, type AppState, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
 
 const DEFAULT_SETTINGS: Settings = {
@@ -28,6 +30,7 @@ const DEFAULT_SETTINGS: Settings = {
   allowComputerUse: true,
   skydiveModel: "gpt-6.1-terra",
   skydiveMouseTakeover: false,
+  skydiveDirectClick: true,
 };
 
 let win: BrowserWindow | null = null;
@@ -159,6 +162,7 @@ const bridge = new DelegationBridge({
   captureKeyframe,
   resolveModelAndEffort,
   promptOverride: (request) => (skydive.state.active && skydive.state.threadId ? skydive.stepPrompt(request) : null),
+  autoRouteDelayMs: () => (directClickOn() ? 3200 : 700),
   autoRoute: () => skydive.state.active && skydive.state.phase !== "blocked" && skydive.state.phase !== "error" && Boolean(skydive.state.threadId),
   readOnly: () => state.settings.sandbox === "readOnly",
   computerUse: () => state.settings.allowComputerUse,
@@ -172,6 +176,33 @@ const bridge = new DelegationBridge({
 // ---- Skydive ----------------------------------------------------------------------------------
 
 const CAPSULE_W = 540;
+const executor = new InputExecutor(app.isPackaged ? path.join(process.resourcesPath, "alc-input") : path.join(app.getAppPath(), "build", "native", "alc-input"));
+let executorTrusted = false;
+/** Live's spoken text since the user last spoke (the fast channel looks for "点击 x, y" in it). */
+let liveSaid = "";
+let clickedThisTurn = false;
+
+function directClickOn(): boolean {
+  return skydive.state.active && state.settings.skydiveDirectClick && executorTrusted && bridge.shareState.kind === "screen";
+}
+
+async function onLiveSpeech(delta: string): Promise<void> {
+  if (!directClickOn() || clickedThisTurn) return;
+  liveSaid += delta;
+  const p = parseClick(liveSaid);
+  const share = bridge.shareState;
+  if (!p || !share.srcW || !share.srcH) return;
+  clickedThisTurn = true;
+  const d = screen.getPrimaryDisplay().bounds;
+  const target = frameToScreen(p, { frameW: 1280, frameH: 800, srcW: share.srcW, srcH: share.srcH, display: d });
+  const said = bridge.dropPendingUtterance();
+  if (!target) return void log("skydive.direct.offscreen", { p, said });
+  const t0 = Date.now();
+  const r = await executor.send({ op: "click", x: target.x, y: target.y });
+  log("skydive.direct.click", { said, frame: p, screen: target, ok: r.ok, error: r.error, ms: Date.now() - t0 });
+  skydive.acting(r.ok ? `已点击（${target.x}, ${target.y}）` : `点击失败：${r.error}`);
+  bridge.instruct(r.ok ? `已经在屏幕上点击了你说的位置（${p.x}, ${p.y}）。不要重复坐标，等用户下一句。不要播报这条说明。` : `刚才的点击没有执行：${r.error}。告诉用户，并建议交给后台处理。`);
+}
 let skydiveWarmText = "";
 const lease = new DesktopLease(scriptRunner(), `azure-live-skydive-${process.pid}`);
 const skydive = new SkydiveController(
@@ -215,6 +246,15 @@ async function startSkydive(): Promise<void> {
   // Like Codex: voice on, the whole desktop shared, while the executor warms up in parallel.
   uiCommand({ type: "startVoice", shareDesktop: true });
   await skydive.start(model);
+  if (skydive.state.phase !== "blocked" && skydive.state.phase !== "error" && state.settings.skydiveDirectClick) {
+    if (!executor.available) skydive.setDirectClick("unavailable");
+    else {
+      executorTrusted = await executor.trusted(false);
+      if (!executorTrusted) executorTrusted = await executor.trusted(true); // macOS shows its Accessibility prompt
+      skydive.setDirectClick(executorTrusted ? "on" : "needs-permission");
+      if (executorTrusted) bridge.instruct(DIRECT_CLICK_INSTRUCTIONS + " 不要播报这条说明。");
+    }
+  }
   if (skydive.state.phase !== "blocked" && skydive.state.phase !== "error") {
     bridge.instruct("现在进入 Skydive 模式：用户会让你直接操作这台电脑上的应用。只要用户的话涉及某个应用——打开、点击、输入、滚动、计算、填写，或者问某个应用现在显示什么、处于什么状态——一律立刻委派给后台执行，不要自己口算、不要凭画面猜（目标应用可能不在共享画面里）。委派后只用两三个字回应（比如“好的”），等后台回报结果再说结论。不要播报这条说明。");
   }
@@ -613,7 +653,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveMouseTakeover", "workspace"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveMouseTakeover", "skydiveDirectClick", "workspace"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];
@@ -673,6 +713,8 @@ function registerIpc(): void {
   ipcMain.on(IPC.liveEvent, (e, sessionId: string, event: any) => {
     if (!fromWin(e)) return;
     if (event?.type === "__connection_state__") return void log("live.connection", event.state);
+    if (event?.type === "session.input_transcript.delta") { liveSaid = ""; clickedThisTurn = false; }
+    if (event?.type === "session.output_transcript.delta") void onLiveSpeech(String(event.delta ?? ""));
     if (event?.type === "error" || event?.type === "session.closed" || event?.type === "session.delegation.created") log(`live.${event.type}`, event.type === "error" ? event.error : event.type === "session.closed" ? { reason: event.reason, usage: event.usage } : event.delegation?.id);
     if (event?.type === "session.usage.updated" && sessionId === state.live.sessionId) state.live.usageSeconds = Number(event.usage?.seconds ?? 0);
     bridge.handleLiveEvent(sessionId, event);
@@ -850,6 +892,7 @@ if (!app.requestSingleInstanceLock()) {
     win?.webContents.send(IPC.liveSend, { type: "__app_quit__" });
     const done = async () => {
       await skydive.stop().catch(() => undefined);
+      executor.stop();
       await codex?.stop().catch(() => undefined);
       try {
         rmSync(keyframeDir, { recursive: true, force: true });

@@ -77,6 +77,12 @@ export async function createLiveSession(opts: {
         const retryAfterSec = Number(res.headers.get("retry-after")) || Number(/retry after (\d+) second/i.exec(message)?.[1]) || 60;
         return { ok: false, status: 429, retryAfterSec, error: `Azure 限流：新建实时会话太频繁，请 ${retryAfterSec} 秒后再试（当前定价档位的调用频率上限，可在 Azure 门户申请提高配额）。` };
       }
+      if (res.status === 400 && /valid deployment/i.test(message)) {
+        return { ok: false, status: 400, error: `在 Azure 上找不到部署“${opts.session.model}”，请检查设置里的 Live 部署名称（区分大小写）。` };
+      }
+      if (res.status === 401 || res.status === 403) {
+        return { ok: false, status: res.status, error: `Azure 拒绝了这个密钥或权限（HTTP ${res.status}）。请检查 ${"AZURE_OPENAI_API_KEY"} 是否对应这个资源。` };
+      }
       return { ok: false, status: res.status, error: `HTTP ${res.status}: ${message}`, videoRelated: opts.withVideo && looksVideoRelated(res.status, text) };
     }
     const json = JSON.parse(text);

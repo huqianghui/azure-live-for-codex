@@ -27,6 +27,8 @@ export interface Settings {
   skydiveModel: string;
   /** Pause the current Skydive action when the user moves the mouse. */
   skydiveMouseTakeover: boolean;
+  /** Skydive fast channel: GPT-Live says where to click and the app clicks (needs Accessibility). */
+  skydiveDirectClick: boolean;
 }
 
 export interface VoiceOption {
@@ -110,6 +112,9 @@ export type ShareKind = "none" | "camera" | "window" | "screen";
 export interface ShareState {
   kind: ShareKind;
   label: string | null;
+  /** Captured video size, used to map Skydive's frame coordinates back to the screen. */
+  srcW?: number;
+  srcH?: number;
 }
 
 export interface TranscriptEntry {
@@ -182,6 +187,8 @@ export interface SkydiveState {
   threadId: string | null;
   /** Who holds the desktop when Skydive cannot take it. */
   leaseHolder: string | null;
+  /** Fast channel state: "on", or why it is off. */
+  directClick?: "on" | "needs-permission" | "off" | "unavailable";
 }
 
 export interface AppState {

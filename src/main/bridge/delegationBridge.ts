@@ -33,6 +33,8 @@ export interface BridgeDeps {
   promptOverride?(request: string): string | null;
   /** Skydive mode: every settled user utterance becomes a task, even if GPT-Live does not delegate. */
   autoRoute?(): boolean;
+  /** Extra wait before auto-routing (the fast channel needs ~2 s for Live to say a click). */
+  autoRouteDelayMs?(): number;
   readOnly(): boolean;
   /** Codex may operate desktop apps with its computer-use tools (behind approvals). */
   computerUse?(): boolean;
@@ -240,7 +242,19 @@ export class DelegationBridge {
       if (!text) return;
       const active = this.task && this.isActive(this.task) ? this.task : null;
       void (active ? this.steer(active, text, null) : this.startTask(text, null));
-    }, this.opts.settleQuietMs + 700);
+    }, this.opts.settleQuietMs + (this.deps.autoRouteDelayMs?.() ?? 700));
+  }
+
+  /** The fast channel handled the latest utterance: do not also route it to Codex. */
+  dropPendingUtterance(): string {
+    if (this.autoTimer) clearTimeout(this.autoTimer);
+    this.autoTimer = null;
+    return this.takeNewUserText();
+  }
+
+  /** Any user speech not yet turned into a task (used to label a direct click). */
+  get pendingUtterance(): string {
+    return this.userDeltas.slice(this.consumed).join("").trim();
   }
 
   private async onDelegation(sessionId: string, delegationId: string): Promise<void> {

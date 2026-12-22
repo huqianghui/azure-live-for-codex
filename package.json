@@ -9,8 +9,9 @@
   "type": "commonjs",
   "scripts": {
     "dev": "electron-forge start",
-    "package": "electron-forge package",
-    "make": "electron-forge make && bash scripts/make-dmg.sh",
+    "build:native": "mkdir -p build/native && swiftc -O native/alc-input.swift -o build/native/alc-input",
+    "package": "npm run build:native && electron-forge package",
+    "make": "npm run build:native && electron-forge make && bash scripts/make-dmg.sh",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",

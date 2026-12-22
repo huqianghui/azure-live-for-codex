@@ -47,7 +47,8 @@ export function App() {
         },
         onShare: (kind, label, track) => {
           setShare({ kind, label, track });
-          api.shareChanged({ kind, label });
+          const st = track?.getSettings();
+          api.shareChanged({ kind, label, ...(st?.width && st?.height ? { srcW: st.width, srcH: st.height } : {}) });
         },
         onMic: setMicOn,
         onError: setToast,
@@ -461,6 +462,7 @@ export function App() {
                 {s.codex.models.map((m) => <option key={m.id} value={m.model}>{m.displayName}</option>)}
               </select>
             </label>
+            <label className="check"><input type="checkbox" checked={s.settings.skydiveDirectClick} onChange={(e) => save({ skydiveDirectClick: e.target.checked })} />快速点击：画面里一眼能看到的单个目标，由 Live 直接给坐标、应用立刻点击（约 2 秒，需要“辅助功能”权限）</label>
             <label className="check"><input type="checkbox" checked={s.settings.skydiveMouseTakeover} onChange={(e) => save({ skydiveMouseTakeover: e.target.checked })} />移动鼠标时暂停当前操作（实验性：目前分不清是你还是工具在移动指针，可能误停）</label>
             <p className="hint">Control+Space 开始或停止 Skydive；停止键或 Esc 也能停止。电脑操作经由 Codex 自带的 computer use 完成，每步约 5 秒以上。</p>
           </div>

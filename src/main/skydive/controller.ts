@@ -81,6 +81,10 @@ export class SkydiveController {
     else this.set({ phase: "ready", message: summary ?? this.st.message });
   }
 
+  setDirectClick(v: SkydiveState["directClick"]): void {
+    this.set({ directClick: v });
+  }
+
   acting(message: string): void {
     if (this.st.active) this.set({ phase: "acting", message });
   }
