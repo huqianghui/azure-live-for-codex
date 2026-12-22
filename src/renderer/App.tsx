@@ -427,7 +427,7 @@ export function App() {
                 >{previewing ? "播放中…" : "试听"}</button>
               </div>
             </label>
-            <p className="hint">共 {VOICE_CANDIDATES.length} 个音色，都已在你的 Azure 部署上验证可用；没有普通话专用音色，说中文时各有口音，试听后选择。通话中不能更换（音色在开始通话时确定）。</p>
+            <p className="hint">共 {VOICE_CANDIDATES.length} 个音色，都已在你的 Azure 部署上验证可用；OpenAI 在 1.2 新增的普通话音色（tanyang、bailin）Azure 目前还不接受；列出的音色说中文各有口音，试听后选择。通话中不能更换（音色在开始通话时确定）。</p>
             <p className="hint">Endpoint：{s.env.azureHost ?? "未配置"}（来自 ~/.codex/config.toml）· 密钥：{s.env.hasAzureKey ? `已从 ${s.env.azureKeyEnv} 读取` : `缺少 ${s.env.azureKeyEnv}`}</p>
 
             <div className="form-section">后台推理（Codex）</div>

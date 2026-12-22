@@ -59,5 +59,6 @@ permission and is repeatable.
    and treats delegations with no new text as part of the running task.
 3. GPT-Live can claim a hand-off that never happened; the UI shows the real task state, and the
    instructions forbid stating results before the app returns them.
-4. No Mandarin voice is listed in the GPT-Live voice table; the default `marin` speaks Chinese.
+4. OpenAI's 1.2 changelog adds ten API voices, two of them Mandarin (`tanyang`, `bailin`). Azure rejected all ten
+   on 2026-12-22 (HTTP 400 "Invalid voice", `scripts/check-voices.mjs`). The default `marin` speaks Chinese.
    Final voice choice is open (needs the owner's listening check).

@@ -160,6 +160,6 @@ See [`SPIKE-live-and-codex.md`](SPIKE-live-and-codex.md) (S1 Azure, S3 Codex).
 |---|---|
 | Real microphone, barge-in while Live speaks, “打断播报” | Needs a person talking; echo cancellation and full-duplex feel are listening checks |
 | Real camera | Camera permission prompt |
-| Voice choice (`marin` by default) | No Mandarin voice in the GPT-Live table; timbre/speed need the owner's ears |
+| Voice choice (`marin` by default) | The 1.2 Mandarin voices `tanyang`/`bailin` (and the other eight new API voices) are rejected by Azure as of 2026-12-22; timbre/speed need the owner's ears |
 | Computer use reliability from the app | One of two real attempts hit a screen-capture failure; re-test after granting Screen Recording |
 | Network loss / reconnect mid-task | Simulated in unit tests (stale session routing); not yet on a real network drop |
