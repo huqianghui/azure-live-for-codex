@@ -15,7 +15,7 @@ import { DesktopLease, scriptRunner } from "./skydive/lease";
 import { SkydiveController, warmupSucceeded } from "./skydive/controller";
 import { DIRECT_CLICK_INSTRUCTIONS, frameToScreen, parseClick } from "./skydive/directClick";
 import { InputExecutor } from "./skydive/inputExecutor";
-import { resolveSkydiveEffort, resolveSkydiveModel } from "./skydive/modelChoice";
+import { resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive/modelChoice";
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
 import { ActSession, checkDeployment, nodeWs, realtimeUrl, type AxList } from "./skydive/realtimeAct";
 import { IPC, type UiCommand, type AppState, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
@@ -356,7 +356,7 @@ const skydive = new SkydiveController(
   {
     startThread: async ({ model, developerInstructions }) => {
       const res = await requireCodex().request<any>("thread/start", {
-        cwd: state.settings.workspace ?? os.homedir(),
+        cwd: skydiveCwd(state.settings.workspace, existsSync, os.homedir()),
         approvalPolicy: "on-request",
         sandbox: "read-only",
         // Not kept in history: Skydive steps would flood Recents (also in the ChatGPT desktop app).
@@ -684,6 +684,8 @@ async function startCodex(): Promise<void> {
   });
   codex.on("notification", (method, params) => {
     bridge.handleCodexNotification(method, params);
+    // A tool server that does not start leaves the model without its tools; make it visible in the log.
+    if (method === "mcpServer/startupStatus/updated" && params?.status === "failed") log("codex.mcp.failed", { name: params.name, error: String(params.error ?? "").slice(0, 300) });
     if (!skydive.state.active || params?.threadId !== skydive.state.threadId) return;
     if (method === "item/completed" && params.item?.type === "agentMessage" && bridge.task?.turnId !== params.turnId) {
       skydiveWarmText += String(params.item.text ?? "");

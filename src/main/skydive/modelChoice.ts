@@ -16,6 +16,15 @@ export function resolveSkydiveModel(
   return models.find((m) => m.isDefault)?.model ?? codexDefault ?? models[0]?.model ?? null;
 }
 
+/**
+ * Working directory for Skydive's executor thread. Codex cannot start the node_repl MCP server (and so
+ * @oai/sky) in a directory that does not exist; the model then reports "没有 node_repl 的 js 工具".
+ * Seen 2026-12-23 when /tmp/alc-testproj had been deleted. Desktop work needs no project: fall back home.
+ */
+export function skydiveCwd(workspace: string | null, exists: (dir: string) => boolean, home: string): string {
+  return workspace && exists(workspace) ? workspace : home;
+}
+
 /** The chosen effort if the model supports it, else the closest the model offers ("low" when unknown). */
 export function resolveSkydiveEffort(effort: string, model: string | null, models: ModelOption[]): string {
   const m = models.find((x) => x.model === model || x.id === model);

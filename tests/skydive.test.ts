@@ -142,3 +142,13 @@ describe("Skydive degraded start", () => {
     expect(ctl.state.message).toContain("简单操作仍可直接完成");
   });
 });
+
+import { skydiveCwd } from "../src/main/skydive/modelChoice";
+
+describe("Skydive thread working directory", () => {
+  it("uses the workspace when it exists", () => expect(skydiveCwd("/tmp/proj", () => true, "/Users/me")).toBe("/tmp/proj"));
+  it("falls back home when the workspace is gone (node_repl cannot start in a missing directory)", () => {
+    expect(skydiveCwd("/tmp/deleted", () => false, "/Users/me")).toBe("/Users/me");
+    expect(skydiveCwd(null, () => true, "/Users/me")).toBe("/Users/me");
+  });
+});

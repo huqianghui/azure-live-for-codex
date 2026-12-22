@@ -55,4 +55,4 @@ Details and the decision: [`MODEL-CHOICE.md`](MODEL-CHOICE.md).
 | `scripts/e2e-skydive-act.mjs` | Skydive on, Calculator in front, one recording with 4 requests (two calculations, a question, a project question) | **10/10 × 4** (`gpt-realtime-2.1` ×3, `-mini` ×1); last word → keys pressed 1.6–2.0 s (4 keys), 2.7–3.1 s (13 keys) |
 | `scripts/e2e-live.mjs` | normal-mode regression after the bridge change | **14/14** (the test project is now recreated if `/tmp` was cleaned) |
 | hit-test guard | a Finder sidebar row covered by a TextEdit window, then pressed | nothing clicked on TextEdit; but the fallback reported success without navigating (see MODEL-CHOICE §7.3) |
-| `scripts/e2e-skydive.mjs` (Codex path) | not rerun: since 2026-12-23 Codex cannot load `node_repl`, also outside the app | blocked (environment) |
+| Codex path `node_repl` | root cause: a missing working directory stops `node_repl` from starting (2/2 vs 2/2, only the cwd changed); fixed in 0.2.1.1 | installed app, workspace set to a missing directory: warm-up 就绪 |
