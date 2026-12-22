@@ -1,0 +1,175 @@
+// Silent acting for Skydive: gpt-realtime-2.1 (text output only) picks one of the tools route() allows,
+// given the frontmost app's accessibility list and the user's request. Same instructions and the same
+// one-session-per-request flow as spike S11 (docs/MODEL-CHOICE.md §6), where this scored 309/310.
+//
+// The session is opened as soon as the user starts speaking (prepare), so the connection time hides
+// behind the speech; the request is sent when the utterance has settled (ask).
+
+export interface AxElement {
+  name: string;
+  role: string;
+}
+
+export interface AxList {
+  app: string;
+  pid: number;
+  window: string;
+  focusedEditable: boolean;
+  elements: AxElement[];
+}
+
+/** wss URL of the Realtime API on the same Azure resource Codex uses (`base_url` ends in /openai/v1). */
+export function realtimeUrl(baseUrl: string, deployment: string): string {
+  return `${baseUrl.replace(/\/+$/, "").replace(/^https:/, "wss:")}/realtime?model=${encodeURIComponent(deployment)}`;
+}
+
+/** The instructions S11 measured, verbatim in meaning: names in 「」, copy them exactly, never do half. */
+export function actInstructions(list: AxList): string {
+  return (
+    `你是桌面操作助手，正在帮用户操作 macOS 上的「${list.app}」（当前窗口：${list.window || "无标题"}）。` +
+    `界面上能直接操作的元素：${list.elements.map((e) => `「${e.name}」(${e.role.replace(/^AX/, "")})`).join(" ")}。` +
+    "根据用户的话调用一个工具：能用名单里的元素完整做完，就用 act 按顺序给出步骤（press 只填书名号「」里的文字，原样照抄，不带括号里的类型；输入文字用 type）；" +
+    "名单里的元素只能做完一部分（例如要拖动滑块、但名单里没有滑块），不要只做一半；" +
+    "要操作的东西不在名单里、但看画面能找到，用 point_visually；需要读文件、跑命令、跨应用或要先判断再操作，用 handoff；" +
+    "不是操作请求（提问、闲聊），用 not_an_action。不要输出文字。"
+  );
+}
+
+type WsLike = {
+  readyState: number;
+  send(data: string): void;
+  close(): void;
+  onopen: ((ev: unknown) => void) | null;
+  onmessage: ((ev: { data: unknown }) => void) | null;
+  onerror: ((ev: unknown) => void) | null;
+  onclose: ((ev: unknown) => void) | null;
+};
+export type WsFactory = (url: string, apiKey: string) => WsLike;
+
+export interface ActCall {
+  name: string;
+  arguments: string;
+}
+
+export interface ActResult {
+  call: ActCall | null;
+  /** From sending the request to the complete tool call. */
+  ms: number | null;
+  error?: string;
+}
+
+/** One prepared realtime session for one request. */
+export class ActSession {
+  private queue: any[] = [];
+  private wake: (() => void) | null = null;
+  private ready: Promise<string | null>;
+  private closed = false;
+
+  constructor(
+    private readonly ws: WsLike,
+    list: AxList,
+    tools: object[],
+    private readonly now: () => number = () => performance.now(),
+  ) {
+    ws.onmessage = (m) => {
+      try {
+        this.queue.push(JSON.parse(String(m.data)));
+      } catch {
+        /* ignore */
+      }
+      this.wake?.();
+    };
+    ws.onclose = () => {
+      this.closed = true;
+      this.wake?.();
+    };
+    this.ready = new Promise<string | null>((resolve) => {
+      ws.onerror = () => resolve("连接 gpt-realtime 失败");
+      ws.onopen = () => {
+        ws.send(JSON.stringify({
+          type: "session.update",
+          session: { type: "realtime", output_modalities: ["text"], instructions: actInstructions(list), tools, tool_choice: "required", audio: { input: { turn_detection: null } } },
+        }));
+        void this.until((ev) => ev.type === "session.updated" || ev.type === "error", 10000).then((ev) =>
+          resolve(!ev ? "gpt-realtime 没有响应" : ev.type === "error" ? String(ev.error?.message ?? "gpt-realtime 报错") : null),
+        );
+      };
+    });
+  }
+
+  private async next(deadline: number): Promise<any | null> {
+    while (!this.queue.length) {
+      if (this.closed || this.now() > deadline) return null;
+      await new Promise<void>((r) => {
+        this.wake = r;
+        setTimeout(r, 100);
+      });
+    }
+    return this.queue.shift();
+  }
+
+  private async until(match: (ev: any) => boolean, ms: number): Promise<any | null> {
+    const deadline = this.now() + ms;
+    for (let ev; (ev = await this.next(deadline)); ) if (match(ev)) return ev;
+    return null;
+  }
+
+  /** Send the request and wait for gpt-realtime's tool call. Closes the session afterwards. */
+  async ask(request: string, timeoutMs = 15000): Promise<ActResult> {
+    try {
+      const err = await this.ready;
+      if (err) return { call: null, ms: null, error: err };
+      this.ws.send(JSON.stringify({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text: request }] } }));
+      const t0 = this.now();
+      this.ws.send(JSON.stringify({ type: "response.create" }));
+      let call: ActCall | null = null;
+      let ms: number | null = null;
+      const deadline = this.now() + timeoutMs;
+      for (let ev; (ev = await this.next(deadline)); ) {
+        if (ev.type === "error") return { call: null, ms: null, error: String(ev.error?.message ?? "gpt-realtime 报错") };
+        if (ev.type === "response.function_call_arguments.done" && !call) {
+          call = { name: String(ev.name), arguments: String(ev.arguments ?? "") };
+          ms = Math.round(this.now() - t0);
+        }
+        if (ev.type === "response.done") break;
+      }
+      return call ? { call, ms } : { call: null, ms: null, error: "gpt-realtime 没有给出操作" };
+    } finally {
+      this.close();
+    }
+  }
+
+  close(): void {
+    if (this.ws.readyState <= 1) this.ws.close();
+  }
+}
+
+/** Does the deployment exist and accept a text-only realtime session? (Settings' 测试连接 button.) */
+export function checkDeployment(ws: WsLike, timeoutMs = 10000, now: () => number = () => performance.now()): Promise<{ ok: boolean; ms?: number; error?: string }> {
+  const t0 = now();
+  return new Promise((resolve) => {
+    const done = (r: { ok: boolean; ms?: number; error?: string }) => {
+      clearTimeout(timer);
+      if (ws.readyState <= 1) ws.close();
+      resolve(r);
+    };
+    const timer = setTimeout(() => done({ ok: false, error: "连接超时" }), timeoutMs);
+    ws.onerror = () => done({ ok: false, error: "连接失败（部署名或网络）" });
+    ws.onclose = () => done({ ok: false, error: "连接被关闭（部署名可能不存在）" });
+    ws.onopen = () => ws.send(JSON.stringify({ type: "session.update", session: { type: "realtime", output_modalities: ["text"] } }));
+    ws.onmessage = (m) => {
+      let ev: any = null;
+      try {
+        ev = JSON.parse(String(m.data));
+      } catch {
+        return;
+      }
+      if (ev?.type === "session.updated") done({ ok: true, ms: Math.round(now() - t0) });
+      if (ev?.type === "error") done({ ok: false, error: String(ev.error?.message ?? "报错") });
+    };
+  });
+}
+
+/** Node / Electron main: the global WebSocket with the api-key header (undici accepts `headers`). */
+export const nodeWs: WsFactory = (url, apiKey) =>
+  new (globalThis as any).WebSocket(url, { headers: { "api-key": apiKey } }) as WsLike;

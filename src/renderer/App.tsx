@@ -1,7 +1,7 @@
 // Layout follows the ChatGPT desktop app (sidebar · centred conversation · pill composer with a
 // voice orb above it). Controls borrowed from Skydive: Control+Space toggles voice, Esc twice stops.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { VOICE_CANDIDATES, type AppState, type CaptureSource, type Settings, type ShareKind, type TaskView, type ThreadSummary } from "../shared/types";
+import { REALTIME_MODEL_CANDIDATES, VOICE_CANDIDATES, type AppState, type CaptureSource, type Settings, type ShareKind, type TaskView, type ThreadSummary } from "../shared/types";
 import { LiveClient } from "./live/LiveClient";
 import { Icon } from "./components/Icon";
 import { InlineMarkdown } from "./components/InlineMarkdown";
@@ -22,6 +22,8 @@ type Share = { kind: ShareKind; label: string | null; track: MediaStreamTrack | 
 export function App() {
   const [s, setS] = useState<AppState | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [rtCheck, setRtCheck] = useState<string | null>(null);
+  const [rtCustom, setRtCustom] = useState(false);
   const [micOn, setMicOn] = useState(false);
   const [share, setShare] = useState<Share>({ kind: "none", label: null, track: null });
   const [picker, setPicker] = useState<{ kind: "window" | "screen"; sources: CaptureSource[] } | null>(null);
@@ -471,7 +473,40 @@ export function App() {
                 {((skyModel ?? model)?.efforts?.length ? (skyModel ?? model)!.efforts : ["low"]).map((e) => <option key={e} value={e}>{e}{e === "low" ? "（默认）" : ""}</option>)}
               </select>
             </label>
-            <label className="check"><input type="checkbox" checked={s.settings.skydiveDirectClick} onChange={(e) => save({ skydiveDirectClick: e.target.checked })} />快速点击：画面里一眼能看到的单个目标，由 Live 直接给坐标、应用立刻点击（约 2 秒，需要“辅助功能”权限）</label>
+            <label className="check"><input type="checkbox" checked={s.settings.skydiveDirectClick} onChange={(e) => save({ skydiveDirectClick: e.target.checked })} />快速操作（需要“辅助功能”权限）：应用直接点击和输入，不经过 Codex</label>
+            <label>走哪条路
+              <select value={s.settings.skydiveRoute} onChange={(e) => save({ skydiveRoute: e.target.value as Settings["skydiveRoute"] })}>
+                <option value="auto">自动（推荐）：有辅助功能名单时静默操作，没有时 Live 看画面指点，复杂的交给 Codex</option>
+                <option value="live">总是由 Live 看画面说坐标</option>
+                <option value="codex">总是交给 Codex</option>
+              </select>
+            </label>
+            {(() => {
+              const cur = s.settings.skydiveRealtimeModel;
+              const known = REALTIME_MODEL_CANDIDATES.some((c) => c.id === cur);
+              const sel = !cur ? "" : known && !rtCustom ? cur : "__custom__";
+              return (
+                <>
+                  <label>静默操作模型（Azure 部署，gpt-realtime 系列）
+                    <select value={sel} onChange={(e) => { setRtCheck(null); const v = e.target.value; if (v === "__custom__") { setRtCustom(true); } else { setRtCustom(false); save({ skydiveRealtimeModel: v }); } }}>
+                      {REALTIME_MODEL_CANDIDATES.map((c) => <option key={c.id} value={c.id}>{c.id}（{c.note}）</option>)}
+                      <option value="__custom__">自定义部署名…</option>
+                      <option value="">关闭（不用静默操作）</option>
+                    </select>
+                  </label>
+                  {sel === "__custom__" && (
+                    <label>部署名<input value={cur} placeholder="例如 my-realtime" onChange={(e) => { setRtCheck(null); save({ skydiveRealtimeModel: e.target.value.trim() }); }} /></label>
+                  )}
+                  {cur && (
+                    <div className="row">
+                      <button className="btn" onClick={async () => { setRtCheck("正在连接…"); const r = await api.checkRealtime(cur); setRtCheck(r.ok ? `可用（${r.ms} ms 建立会话）` : `不可用：${r.error}`); }}>测试连接</button>
+                      {rtCheck && <span className="hint">{rtCheck}</span>}
+                    </div>
+                  )}
+                  <p className="hint">静默操作：读前台应用的辅助功能名单，由这个模型直接给出要按的元素和要输入的文字，用户听不到念坐标。实测见 docs/MODEL-CHOICE.md。</p>
+                </>
+              );
+            })()}
             <label className="check"><input type="checkbox" checked={s.settings.skydiveMouseTakeover} onChange={(e) => save({ skydiveMouseTakeover: e.target.checked })} />移动鼠标时暂停当前操作（实验性：目前分不清是你还是工具在移动指针，可能误停）</label>
             <p className="hint">Control+Space 开始或停止 Skydive；停止键或 Esc 也能停止。电脑操作经由 Codex 自带的 computer use 完成，每步约 5 秒以上。</p>
           </div>

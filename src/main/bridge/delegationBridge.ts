@@ -35,6 +35,14 @@ export interface BridgeDeps {
   autoRoute?(): boolean;
   /** Extra wait before auto-routing (the fast channel needs ~2 s for Live to say a click). */
   autoRouteDelayMs?(): number;
+  /**
+   * Skydive: offered a settled utterance before it goes to Codex (silent acting, docs/MODEL-CHOICE.md §7).
+   * Resolve true when it was handled (acted, or left to Live); false sends it on to Codex as before.
+   * Not called while a Codex task is running: follow-ups still steer that task.
+   */
+  intercept?(text: string): Promise<boolean>;
+  /** The user is speaking (every input-transcript delta); lets the app prepare ahead of the request. */
+  onUserSpeech?(): void;
   readOnly(): boolean;
   /** Codex may operate desktop apps with its computer-use tools (behind approvals). */
   computerUse?(): boolean;
@@ -155,6 +163,7 @@ export class DelegationBridge {
         this.appendTranscript("user", String(ev.delta ?? ""), ev.start_ms ?? 0, ev.end_ms ?? 0);
         this.userDeltas.push(String(ev.delta ?? ""));
         this.lastUserDeltaAt = this.deps.now();
+        this.deps.onUserSpeech?.();
         this.scheduleAutoRoute(sessionId);
         this.deps.onChange();
         break;
@@ -241,8 +250,27 @@ export class DelegationBridge {
       const text = this.takeNewUserText();
       if (!text) return;
       const active = this.task && this.isActive(this.task) ? this.task : null;
-      void (active ? this.steer(active, text, null) : this.startTask(text, null));
+      if (active) return void this.steer(active, text, null);
+      void this.offer(text, null);
     }, this.opts.settleQuietMs + (this.deps.autoRouteDelayMs?.() ?? 700));
+  }
+
+  /** Give the intercept a chance first; anything it does not handle becomes a Codex task. */
+  private async offer(text: string, delegationId: string | null): Promise<void> {
+    if (this.deps.intercept) {
+      let handled = false;
+      try {
+        handled = await this.deps.intercept(text);
+      } catch {
+        handled = false;
+      }
+      if (handled) {
+        if (delegationId) this.send({ type: "session.thinking.append", delegation_id: delegationId, content: "这个请求已经由应用直接完成了。" });
+        this.deps.onChange();
+        return;
+      }
+    }
+    await this.startTask(text, delegationId);
   }
 
   /** The fast channel handled the latest utterance: do not also route it to Codex. */
@@ -290,6 +318,8 @@ export class DelegationBridge {
       await this.steer(active, text, delegationId);
       return;
     }
+    // Skydive: a delegated utterance gets the same first chance as an auto-routed one.
+    if (this.deps.autoRoute?.()) return void (await this.offer(text, delegationId));
     await this.startTask(text, delegationId);
   }
 

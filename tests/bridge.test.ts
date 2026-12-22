@@ -216,4 +216,63 @@ describe("DelegationBridge", () => {
       (globalThis as any).setTimeout = realSetTimeout;
     }
   });
+
+  const withTimers = async (fn: (timers: (() => void)[]) => Promise<void>) => {
+    const timers: (() => void)[] = [];
+    const realSetTimeout = globalThis.setTimeout;
+    (globalThis as any).setTimeout = (cb: () => void) => { timers.push(cb); return 0 as any; };
+    try { await fn(timers); } finally { (globalThis as any).setTimeout = realSetTimeout; }
+  };
+
+  it("Skydive intercept: a handled utterance does not reach Codex; one it declines does", async () => {
+    let now = 0;
+    const offered: string[] = [];
+    let handle = true;
+    let speech = 0;
+    const h = harness({ now: () => now, sleep: async (ms) => void (now += ms), autoRoute: () => true,
+      intercept: async (t) => { offered.push(t); return handle; }, onUserSpeech: () => void speech++ });
+    await withTimers(async (timers) => {
+      h.ev("s1", started("s1"));
+      h.bridge.handleLiveEvent("s1", { type: "session.input_transcript.delta", delta: "帮我算七乘八", start_ms: 0, end_ms: 100 });
+      expect(speech).toBe(1);
+      now += 2000; timers.shift()?.(); await h.flush();
+      expect(offered).toEqual(["帮我算七乘八"]);
+      expect(h.turns).toHaveLength(0);
+      handle = false;
+      h.bridge.handleLiveEvent("s1", { type: "session.input_transcript.delta", delta: "读一下 price 文件", start_ms: 3000, end_ms: 3100 });
+      now += 2000; timers.splice(0).forEach((f) => f()); await h.flush();
+      expect(offered).toHaveLength(2);
+      expect(h.turns).toHaveLength(1);
+      expect(h.turns[0]!.text).toContain("price");
+    });
+  });
+
+  it("Skydive intercept: a delegation for an utterance gets the same first chance, and Live is told it was done", async () => {
+    let now = 0;
+    const h = harness({ now: () => now, sleep: async (ms) => void (now += ms), autoRoute: () => true, intercept: async () => true });
+    await withTimers(async () => {
+      h.ev("s1", started("s1"));
+      h.user("s1", "打开蓝牙设置");
+      h.ev("s1", delegation("d1"));
+      await h.flush();
+      expect(h.turns).toHaveLength(0);
+      expect(h.sent.some((m) => m.delegation_id === "d1" && /直接完成/.test(m.content))).toBe(true);
+    });
+  });
+
+  it("Skydive intercept: not offered while a Codex task runs (follow-ups steer it)", async () => {
+    let now = 0;
+    const offered: string[] = [];
+    const h = harness({ now: () => now, sleep: async (ms) => void (now += ms), autoRoute: () => true, intercept: async (t) => { offered.push(t); return false; } });
+    await withTimers(async (timers) => {
+      h.ev("s1", started("s1"));
+      h.bridge.handleLiveEvent("s1", { type: "session.input_transcript.delta", delta: "读一下 price 文件", start_ms: 0, end_ms: 100 });
+      now += 2000; timers.splice(0).forEach((f) => f()); await h.flush();
+      expect(h.turns).toHaveLength(1);
+      h.bridge.handleLiveEvent("s1", { type: "session.input_transcript.delta", delta: "只看单价", start_ms: 3000, end_ms: 3100 });
+      now += 2000; timers.splice(0).forEach((f) => f()); await h.flush();
+      expect(offered).toEqual(["读一下 price 文件"]);
+      expect(h.steers).toHaveLength(1);
+    });
+  });
 });
