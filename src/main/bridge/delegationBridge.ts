@@ -30,6 +30,8 @@ export interface BridgeDeps {
   captureKeyframe(): Promise<string | null>;
   resolveModelAndEffort(request: string): { model: string | null; effort: string | null };
   readOnly(): boolean;
+  /** Codex may operate desktop apps with its computer-use tools (behind approvals). */
+  computerUse?(): boolean;
   sendKeyframes(): boolean;
   onChange(): void;
   now(): number;
@@ -318,6 +320,7 @@ export class DelegationBridge {
         shareLabel: this.share.kind === "none" ? null : (this.share.label ?? this.share.kind),
         hasKeyframe: task.keyframe,
         readOnly: this.deps.readOnly(),
+        computerUse: this.deps.computerUse?.() ?? false,
       });
       const { turnId } = await this.deps.startTurn({ threadId: task.threadId, text: prompt, imagePaths, model, effort, readOnly: this.deps.readOnly() });
       task.turnId = turnId;

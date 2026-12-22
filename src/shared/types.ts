@@ -21,6 +21,8 @@ export interface Settings {
   sendKeyframes: boolean;
   /** Override for the codex binary; empty = auto-detect. */
   codexPath: string;
+  /** Let Codex operate desktop apps (computer use via its own tools), still behind approvals. */
+  allowComputerUse: boolean;
 }
 
 export interface ModelOption {
@@ -94,9 +96,15 @@ export interface TaskView {
 
 export interface ApprovalView {
   requestId: string | number;
-  kind: "command" | "fileChange" | "permissions" | "other";
+  kind: "command" | "fileChange" | "permissions" | "mcp";
   title: string;
   detail: string;
+  /** Codex offers "allow for this session" for this request. */
+  canAllowSession: boolean;
+  /** Risk level reported by Codex for MCP tool calls (e.g. "low"). */
+  risk: string | null;
+  /** Groups requests that one "allow for session" answer covers (connector or command kind). */
+  groupKey: string | null;
 }
 
 export interface ThreadSummary {
@@ -139,7 +147,7 @@ export interface CaptureSource {
   thumbnail: string;
 }
 
-export type ApprovalDecision = "accept" | "decline";
+export type ApprovalDecision = "accept" | "acceptSession" | "decline";
 
 export interface CreateSessionResult {
   ok: boolean;

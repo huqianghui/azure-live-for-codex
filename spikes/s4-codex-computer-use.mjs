@@ -25,8 +25,9 @@ readline.createInterface({ input: child.stdout }).on("line", (line) => {
   const m = JSON.parse(line);
   if (m.id !== undefined && !m.method) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.reject(new Error(JSON.stringify(m.error))) : p.resolve(m.result); return; }
   if (m.id !== undefined && m.method) {
-    console.log(ms(), "SERVER REQUEST", m.method, JSON.stringify(m.params).slice(0, 400));
-    const result = m.method === "mcpServer/elicitation/request" ? { action: approve ? "accept" : "decline", content: {} } : m.method.endsWith("requestApproval") ? (m.method.includes("permissions") ? { permissions: approve ? (m.params.permissions ?? {}) : {} } : { decision: approve ? "accept" : "decline" }) : null;
+    console.log(ms(), "SERVER REQUEST", m.method, m.params?._meta?.tool_name ?? "", JSON.stringify(m.params).slice(0, 300));
+    const persist = process.env.PERSIST; // e.g. "session": answer with _meta.persist to stop repeat prompts
+    const result = m.method === "mcpServer/elicitation/request" ? { action: approve ? "accept" : "decline", content: {}, ...(approve && persist ? { _meta: { persist } } : {}) } : m.method.endsWith("requestApproval") ? (m.method.includes("permissions") ? { permissions: approve ? (m.params.permissions ?? {}) : {} } : { decision: approve ? "accept" : "decline" }) : null;
     child.stdin.write(JSON.stringify(result ? { id: m.id, result } : { id: m.id, error: { code: -32000, message: "unsupported" } }) + "\n");
     return;
   }

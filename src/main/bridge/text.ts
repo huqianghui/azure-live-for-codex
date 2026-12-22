@@ -48,6 +48,7 @@ export interface TaskPromptInput {
   shareLabel: string | null;
   hasKeyframe: boolean;
   readOnly: boolean;
+  computerUse?: boolean;
   steers?: string[];
 }
 
@@ -66,8 +67,11 @@ export function buildTaskPrompt(i: TaskPromptInput): string {
   lines.push(
     "",
     i.readOnly
-      ? "约束：本任务为只读检查，不要修改、创建或删除任何文件，不要执行有副作用的命令。"
+      ? "约束：不要修改、创建或删除工作目录里的项目文件，不要执行会改变项目或系统状态的命令（工具自身需要的临时文件不受此限制）。"
       : "约束：只在当前工作目录内修改文件；破坏性操作先说明再执行。",
+    i.computerUse
+      ? "如果用户要你操作电脑上的应用（打开、点击、输入、滚动、读取界面），使用你自带的电脑操作（computer use）工具完成，只操作与任务相关的应用；发送消息、付款、删除等不可撤销的操作先停下来说明。"
+      : "不要操作桌面上的应用（不使用 computer use 工具）；需要时说明原因。",
     "完成后，用 3 到 6 行简体中文给出结论。这段结论会被朗读给用户，请避免长代码块和表格；细节可以在结论之后另起段落列出。",
   );
   return lines.join("\n");

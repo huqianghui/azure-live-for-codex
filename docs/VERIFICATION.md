@@ -67,6 +67,26 @@ lookup succeeded. Task 56 s; frames 979 → 979 after stopping the share; 69 s b
    that folder (macOS privacy). Picking the folder in the app's dialog grants access; the UI now
    says so for Documents/Downloads/Desktop paths.
 
+## 2026-12-22 — computer use (Codex's own tools, reused)
+
+Codex threads started by **our** `codex app-server` can operate the Mac with Codex's built-in
+computer-use tooling: the `node_repl` / `cua_repl` MCP servers loading `@oai/sky` (the service behind
+Skydive), installed with the ChatGPT desktop app's “Codex Computer Use.app”. Nothing is reimplemented.
+
+| Run | How | Result |
+|---|---|---|
+| S4-1 | `spikes/s4-codex-computer-use.mjs`, read-only “which app is in front?”, approvals **declined** | Codex stopped at the owner's own UI-lease rule (`jev-runtime/control.py native-begin`) — correct |
+| S4-2 | same, approvals **accepted** | `sky.list_apps()` + `sky.get_app_state()` → front app and window title reported correctly |
+| S4-3 | “open Calculator, click 12 × 34” | **Clicked 1 2 × 3 4 =, read 408** (61 s); 8 MCP confirmations, one per tool call |
+| S4-4 | “AC, then 56 + 78”, MCP answers carry `_meta: { persist: "session" }` | **134**; only **1** MCP confirmation for the whole task |
+| App-1 | packaged app, spoken request | Codex refused: our prompt said “do not create any files” and the tool needs temp files. Prompt now restricts only project files |
+| App-2 | packaged app, spoken request, 本次会话都允许 | **Opened Calculator, clicked the keys, 四百零八**, spoken back; 3 approval prompts (1 computer use, 2 from the owner's lease rule) |
+| App-3 | same | Codex reported a **screen-capture failure in the computer-use service**, did not click, and said the answer was computed directly. The scripted check passed on the number alone — it now also fails when Codex reports a fallback |
+
+Open question (unverified): App-3's capture failure may be macOS attributing Screen Recording to the
+responsible process — our unsigned app, which has not been granted it — while the terminal-run spikes
+inherit the terminal's permission. To check once the owner grants Screen Recording to the app.
+
 ## Earlier spikes
 
 See [`SPIKE-live-and-codex.md`](SPIKE-live-and-codex.md) (S1 Azure, S3 Codex).
@@ -79,4 +99,5 @@ See [`SPIKE-live-and-codex.md`](SPIKE-live-and-codex.md) (S1 Azure, S3 Codex).
 | Sharing a **single window** and the **whole desktop** | macOS asks for Screen Recording permission for the new app; must be granted by hand, then relaunch |
 | Real camera | Camera permission prompt |
 | Voice choice (`marin` by default) | No Mandarin voice in the GPT-Live table; timbre/speed need the owner's ears |
+| Computer use reliability from the app | One of two real attempts hit a screen-capture failure; re-test after granting Screen Recording |
 | Network loss / reconnect mid-task | Simulated in unit tests (stale session routing); not yet on a real network drop |

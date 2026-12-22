@@ -26,6 +26,10 @@
   collapsible “Codex 正在处理 · 14 秒” card, a blue voice orb that follows whoever is speaking, and a
   pill composer (+ for camera/window/desktop, Auto effort picker, mic, 打断, round voice/end button).
   Light and dark follow the system. The ChatGPT UI is not open source, so this is our own code.
+- **Computer use, by voice.** Ask Live to open, click, type in or read a desktop app; the task goes to
+  Codex, which drives the app with its own computer-use tools (`@oai/sky`, the service behind
+  Skydive). Approvals offer 拒绝 / 允许一次 / 本次会话都允许; one session-wide answer covers the burst
+  of confirmations a single action triggers (8 → 1 measured). A setting turns computer use off.
 - **Skydive-style controls:** Control+Space brings the window forward and, when it is in front, starts
   or ends voice; pressing Esc twice stops Live's speech and cancels the background task.
 - **Codex threads are named after what you said** (“Azure Live：看看这里的报错…”) instead of showing

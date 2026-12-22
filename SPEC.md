@@ -51,9 +51,12 @@ Renderer (React)                Main process (Node)                         Azur
 | R8 | Approvals from Codex are shown in the UI (accept/decline); Live is told to ask the user to confirm there. Screen content never authorises anything. |
 | R9 | Keyframe: when sharing, a still of the shared source is attached to the delegated Codex turn (configurable). |
 | R10 | Interrupt speech without cancelling the task; cancelling a task says that executed actions are not rolled back. |
+| R11 | Computer use: spoken requests to operate desktop apps are delegated to Codex, which uses its own computer-use tools (reused, not reimplemented); every tool class needs the user's approval, with an optional “allow for this session”; a setting disables it. |
 
-Later (not v1): Live Reasoning mode (Responses delegation), picture-in-picture, driving an active
-ChatGPT-desktop thread concurrently, GUI control (Skydive-style), Entra ID auth, signing/notarisation.
+Next (owner wants the full scope): Live Chat / Live Reasoning modes (Responses delegation),
+camera + screen picture-in-picture, Skydive-style top-centre mini panel and on-screen overlay
+(point / circle / text), mouse-takeover pause, voice choice with the owner, Entra ID auth,
+signing/notarisation.
 
 ## 5. Owner decisions
 

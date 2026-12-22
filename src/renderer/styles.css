@@ -194,3 +194,6 @@ button:disabled { opacity: 0.4; cursor: default; }
 code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em; background: var(--code); padding: 1px 5px; border-radius: 6px; }
 .msg a, .task-final a { color: var(--accent); text-decoration: none; }
 .msg a:hover, .task-final a:hover { text-decoration: underline; }
+.risk { margin-left: 8px; font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 999px; background: var(--hover); color: var(--soft); }
+.risk.high { background: #fde2e2; color: #b42318; }
+.risk.medium { background: #fff1d6; color: #8a5300; }

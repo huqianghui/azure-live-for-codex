@@ -15,3 +15,4 @@ Codex · **H** still needs the owner's hands-on / listening check. Details: [`VE
 | R8 | Approvals (allow / decline); MCP form confirmations | 0.2.0.0 | A+C for commands (manual run); MCP confirmations A+C (Tavily, scripted run) |
 | R9 | Keyframes on delegation | 0.2.0.0 | A+C |
 | R10 | Interrupt speech vs cancel task | 0.2.0.0 | Cancel: M, C · Interrupt speech: **H** |
+| R11 | Computer use via Codex's own tools, session-wide approvals | 0.2.0.0 | A+C (Calculator clicked by voice once; one run hit a capture failure — see VERIFICATION) |

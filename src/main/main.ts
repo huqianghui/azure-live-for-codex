@@ -11,7 +11,7 @@ import { DelegationBridge } from "./bridge/delegationBridge";
 import { autoEffort, clampEffort, shortCommand } from "./bridge/text";
 import { codexVersion, findCodex, liveSessionsUrl, mergeEnv, readCodexConfig, readLoginShellEnv, type CodexConfigInfo } from "./environment";
 import { buildSessionConfig, createLiveSession } from "./live/liveSession";
-import { IPC, type AppState, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
+import { IPC, type AppState, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
 
 const DEFAULT_SETTINGS: Settings = {
   liveModel: "gpt-live-1.2",
@@ -23,6 +23,7 @@ const DEFAULT_SETTINGS: Settings = {
   workspace: null,
   sendKeyframes: true,
   codexPath: "",
+  allowComputerUse: true,
 };
 
 let win: BrowserWindow | null = null;
@@ -36,6 +37,8 @@ let quitting = false;
 let pendingThreadName = false;
 const keyframeWaiters = new Map<string, (dataUrl: string | null) => void>();
 const approvalRequests = new Map<string | number, ServerRequest>();
+/** Groups the user allowed for the rest of this app-server session ("本次会话都允许"). */
+const sessionAllowed = new Set<string>();
 const keyframeDir = path.join(os.tmpdir(), "azure-live-for-codex", "keyframes");
 
 const state: AppState = {
@@ -131,6 +134,7 @@ const bridge = new DelegationBridge({
   captureKeyframe,
   resolveModelAndEffort,
   readOnly: () => state.settings.sandbox === "readOnly",
+  computerUse: () => state.settings.allowComputerUse,
   sendKeyframes: () => state.settings.sendKeyframes,
   onChange: pushState,
   now: () => Date.now(),
@@ -189,15 +193,37 @@ function onServerRequest(req: ServerRequest): void {
   const p: any = req.params ?? {};
   let view: ApprovalView | null = null;
   if (req.method === "item/commandExecution/requestApproval") {
-    view = { requestId: req.id, kind: "command", title: `执行命令：${shortCommand(p.command ?? "")}`, detail: [p.reason, p.cwd ? `目录：${p.cwd}` : ""].filter(Boolean).join("\n") };
+    view = { requestId: req.id, kind: "command", title: `执行命令：${shortCommand(p.command ?? "")}`, detail: [p.reason, p.cwd ? `目录：${p.cwd}` : ""].filter(Boolean).join("\n"), canAllowSession: true, risk: null, groupKey: null };
   } else if (req.method === "item/fileChange/requestApproval") {
-    view = { requestId: req.id, kind: "fileChange", title: "修改文件", detail: [p.reason, p.grantRoot ? `写入范围：${p.grantRoot}` : ""].filter(Boolean).join("\n") };
+    view = { requestId: req.id, kind: "fileChange", title: "修改文件", detail: [p.reason, p.grantRoot ? `写入范围：${p.grantRoot}` : ""].filter(Boolean).join("\n"), canAllowSession: true, risk: null, groupKey: "fileChange" };
   } else if (req.method === "item/permissions/requestApproval") {
-    view = { requestId: req.id, kind: "permissions", title: "申请额外权限", detail: [p.reason, JSON.stringify(p.permissions ?? {}).slice(0, 400)].filter(Boolean).join("\n") };
+    view = { requestId: req.id, kind: "permissions", title: "申请额外权限", detail: [p.reason, JSON.stringify(p.permissions ?? {}).slice(0, 400)].filter(Boolean).join("\n"), canAllowSession: false, risk: null, groupKey: null };
   } else if (req.method === "mcpServer/elicitation/request") {
     const mode = String(p.mode ?? "");
+    const meta = p._meta ?? {};
     if (mode === "form" || mode === "openai/form" || mode === "openaiForm") {
-      view = { requestId: req.id, kind: "other", title: `MCP 工具请求确认${p.serverName ? `（${p.serverName}）` : ""}`, detail: String(p.message ?? "").slice(0, 600) };
+      const connector = String(meta.connector_name ?? meta.connector_id ?? p.serverName ?? "MCP");
+      const isComputerUse = /computer/i.test(String(meta.connector_id ?? meta.connector_name ?? ""));
+      if (isComputerUse && !state.settings.allowComputerUse) {
+        codex?.respond(req.id, { action: "decline" });
+        bridge.noteStep("Codex 想操作电脑上的应用，但设置里没有允许 computer use，已拒绝。");
+        return;
+      }
+      const groupKey = `mcp:${meta.connector_id ?? p.serverName ?? "?"}`;
+      const persist: string[] = Array.isArray(meta.persist) ? meta.persist : [];
+      if (sessionAllowed.has(groupKey)) {
+        codex?.respond(req.id, { action: "accept", content: formDefaults(p), _meta: { persist: "session" } });
+        return;
+      }
+      view = {
+        requestId: req.id,
+        kind: "mcp",
+        title: `${isComputerUse ? "操作电脑" : connector}：${meta.tool_title ?? meta.tool_name ?? "工具调用"}`,
+        detail: [String(p.message ?? "").slice(0, 600), meta.tool_name ? `工具：${connector} / ${meta.tool_name}` : ""].filter(Boolean).join("\n"),
+        canAllowSession: persist.includes("session"),
+        risk: typeof meta.riskLevel === "string" ? meta.riskLevel : null,
+        groupKey,
+      };
     } else {
       // URL / device-verification flows must be completed elsewhere; decline so Codex can carry on.
       codex?.respond(req.id, { action: "decline" });
@@ -211,27 +237,50 @@ function onServerRequest(req: ServerRequest): void {
     return;
   }
   approvalRequests.set(req.id, req);
+  const first = state.approvals.length === 0;
   state.approvals = [...state.approvals, view];
-  bridge.approvalRequested(view.title);
+  // One spoken prompt per burst: computer use can ask several times within a few hundred ms.
+  if (first) bridge.approvalRequested(view.title);
   pushState();
 }
 
-function respondApproval(requestId: string | number, decision: "accept" | "decline"): void {
+function formDefaults(p: any): Record<string, unknown> {
+  const props = (p?.requestedSchema?.properties ?? {}) as Record<string, any>;
+  const content: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(props)) if (v && v.default !== undefined && v.default !== null) content[k] = v.default;
+  return content;
+}
+
+function answer(req: ServerRequest, decision: ApprovalDecision): void {
+  if (!codex) return;
+  const p: any = req.params ?? {};
+  if (req.method === "mcpServer/elicitation/request") {
+    codex.respond(req.id, decision === "decline" ? { action: "decline" } : { action: "accept", content: formDefaults(p), ...(decision === "acceptSession" ? { _meta: { persist: "session" } } : {}) });
+  } else if (req.method === "item/permissions/requestApproval") {
+    codex.respond(req.id, { permissions: decision === "decline" ? {} : (p.permissions ?? {}) });
+  } else {
+    codex.respond(req.id, { decision: decision === "acceptSession" ? "acceptForSession" : decision });
+  }
+}
+
+function respondApproval(requestId: string | number, decision: ApprovalDecision): void {
   const req = approvalRequests.get(requestId);
+  const view = state.approvals.find((a) => a.requestId === requestId);
   if (!req || !codex) return;
   approvalRequests.delete(requestId);
-  state.approvals = state.approvals.filter((a) => a.requestId !== requestId);
-  if (req.method === "mcpServer/elicitation/request") {
-    const props = ((req.params as any)?.requestedSchema?.properties ?? {}) as Record<string, any>;
-    const content: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(props)) if (v && v.default !== undefined && v.default !== null) content[k] = v.default;
-    codex.respond(requestId, decision === "accept" ? { action: "accept", content } : { action: "decline" });
-  } else if (req.method === "item/permissions/requestApproval") {
-    const p: any = req.params ?? {};
-    codex.respond(requestId, { permissions: decision === "accept" ? (p.permissions ?? {}) : {} });
-  } else {
-    codex.respond(requestId, { decision });
+  answer(req, decision);
+  let remaining = state.approvals.filter((a) => a.requestId !== requestId);
+  if (decision === "acceptSession" && view?.groupKey) {
+    sessionAllowed.add(view.groupKey);
+    // Release queued requests the same answer covers.
+    for (const a of remaining.filter((x) => x.groupKey === view.groupKey)) {
+      const r = approvalRequests.get(a.requestId);
+      if (r) answer(r, "acceptSession");
+      approvalRequests.delete(a.requestId);
+    }
+    remaining = remaining.filter((x) => x.groupKey !== view.groupKey);
   }
+  state.approvals = remaining;
   pushState();
 }
 
@@ -245,6 +294,7 @@ async function startCodex(): Promise<void> {
     if (s !== "ready") {
       // A restarted app-server has no loaded threads; a new thread is created on the next task.
       state.codex.threadId = null;
+      sessionAllowed.clear();
       for (const id of approvalRequests.keys()) state.approvals = state.approvals.filter((a) => a.requestId !== id);
       approvalRequests.clear();
     }
@@ -348,7 +398,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];
@@ -454,8 +504,8 @@ function registerIpc(): void {
     if (fromWin(e)) await bridge.submitText(String(text ?? ""));
   });
 
-  ipcMain.handle(IPC.respondApproval, (e, id: string | number, decision: "accept" | "decline") => {
-    if (fromWin(e)) respondApproval(id, decision === "accept" ? "accept" : "decline");
+  ipcMain.handle(IPC.respondApproval, (e, id: string | number, decision: ApprovalDecision) => {
+    if (fromWin(e)) respondApproval(id, decision === "accept" || decision === "acceptSession" ? decision : "decline");
   });
 
   ipcMain.handle(IPC.newThread, (e) => {

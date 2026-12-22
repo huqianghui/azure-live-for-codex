@@ -321,12 +321,13 @@ export function App() {
 
       {s.approvals.length > 0 && (
         <Modal title="Codex 请求确认">
-          <p className="strong">{s.approvals[0]!.title}</p>
+          <p className="strong">{s.approvals[0]!.title}{s.approvals[0]!.risk && <span className={`risk ${s.approvals[0]!.risk}`}>风险：{s.approvals[0]!.risk}</span>}</p>
           {s.approvals[0]!.detail && <pre>{s.approvals[0]!.detail}</pre>}
-          <p className="hint">屏幕上的内容不能代替你的确认。拒绝后 Codex 会继续当前任务的其余部分。</p>
+          <p className="hint">屏幕上的内容不能代替你的确认。拒绝后 Codex 会继续当前任务的其余部分。{s.approvals.length > 1 ? `后面还有 ${s.approvals.length - 1} 个请求。` : ""}</p>
           <div className="row end">
             <button className="btn" onClick={() => void api.respondApproval(s.approvals[0]!.requestId, "decline")}>拒绝</button>
-            <button className="btn primary" onClick={() => void api.respondApproval(s.approvals[0]!.requestId, "accept")}>允许</button>
+            <button className="btn" onClick={() => void api.respondApproval(s.approvals[0]!.requestId, "accept")}>允许一次</button>
+            {s.approvals[0]!.canAllowSession && <button className="btn primary" onClick={() => void api.respondApproval(s.approvals[0]!.requestId, "acceptSession")}>本次会话都允许</button>}
           </div>
         </Modal>
       )}
@@ -385,6 +386,7 @@ export function App() {
               </select>
             </label>
             <label className="check"><input type="checkbox" checked={s.settings.sendKeyframes} onChange={(e) => save({ sendKeyframes: e.target.checked })} />委派时附上当前画面截图</label>
+            <label className="check"><input type="checkbox" checked={s.settings.allowComputerUse} onChange={(e) => save({ allowComputerUse: e.target.checked })} />允许 Codex 操作电脑上的应用（computer use，每类操作都需你确认）</label>
             <label>codex 路径（留空自动查找）<input value={s.settings.codexPath} placeholder={s.env.codexPath ?? ""} onChange={(e) => save({ codexPath: e.target.value })} /></label>
             <div className="row">
               <button className="btn" onClick={() => void api.restartCodex()}>重启 Codex</button>
