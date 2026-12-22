@@ -3,7 +3,6 @@ import { VitePlugin } from "@electron-forge/plugin-vite";
 import { FusesPlugin } from "@electron-forge/plugin-fuses";
 import { FuseV1Options, FuseVersion } from "@electron/fuses";
 import { MakerZIP } from "@electron-forge/maker-zip";
-import { MakerDMG } from "@electron-forge/maker-dmg";
 
 const config: ForgeConfig = {
   packagerConfig: {
@@ -11,6 +10,7 @@ const config: ForgeConfig = {
     executableName: "Azure Live for Codex",
     appBundleId: "dev.local.azure-live-for-codex",
     appCategoryType: "public.app-category.developer-tools",
+    icon: "build/icon",
     asar: true,
     // Media permissions the macOS TCC prompts show to the user.
     extendInfo: {
@@ -20,7 +20,9 @@ const config: ForgeConfig = {
       LSMinimumSystemVersion: "14.0",
     },
   },
-  makers: [new MakerZIP({}, ["darwin"]), new MakerDMG({ format: "ULFO" }, ["darwin"])],
+  // The DMG is built by scripts/make-dmg.sh: maker-dmg mounts and detaches a volume, and the detach
+  // fails on this machine (the fresh volume is held busy), while `hdiutil create -srcfolder` does not.
+  makers: [new MakerZIP({}, ["darwin"])],
   plugins: [
     new VitePlugin({
       build: [

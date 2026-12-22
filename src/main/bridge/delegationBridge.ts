@@ -402,6 +402,12 @@ export class DelegationBridge {
     this.deps.onChange();
   }
 
+  /** Record an informational step on the current task (shown in the UI only). */
+  noteStep(text: string): void {
+    if (this.task) this.step(this.task, "info", text, true);
+    this.deps.onChange();
+  }
+
   private progress(t: Task, _s: TaskStep, line: string): void {
     const now = this.deps.now();
     if (now - t.lastProgressAt < this.opts.progressIntervalMs) return;

@@ -1,0 +1,76 @@
+# Verification record
+
+Each check is marked by what it actually exercised:
+
+- **Mock** — unit test, no network, no Codex (`npm test`).
+- **Azure** — a real Azure `gpt-live-1.2` session (Sweden Central resource, name withheld).
+- **Codex** — the real `codex app-server` (codex-cli 0.179.0) on the Azure `gpt-6.3-astra` model.
+- **Human** — needs the owner at the Mac (permission prompts, real microphone, listening).
+
+## 2026-12-22 — packaged app, `scripts/e2e-live.mjs` (Azure + Codex)
+
+The packaged `Azure Live for Codex.app` was started with `open` (LaunchServices, so no terminal
+environment), with a WAV injected as the microphone (`--alc-e2e-audio`) and Chromium's test-pattern
+camera. Workspace: a throwaway project in `/tmp` whose `client.js` uses `api-version=2023-05-15`.
+
+| Check | Result |
+|---|---|
+| App finds `codex`, `~/.codex/config.toml`, the key variable from the login shell; Codex ready | PASS (`/opt/homebrew/bin/codex` 0.179.0) |
+| Live session (`gpt-live-1.2`, video) connects | PASS |
+| Camera shared into the session | PASS |
+| “看看这里的报错，帮我检查当前项目，先不要改代码” transcribed | PASS |
+| Exactly one Codex task; the second delegation (follow-up) did not create another | PASS (2 delegations, 1 task) |
+| “等一下，先查 API 版本” steered into the running turn | PASS (Codex: “代码里写的是 2023-05-15…”) |
+| Keyframe of the shared source attached to the task | PASS (Codex described the test pattern when nothing else was visible) |
+| Task completed read-only, Auto effort `medium` | PASS (37 s in the scripted run; ~45 s in the manual run) |
+| Result contains the API version | PASS on the manual run; the scripted check first failed because Codex wrote “2023 年 5 月 15 日” — the check was too strict and now accepts both forms |
+| Live spoke the conclusion in Chinese | PASS (“查到了：项目现在用的 Azure OpenAI API 版本是二零二三年五月十五日，配置在 client 点 js 第三行…”) |
+| Stop sharing → no new frames; audio keeps flowing | PASS (frames 683 → 683; audio bytes increasing) |
+| End call → `session.close` / `session.closed: close_requested` | PASS |
+| Quit → our app-server child exits; a pre-existing app-server is untouched | PASS |
+
+Also exercised by hand in the same build (Azure + Codex):
+
+| Check | Result |
+|---|---|
+| Approval prompt → **Allow** | Command re-ran; Live said “请在应用界面确认…” before |
+| Approval prompt → **Decline** | Codex finished without the command and Live reported it honestly (“授权也没通过…没有改任何文件”) |
+| Typed task → **取消后台任务** | `turn/completed: interrupted` 268 ms after the click; spoken: “取消前已经执行的操作不会自动回滚” |
+
+### Final scripted run on the release build: **14/14 PASS**
+
+`node scripts/e2e-live.mjs` on the 0.2.0.0 build: task completed in 33 s (Auto → `medium`), result
+“client.js 第 3 行使用的 API 版本是 2023-05-15”, spoken back in Chinese; frames 625 → 625 after
+stopping the share while audio kept flowing; 45 s billed.
+
+### Found and fixed during these runs
+
+1. **Share buttons said “请先开始通话”** right after connecting: the main process reports
+   “connected” when the HTTP session is created, before the data channel opens. Sharing now only
+   needs the peer connection and session id.
+2. **No speech reached Azure with Chromium's `--use-file-for-fake-audio-capture`** in this Electron
+   build (silent even from `/tmp`). Replaced with the app's own `--alc-e2e-audio` switch.
+3. **MCP confirmations were silently refused.** In one run Codex called the Tavily MCP server and
+   reported “官方文档查询未获授权”: the app answered `mcpServer/elicitation/request` with “not
+   supported”. Form-mode confirmations now appear in the approval dialog; URL / device-verification
+   modes are declined with a note in the task steps. *Implemented; the dialog path has not yet been
+   triggered by a real MCP call (the final run made none).*
+4. **An injected clip that ends in pure digital silence stops RTP audio** in Chromium, unlike a real
+   microphone. The E2E audio source now keeps a tiny noise floor, the same as the app's mute track.
+5. **A workspace under `~/Downloads` was unreadable for Codex** when the app had not been granted
+   that folder (macOS privacy). Picking the folder in the app's dialog grants access; the UI now
+   says so for Documents/Downloads/Desktop paths.
+
+## Earlier spikes
+
+See [`SPIKE-live-and-codex.md`](SPIKE-live-and-codex.md) (S1 Azure, S3 Codex).
+
+## Not yet verified (needs the owner)
+
+| Item | Why |
+|---|---|
+| Real microphone, barge-in while Live speaks, “打断播报” | Needs a person talking; echo cancellation and full-duplex feel are listening checks |
+| Sharing a **single window** and the **whole desktop** | macOS asks for Screen Recording permission for the new app; must be granted by hand, then relaunch |
+| Real camera | Camera permission prompt |
+| Voice choice (`marin` by default) | No Mandarin voice in the GPT-Live table; timbre/speed need the owner's ears |
+| Network loss / reconnect mid-task | Simulated in unit tests (stale session routing); not yet on a real network drop |

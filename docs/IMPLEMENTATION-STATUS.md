@@ -1,17 +1,17 @@
 # Implementation status
 
-Legend: **U** unit-tested with mocks · **A** verified against real Azure · **C** verified with real
-Codex · **H** needs the owner's hands-on / listening check · — not started
+Legend: **M** unit-tested with mocks · **A** verified against real Azure · **C** verified with real
+Codex · **H** still needs the owner's hands-on / listening check. Details: [`VERIFICATION.md`](VERIFICATION.md).
 
 | Req | Feature | Version | State |
 |---|---|---|---|
-| R1 | Finder launch, environment discovery, clean quit | 0.1.0.0 | U (discovery) |
-| R2 | Live session creation (client delegation) | 0.1.0.0 | U, A (spike) |
-| R3 | Mic / camera / window / desktop sharing | — | A for canvas video (spike) |
-| R4 | Share-change context to Live | 0.1.0.0 | U |
-| R5 | Codex app-server lifecycle, threads | 0.1.0.0 | U (RPC), C (spike) |
-| R6 | Delegation bridge | 0.1.0.0 | U, A+C (spike, separately) |
-| R7 | Model / effort selection | 0.1.0.0 | U (routing) |
-| R8 | Approvals | — | — |
-| R9 | Keyframes | 0.1.0.0 | U (bridge side) |
-| R10 | Interrupt speech vs cancel task | 0.1.0.0 | U (cancel) |
+| R1 | Finder launch, environment discovery, clean quit (own child only) | 0.2.0.0 | M, A, C |
+| R2 | Live session creation, client delegation, voice-only fallback offer | 0.2.0.0 | M, A (fallback path: M only) |
+| R3 | Microphone (silent track on mute), camera, window, desktop, one sender, stop = no frames | 0.2.0.0 | A for injected mic + test camera; **H** for real mic, window, desktop |
+| R4 | Share-change context to Live | 0.2.0.0 | M, A |
+| R5 | Codex app-server lifecycle, new/resume thread, restart | 0.2.0.0 | M, C (resume: not yet run) |
+| R6 | Delegation bridge (transcript, dedupe, steer, cancel, progress, ≤500-token result) | 0.2.0.0 | M, A+C |
+| R7 | Backend model / effort selection, Auto | 0.2.0.0 | M, C (Auto → medium observed) |
+| R8 | Approvals (allow / decline); MCP form confirmations | 0.2.0.0 | A+C for commands (manual run); MCP confirmations implemented, not yet triggered live |
+| R9 | Keyframes on delegation | 0.2.0.0 | A+C |
+| R10 | Interrupt speech vs cancel task | 0.2.0.0 | Cancel: M, C · Interrupt speech: **H** |

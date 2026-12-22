@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.2.0.0 (2026-12-22)
+
+### Added
+- **The app: open one window, talk, share, and let Codex work.** `Azure Live for Codex.app` starts
+  its own `codex app-server`, connects to Azure `gpt-live-1.2` over WebRTC when you press 开始通话,
+  and hands anything that needs your files or a terminal to Codex.
+  - **Media:** microphone (mute keeps a silent track so the session stays alive), camera, a single
+    window or the whole desktop from the app's own picker, all on one video sender; stopping or a
+    system-ended share sends no further frames.
+  - **Codex task panel:** the request, each command/tool step, follow-up instructions, the final
+    answer, and a cancel button. Approvals from Codex appear as a dialog (允许 / 拒绝), and Live tells
+    you to confirm there.
+  - **Settings:** Live deployment, voice-only fallback, voice, backend model and effort (Auto or any
+    effort the model supports), read-only vs workspace-write, keyframes on delegation, working folder,
+    new or resumed Codex thread.
+  - **Typed tasks** go straight to Codex, or into the running task as a follow-up.
+- **Verified end to end against real Azure and real Codex** in the packaged app
+  (`docs/VERIFICATION.md`, `scripts/e2e-live.mjs`): the spoken request, the follow-up steered into the
+  same task, a keyframe attached, a read-only answer spoken back in Chinese, no frames after sharing
+  stops, graceful close, and only our own app-server child stopped on quit.
+- App icon.
+
+### Fixed
+- Share buttons no longer say “请先开始通话” in the moment between session creation and the data
+  channel opening.
+- **MCP tool confirmations from Codex are no longer refused on your behalf.** They show up in the
+  approval dialog; flows that need a browser or another device are declined with a note.
+- The DMG is built with `hdiutil create -srcfolder` (`scripts/make-dmg.sh`); Forge's DMG maker failed
+  to detach its volume on this machine.
+- The working-folder hint explains macOS folder permission for Documents, Downloads and Desktop,
+  where Codex otherwise cannot read files.
+
 ## 0.1.0.0 (2026-12-22)
 
 ### Added

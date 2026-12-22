@@ -172,6 +172,8 @@ export interface RendererApi {
   onLiveSend(cb: (event: Record<string, unknown>) => void): () => void;
   onKeyframeRequest(cb: (reqId: string) => void): () => void;
   keyframeResult(reqId: string, dataUrl: string | null): void;
+  /** Only in E2E runs (`--alc-e2e-audio=<wav>`): audio to send instead of the microphone. */
+  e2eAudio(): Promise<Uint8Array | null>;
 }
 
 export const IPC = {
@@ -196,4 +198,5 @@ export const IPC = {
   liveSend: "live:send",
   keyframeRequest: "live:keyframeRequest",
   keyframeResult: "live:keyframeResult",
+  e2eAudio: "e2e:audio",
 } as const;
