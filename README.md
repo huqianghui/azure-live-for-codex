@@ -73,7 +73,7 @@ Skydive 模式怎样做得更快的实测——GPT-Live 自己看准按键但只
 | 网络短暂断开 | WebRTC `disconnected` 给 6 秒恢复时间 | `src/renderer/live/LiveClient.ts` |
 | `codex app-server` 崩溃 | 自动重启，下一个任务照常执行 | `src/main/codex/appServer.ts` |
 
-### Skydive 里谁来决定走哪条路（已测试，待接入 app）
+### Skydive 里谁来决定走哪条路
 
 **代码先划范围，模型只在范围里选，代码再核对。** `src/main/skydive/route.ts` 只看确定的信号——是否在 Skydive 里、输入是语音还是打字、
 共享的是屏幕 / 摄像头 / 没有、前台应用有没有辅助功能名单、焦点能不能输入、用户设置、app 能不能自己点——算出这一次允许哪几条路；
@@ -88,7 +88,9 @@ Skydive 模式怎样做得更快的实测——GPT-Live 自己看准按键但只
 | 提问、闲聊 | Live 直接回答 | 同上 |
 
 同样的计算器题，GPT-Live 念编号要 5.0 / 6.5 / 11.6 s，念坐标要 9.2 / 13.0 / 26.0 s，Codex + terra 每步 8.6–13.6 s（中位数）。
-完整数据、对照组和接入时必须遵守的 9 条执行规则见 [`docs/MODEL-CHOICE.md`](docs/MODEL-CHOICE.md)。
+已接入 app（0.2.1.0）：设置里可选"走哪条路"（自动 / 总是 Live 念坐标 / 总是 Codex）和"静默操作模型"（`gpt-realtime-2.1`、`gpt-realtime-2.1-mini`、自定义部署名、关闭，带"测试连接"）。
+已安装的 app 里端到端 4 次 10/10，说完话到按完：4 次按键约 2 s，13 次按键约 3 s。
+完整数据、对照组、执行规则和还没做的部分见 [`docs/MODEL-CHOICE.md`](docs/MODEL-CHOICE.md)。
 
 一个语音任务的完整时序：
 
@@ -125,7 +127,7 @@ sequenceDiagram
 
 ```bash
 npm install
-npm run check        # 类型检查 + 单元测试（74 个）
+npm run check        # 类型检查 + 单元测试（89 个）
 npm run dev          # 开发模式运行
 npm run make         # 打包 .app / .zip / .dmg（含 Swift 点击执行器）
 ```
@@ -137,7 +139,8 @@ npm run make         # 打包 .app / .zip / .dmg（含 Swift 点击执行器）
 | `scripts/e2e-live.mjs` | 语音 → Codex 任务 → 插话 → 截图 → 结论说回 → 停止共享不再发帧 → 正常结束 |
 | `scripts/e2e-share.mjs` | 单窗口（系统选择器）、整个桌面、中途切换；用像素颜色核对实际发出的画面 |
 | `scripts/e2e-computer-use.mjs` | 语音让 Codex 操作计算器，核对真的按了键 |
-| `scripts/e2e-skydive.mjs` | Skydive 三步语音操作计算器，租约登记与释放 |
+| `scripts/e2e-skydive.mjs` | Skydive 三步语音操作计算器（经 Codex），租约登记与释放 |
+| `scripts/e2e-skydive-act.mjs` | Skydive 静默操作：一段录音里 4 句话，各走一条路（两道算式静默完成并核对显示屏、提问、交给 Codex） |
 | `scripts/e2e-extra.mjs` | 设置持久化、Codex 崩溃恢复、取消、只读、纯语音、配置错误、静音、恢复线程、桌面被占用 |
 | `scripts/check-voices.mjs` | 逐个试听 30 个音色，必须真的出声才算通过 |
 
@@ -150,7 +153,9 @@ npm run make         # 打包 .app / .zip / .dmg（含 Swift 点击执行器）
 
 - Codex 自带 computer use 偶尔读不到屏幕（5 次中 2 次，都发生在其他程序同时录屏 / 操作桌面时），原因未查实；Skydive 通道运行稳定。
 - 经由 Codex 的每一步至少约 5 秒（Codex 每轮的固定开销，S11 实测 8–14 秒）；快速点击通道约 2 秒，但只适合画面里一眼可见的单个目标。
-- `gpt-realtime-2.1` 静默操作已在 6 类应用上测过（309/310），**还没接进 app**；Electron 应用默认没有辅助功能名单，只能走 GPT-Live 念坐标。
+- 静默操作需要给本应用"辅助功能"权限（本系统上叫 Privacy & Security → System & App Protection Override）；Electron 应用默认没有辅助功能名单，只能走 GPT-Live 念坐标。
+- 静默操作执行后还不读应用状态确认结果；Skydive 里打字的请求还不走静默操作。
+- 2026-12-23 起，Codex 那条路读不到 `node_repl`（单独启动 `codex app-server` 也一样，原因未查实），Skydive 的复杂操作暂时做不了；简单操作走静默操作，不受影响。
 - “移动鼠标即暂停”暂时分不清是你还是工具在移动指针，默认关闭。
 - OpenAI 在 GPT-Live-1.2 新增了普通话音色 `tanyang`、`bailin`，但 Azure 部署目前不接受（2026-12-22 实测 HTTP 400），所以列表里没有；实时视频里的小字和数字可能看错，精确值以截图 / Codex 为准。
 - Azure S0 档位约每分钟 10 次新建实时会话。

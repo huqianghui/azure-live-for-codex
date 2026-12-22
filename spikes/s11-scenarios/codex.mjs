@@ -66,7 +66,7 @@ const th = await req("thread/start", { cwd: "/tmp/alc-s11", approvalPolicy: "on-
 const threadId = th.thread.id;
 const warm = await turn(threadId, "加载 sky，确认可用后只回答“就绪”。");
 console.log("warm-up", warm);
-writeFileSync(out, "");
+if (ROUNDS > 0) writeFileSync(out, ""); // a warm-up-only run (rounds 0) must not wipe earlier results
 for (let r = 1; r <= ROUNDS; r++) {
   for (const c of CASES) {
     await c.setup(); await sleep(300);

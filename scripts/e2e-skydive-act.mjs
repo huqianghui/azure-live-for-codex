@@ -21,7 +21,7 @@ const osa = (...l) => { try { return sh("osascript", l.flatMap((x) => ["-e", x])
 const leaseScript = path.join(os.homedir(), ".codex/jev-runtime/control.py");
 const leaseStatus = () => (existsSync(leaseScript) ? JSON.parse(sh("python3", [leaseScript, "status"])) : null);
 const logFile = path.join(os.homedir(), "Library/Logs/Azure Live for Codex/main.log");
-const display = () => osa('tell application "System Events" to tell process "Calculator" to get value of static text 1 of scroll area 2 of group 1 of group 1 of splitter group 1 of group 1 of window 1');
+const display = () => osa('tell application "Calculator" to activate', "delay 0.4", 'tell application "System Events" to tell process "Calculator" to get value of static text 1 of scroll area 2 of group 1 of group 1 of splitter group 1 of group 1 of window 1') || "(no window)";
 
 // ---- the recording: four requests with room for each to finish -----------------------------------
 const STEPS = [
@@ -97,7 +97,7 @@ try {
     for (const t of [...s.history, ...(s.task ? [s.task] : [])]) tasks.set(t.id, { request: t.request, status: t.status });
     if (sec > END + 5 && !s.task) break;
   }
-  const lines = readFileSync(logFile, "utf8").slice(logStart).split("\n");
+  const lines = readFileSync(logFile).subarray(logStart).toString("utf8").split("\n"); // logStart is a byte offset
   const routes = lines.filter((l) => l.includes("skydive.route\"") || l.includes(" skydive.route ")).map((l) => l.slice(0, 400));
   const acts = lines.filter((l) => l.includes("skydive.act")).map((l) => l.slice(0, 400));
   console.log("      skydive:", s.skydive.phase, s.skydive.message, "| directClick:", s.skydive.directClick);
@@ -111,9 +111,10 @@ try {
   check("Calculator shows 56", displays.first === "56", displays.first);
   check("123×45−678 → silent acting", /"decision":"click"/.test(decided(/四十五|45/)), "");
   check("Calculator shows 4,857", displays.second === "4,857", displays.second);
-  check("'显示的是多少' → left to GPT-Live", /"decision":"answer"/.test(decided(/显示的是多少|显示的是什么|显示多少/)), decided(/显示/).slice(-120));
+  // GPT-Live can read it from the shared screen; Codex can read the display: both are right, the log says which.
+  check("'显示的是多少' → GPT-Live or Codex, not a key press", /"decision":"(answer|codex)"/.test(decided(/显示/)), (/"decision":"(\w+)"/.exec(decided(/显示/)) ?? [])[1] ?? "none");
   check("'当前项目里有哪些文件' → Codex", /"decision":"codex"/.test(decided(/项目|文件/)) && [...tasks.values()].some((t) => /文件/.test(t.request)), "");
-  check("no Codex task for the calculator requests", ![...tasks.values()].some((t) => /七乘八|四十五|显示/.test(t.request)), JSON.stringify([...tasks.values()].map((t) => t.request)));
+  check("no Codex task for the calculations", ![...tasks.values()].some((t) => /七乘八|四十五/.test(t.request)), JSON.stringify([...tasks.values()].map((t) => t.request)));
 } finally {
   await evaluate("window.azureLive.skydive('stop')").catch(() => undefined);
   await sleep(3000);

@@ -128,3 +128,17 @@ describe("Skydive effort ordering", () => {
     expect(resolveSkydiveEffort("ultra", "t", m)).toBe("max");
   });
 });
+
+describe("Skydive degraded start", () => {
+  it("a failed Codex warm-up can leave Skydive ready for the app's own actions", async () => {
+    const runner = async (args: string[]) => (args[0] === "status" ? '{"busy":false}' : args[0] === "native-begin" ? '{"lease":"L1"}' : '{"released":true}');
+    const ctl = new SkydiveController(
+      { startThread: async () => "t1", runTurn: async () => ({ turnId: "w" }), onChange: () => undefined, now: () => 0, log: () => undefined },
+      new DesktopLease(runner as any, "test"),
+    );
+    await ctl.start("gpt-6.1-terra");
+    ctl.degraded("Codex 的电脑操作工具没有就绪；界面上的简单操作仍可直接完成");
+    expect(ctl.state.phase).toBe("ready");
+    expect(ctl.state.message).toContain("简单操作仍可直接完成");
+  });
+});

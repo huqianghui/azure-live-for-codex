@@ -171,8 +171,10 @@ const bridge = new DelegationBridge({
   // Silent acting answers within ~1 s of the settled utterance; GPT-Live pointing needs ~2 s to speak.
   autoRouteDelayMs: () => (skydiveRoute("voice").chooser === "realtime" ? 0 : directClickOn() ? 3200 : 700),
   intercept: (text) => actSilently(text),
+  autoRouteAtTurnEnd: () => skydiveRoute("voice").chooser === "realtime",
   onUserSpeech: () => prepareAct(),
-  autoRoute: () => skydive.state.active && skydive.state.phase !== "blocked" && skydive.state.phase !== "error" && Boolean(skydive.state.threadId),
+  // Silent acting needs no Codex thread: route as soon as Skydive is on (the warm-up takes ~10 s).
+  autoRoute: () => skydive.state.active && skydive.state.phase !== "blocked" && skydive.state.phase !== "error" && (Boolean(skydive.state.threadId) || skydiveRoute("voice").chooser === "realtime"),
   readOnly: () => state.settings.sandbox === "readOnly",
   computerUse: () => state.settings.allowComputerUse,
   sendKeyframes: () => state.settings.sendKeyframes,
@@ -392,8 +394,15 @@ async function startSkydive(): Promise<void> {
   if (st?.busy) return void (await skydive.start(model, effort));
   // Like Codex: voice on, the whole desktop shared, while the executor warms up in parallel.
   uiCommand({ type: "startVoice", shareDesktop: true });
-  await skydive.start(model, effort);
-  if (skydive.state.phase !== "blocked" && skydive.state.phase !== "error" && state.settings.skydiveDirectClick) {
+  // Fast actions first: silent acting needs no Codex warm-up, and the first request can come within
+  // seconds (the e2e run lost its first request to Codex while the ~10 s warm-up was still running).
+  const warm = skydive.start(model, effort);
+  await enableFastActions();
+  await warm;
+}
+
+async function enableFastActions(): Promise<void> {
+  if (state.settings.skydiveDirectClick) {
     if (!executor.available) skydive.setDirectClick("unavailable");
     else {
       executorTrusted = await executor.trusted(false);
@@ -405,7 +414,6 @@ async function startSkydive(): Promise<void> {
         startAxWatch();
       } else if (executorTrusted) {
         bridge.instruct(DIRECT_CLICK_INSTRUCTIONS + " 不要播报这条说明。");
-        if (state.settings.skydiveRoute !== "codex") startAxWatch();
       }
     }
   }
@@ -685,7 +693,9 @@ async function startCodex(): Promise<void> {
       else {
         const ok = warmupSucceeded(params.turn?.status === "completed", skydiveWarmText);
         log("skydive.warmup", { ok, text: skydiveWarmText.slice(0, 200) });
-        skydive.turnCompleted(ok, ok ? undefined : `电脑操作工具没有就绪：${skydiveWarmText.slice(0, 80) || params.turn?.status}`);
+        // Silent acting does not need Codex: a failed warm-up only costs the Codex path.
+        if (!ok && skydiveRoute("voice").chooser === "realtime") skydive.degraded("Codex 的电脑操作工具没有就绪；界面上的简单操作仍可直接完成");
+        else skydive.turnCompleted(ok, ok ? undefined : `电脑操作工具没有就绪：${skydiveWarmText.slice(0, 80) || params.turn?.status}`);
         skydiveWarmText = "";
       }
     } else if (method === "item/started" && params.item?.type === "mcpToolCall") {

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.1.0 (2026-12-23)
+
+### Added
+- **Silent acting in Skydive.** When the app the user works in exposes an accessibility list (or the focus
+  can take text), gpt-realtime picks the steps silently and the app performs them on the elements; GPT-Live
+  no longer has to read out coordinates. Unnamed targets go to GPT-Live pointing, files / commands / multi-app
+  work to Codex. Decided in code by `route()`; works even when Codex's executor did not warm up.
+- Settings: routing mode (auto / always GPT-Live pointing / always Codex) and the silent-acting deployment
+  (`gpt-realtime-2.1`, `gpt-realtime-2.1-mini`, a custom name, or off) with a connection test.
+- `alc-input`: `axlist` / `axact` (S11's executor rules); `scripts/e2e-skydive-act.mjs`.
+
+### Fixed
+- A Skydive request is routed at the end of the user's turn (GPT-Live replying, or 1.5 s quiet), not at the
+  first pause, so "再算一下 123×45，再减去 678" stays one request.
+- `scripts/e2e-live.mjs` recreates its throwaway project when `/tmp` was cleaned.
+
 ## 0.2.0.4 (2026-12-23)
 
 ### Added

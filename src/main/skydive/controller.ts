@@ -81,6 +81,11 @@ export class SkydiveController {
     else this.set({ phase: "ready", message: summary ?? this.st.message });
   }
 
+  /** The Codex executor did not warm up, but the app can still act by itself (silent acting). */
+  degraded(message: string): void {
+    if (this.st.active) this.set({ phase: "ready", message });
+  }
+
   setDirectClick(v: SkydiveState["directClick"]): void {
     this.set({ directClick: v });
   }

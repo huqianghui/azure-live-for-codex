@@ -7,7 +7,7 @@
 // Prerequisites: the app's settings.json points `workspace` at a readable test project (outside
 // ~/Documents, ~/Downloads, ~/Desktop unless the app has been granted access), e.g. /tmp/alc-testproj.
 import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,6 +15,24 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const app = process.argv[2] ?? path.join(root, "out/Azure Live for Codex-darwin-arm64/Azure Live for Codex.app");
 const wav = "/tmp/alc-scenario-e2e.wav"; // outside TCC-protected folders so the app can read it
 copyFileSync(path.join(root, "spikes/fixtures/scenario-e2e.wav"), wav);
+// The throwaway project the scenario talks about (/tmp is cleaned now and then): recreate it if missing.
+const proj = "/tmp/alc-testproj";
+if (!existsSync(path.join(proj, "client.js"))) {
+  mkdirSync(proj, { recursive: true });
+  writeFileSync(path.join(proj, "client.js"), [
+    "// Minimal Azure OpenAI client used by the e2e scenario.",
+    "const endpoint = process.env.AZURE_OPENAI_ENDPOINT;",
+    "const url = `${endpoint}/openai/deployments/chat/chat/completions?api-version=2023-05-15`;",
+    "export async function ask(prompt) {",
+    "  const r = await fetch(url, { method: \"POST\", headers: { \"content-type\": \"application/json\" }, body: JSON.stringify({ messages: [{ role: \"user\", content: prompt }] }) });",
+    "  if (!r.ok) throw new Error(`HTTP ${r.status}: resource not found`);",
+    "  return (await r.json()).choices[0].message.content;",
+    "}",
+    "",
+  ].join("\n"));
+  writeFileSync(path.join(proj, "package.json"), JSON.stringify({ name: "alc-testproj", type: "module", version: "0.0.0" }, null, 2) + "\n");
+  console.log("      recreated", proj);
+}
 const PORT = 9333;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

@@ -275,4 +275,29 @@ describe("DelegationBridge", () => {
       expect(h.steers).toHaveLength(1);
     });
   });
+
+  it("turn end: a pause at a comma does not split one request; GPT-Live replying (or 1.5 s quiet) ends the turn", async () => {
+    let now = 0;
+    const offered: string[] = [];
+    const h = harness({ now: () => now, sleep: async (ms) => void (now += ms), autoRoute: () => true, autoRouteAtTurnEnd: () => true,
+      intercept: async (t) => { offered.push(t); return true; } });
+    await withTimers(async (timers) => {
+      const fire = async () => { const fs = timers.splice(0); fs.forEach((f) => f()); await h.flush(); };
+      h.ev("s1", started("s1"));
+      h.bridge.handleLiveEvent("s1", { type: "session.input_transcript.delta", delta: "再算一下一百二十三乘四十五", start_ms: 0, end_ms: 100 });
+      now += 700; await fire();
+      expect(offered).toHaveLength(0); // quiet 0.7 s, Live silent: not the end yet
+      h.bridge.handleLiveEvent("s1", { type: "session.input_transcript.delta", delta: "，再减去六百七十八", start_ms: 800, end_ms: 900 });
+      now += 700; await fire();
+      expect(offered).toHaveLength(0);
+      h.bridge.handleLiveEvent("s1", { type: "session.output_transcript.delta", delta: "好", start_ms: 1000, end_ms: 1100 });
+      now += 10; await fire();
+      expect(offered).toEqual(["再算一下一百二十三乘四十五，再减去六百七十八"]);
+      h.bridge.handleLiveEvent("s1", { type: "session.input_transcript.delta", delta: "现在显示多少", start_ms: 5000, end_ms: 5100 });
+      now += 700; await fire();
+      expect(offered).toHaveLength(1);
+      now += 900; await fire(); // 1.6 s quiet without a reply also ends the turn
+      expect(offered).toEqual(["再算一下一百二十三乘四十五，再减去六百七十八", "现在显示多少"]);
+    });
+  });
 });
