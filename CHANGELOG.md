@@ -37,6 +37,17 @@
 - App icon.
 
 ### Fixed
+- **Switching from a window to the whole desktop no longer leaves Live describing the old window.**
+  Video goes through a fixed-size 1280×800 mixer, so the track Azure receives never changes size.
+- **共享窗口 uses the macOS window picker**, which also finds windows that Stage Manager keeps off
+  the current stage (the app's own list missed them).
+- **Screen content is sent at 1280×800** instead of starting at 480×300.
+- **A black shared picture is detected and reported**, and Live is told not to guess what it cannot
+  see (it once invented a code from a black frame).
+- **Permissions survive rebuilds:** the app is signed with a fixed local identity
+  (`scripts/setup-signing.sh`) instead of an ad-hoc signature.
+- Screen Recording: the app asks macOS (and opens the right System Settings page) instead of giving
+  up early when the status reads “denied” before the first request.
 - Share buttons no longer say “请先开始通话” in the moment between session creation and the data
   channel opening.
 - **MCP tool confirmations from Codex are no longer refused on your behalf.** They show up in the

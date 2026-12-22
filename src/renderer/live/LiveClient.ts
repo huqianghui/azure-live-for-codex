@@ -1,6 +1,7 @@
 // WebRTC side of a GPT-Live session. Media goes straight to Azure; the SDP exchange goes through the
 // main process (which holds the key). Every data-channel event is forwarded to the main process.
 import type { RendererApi, ShareKind } from "../../shared/types";
+import { VideoMixer } from "./VideoMixer";
 
 export interface LiveClientEvents {
   onStatus(status: "connecting" | "connected" | "closed" | "error", detail?: string): void;
@@ -17,6 +18,7 @@ export class LiveClient {
   private mic: MediaStream | null = null;
   private silent: { ctx: AudioContext; track: MediaStreamTrack } | null = null;
   private video: MediaStreamTrack | null = null;
+  private mixer: VideoMixer | null = null;
   private shareKind: ShareKind = "none";
   private audioEl: HTMLAudioElement;
   private closing = false;
@@ -117,6 +119,11 @@ export class LiveClient {
     if (this.dc?.readyState === "open") this.dc.send(JSON.stringify(event));
   }
 
+  /** E2E/debug: ask Live something without speaking (an application instruction). */
+  ask(content: string): void {
+    this.sendLocal({ type: "session.instructions.append", delegation_id: null, content });
+  }
+
   private sendLocal(event: Record<string, unknown>): void {
     this.send({ event_id: `ui_${++this.eventSeq}`, ...event });
   }
@@ -153,7 +160,11 @@ export class LiveClient {
       await this.api.selectCaptureSource(sourceId);
       const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15 } }, audio: false });
       const track = s.getVideoTracks()[0]!;
-      await this.useVideo(track, kind, label);
+      // With the system picker the user may pick a window or a display; report what was chosen.
+      const surface = (track.getSettings() as { displaySurface?: string }).displaySurface;
+      const actualKind = surface === "monitor" ? "screen" : surface === "window" ? "window" : kind;
+      const actualLabel = sourceId === "system" ? (track.label && !/^(screen|window):/.test(track.label) ? track.label : actualKind === "window" ? "所选窗口" : "整个桌面") : label;
+      await this.useVideo(track, actualKind, actualLabel);
     } catch (e) {
       this.ev.onError(`无法共享${kind === "window" ? "窗口" : "桌面"}：${(e as Error).message}。如果是首次使用，请在“系统设置 → 隐私与安全性 → 屏幕与系统录音”里允许本应用并重启。`);
     }
@@ -164,6 +175,7 @@ export class LiveClient {
     this.video = null;
     this.shareKind = "none";
     await this.videoSender?.replaceTrack(null).catch(() => undefined);
+    this.mixer?.clear();
     old?.stop();
     this.ev.onShare("none", null, null);
   }
@@ -183,7 +195,33 @@ export class LiveClient {
 
   private async useVideo(track: MediaStreamTrack, kind: ShareKind, label: string): Promise<void> {
     const old = this.video;
-    await this.videoSender!.replaceTrack(track);
+    // The sender always carries the mixer's fixed-size track; only the drawn source changes.
+    if (!this.mixer) {
+      this.mixer = new VideoMixer();
+      this.mixer.onBlackChange = (black) => {
+        if (black) {
+          this.ev.onError("共享的画面是黑的：系统没有给出这个窗口的内容。请确认所选窗口在屏幕上可见（开着台前调度时要把它放到当前舞台），或改为共享整个桌面。");
+          this.sendLocal({ type: "session.instructions.append", delegation_id: null, content: "当前共享的画面是全黑的，你看不到任何内容。用户问到画面时，如实说画面是黑的、看不到，不要猜测。不要播报这个变化。" });
+        } else {
+          this.sendLocal({ type: "session.instructions.append", delegation_id: null, content: "共享画面已恢复，可以根据新画面回答。不要播报这个变化。" });
+        }
+      };
+    }
+    await this.mixer.setSource(track);
+    if (this.videoSender!.track !== this.mixer.track) {
+      await this.videoSender!.replaceTrack(this.mixer.track);
+      // Screens carry small text: keep resolution and drop frame rate under constrained bandwidth
+      // (the encoder otherwise starts around 480x300).
+      try {
+        const p = this.videoSender!.getParameters();
+        p.degradationPreference = "maintain-resolution";
+        if (p.encodings?.[0]) p.encodings[0].maxBitrate = 2_500_000;
+        await this.videoSender!.setParameters(p);
+      } catch {
+        /* best effort */
+      }
+      this.mixer.track.contentHint = "detail";
+    }
     this.video = track;
     this.shareKind = kind;
     old?.stop();
@@ -224,7 +262,7 @@ export class LiveClient {
   }
 
   /** Outbound media counters (no secrets); used by the E2E checks and handy when debugging. */
-  async outboundStats(): Promise<{ videoTrack: string | null; framesSent: number; videoBytes: number; audioBytes: number }> {
+  async outboundStats(): Promise<{ videoTrack: string | null; framesSent: number; videoBytes: number; audioBytes: number; frameWidth: number; frameHeight: number }> {
     let framesSent = 0;
     let videoBytes = 0;
     let audioBytes = 0;
@@ -236,7 +274,15 @@ export class LiveClient {
       }
       if (r.type === "outbound-rtp" && r.kind === "audio") audioBytes = r.bytesSent ?? 0;
     });
-    return { videoTrack: this.videoSender?.track?.readyState ?? null, framesSent, videoBytes, audioBytes };
+    let frameWidth = 0;
+    let frameHeight = 0;
+    stats?.forEach((r: any) => {
+      if (r.type === "outbound-rtp" && r.kind === "video") {
+        frameWidth = r.frameWidth ?? 0;
+        frameHeight = r.frameHeight ?? 0;
+      }
+    });
+    return { videoTrack: this.videoSender?.track?.readyState ?? null, framesSent, videoBytes, audioBytes, frameWidth, frameHeight };
   }
 
   /** Stop the assistant's current speech without touching background work. */
@@ -287,6 +333,8 @@ export class LiveClient {
     this.video?.stop();
     this.silent?.track.stop();
     void this.silent?.ctx.close().catch(() => undefined);
+    this.mixer?.dispose();
+    this.mixer = null;
     this.micMeter?.close();
     this.outMeter?.close();
     this.micMeter = null;

@@ -7,7 +7,7 @@ Codex · **H** still needs the owner's hands-on / listening check. Details: [`VE
 |---|---|---|---|
 | R1 | Finder launch, environment discovery, clean quit (own child only) | 0.2.0.0 | M, A, C |
 | R2 | Live session creation, client delegation, voice-only fallback offer | 0.2.0.0 | M, A (fallback path: M only) |
-| R3 | Microphone (silent track on mute), camera, window, desktop, one sender, stop = no frames | 0.2.0.0 | A for injected mic + test camera; **H** for real mic, window, desktop |
+| R3 | Microphone (silent track on mute), camera, window (macOS picker), desktop, fixed-size mixer, black-frame detection, stop = no frames | 0.2.0.0 | A: window + desktop + switch verified with pixel checks (owner picked the window); test camera; **H** real mic and real camera |
 | R4 | Share-change context to Live | 0.2.0.0 | M, A |
 | R5 | Codex app-server lifecycle, new/resume thread, restart | 0.2.0.0 | M, C (resume: not yet run) |
 | R6 | Delegation bridge (transcript, dedupe, steer, cancel, progress, ≤500-token result) | 0.2.0.0 | M, A+C |

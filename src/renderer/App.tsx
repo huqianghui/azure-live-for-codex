@@ -57,7 +57,10 @@ export function App() {
   const taskActive = !!s?.task && (s.task.status === "running" || s.task.status === "preparing");
 
   useEffect(() => {
+    // Debug hooks for the E2E scripts (no secrets): media counters and a still of the shared source.
     (window as unknown as { __alcStats: () => unknown }).__alcStats = () => client.outboundStats();
+    (window as unknown as { __alcKeyframe: () => unknown }).__alcKeyframe = () => client.keyframe();
+    (window as unknown as { __alcAsk: (t: string) => void }).__alcAsk = (t) => client.ask(t);
     void api.getState().then(setS);
     const offs = [
       api.onState(setS),
@@ -263,7 +266,7 @@ export function App() {
               {menu === "plus" && (
                 <div className="menu up">
                   <button onClick={() => { setMenu(null); void client.shareCamera(); }}><Icon name="camera" />摄像头</button>
-                  <button onClick={() => void openPicker("window")}><Icon name="window" />共享窗口</button>
+                  <button onClick={() => { setMenu(null); void client.shareSource("window", "system", "所选窗口"); }}><Icon name="window" />共享窗口</button>
                   <button onClick={() => void openPicker("screen")}><Icon name="monitor" />共享桌面</button>
                   <button disabled={share.kind === "none"} onClick={() => { setMenu(null); void client.stopShare(); }}><Icon name="stop" />停止共享</button>
                 </div>

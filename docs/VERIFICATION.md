@@ -67,6 +67,39 @@ lookup succeeded. Task 56 s; frames 979 → 979 after stopping the share; 69 s b
    that folder (macOS privacy). Picking the folder in the app's dialog grants access; the UI now
    says so for Documents/Downloads/Desktop paths.
 
+## 2026-12-22 — window and desktop sharing (installed, signed app; Screen Recording granted)
+
+`scripts/e2e-share.mjs`. Targets are local Safari pages with a coloured code word; each step saves
+the frame actually sent (`__alcKeyframe`) and checks the share of target-coloured pixels, so a pass
+proves the content was in the picture rather than trusting the model's answer.
+
+**Final run: 10/10.** Window picked by the owner in the macOS picker → frame 11.2 % purple, Live:
+“PURPLE-58830” (one extra digit — see below); switch to the whole desktop → frame 10.5 % orange,
+1280×800, Live: “ORANGE-2417”; stop → frames 130 → 130; 31 s billed.
+
+What these runs found and fixed:
+
+1. **Stage Manager hides windows from `desktopCapturer`** (it lists on-screen windows only; the
+   owner's Mac has Stage Manager on). “共享窗口” now opens the **macOS content picker**
+   (`useSystemPicker`); “共享桌面” keeps the one-click path.
+2. **Switching window → desktop left Live describing the old window.** The sender switched between
+   tracks of very different sizes. A fixed-size **video mixer** (1280×800 canvas) now feeds one
+   constant track; switching only changes what is drawn. Same test before/after: stale → correct.
+3. **The encoder started at 480×300** for screen content; `maintain-resolution` + `contentHint:
+   detail` + 2.5 Mbps cap → 1280×800.
+4. **A window the system cannot capture arrives as black frames**, and once Live **invented a code**
+   (“avp-7K9Q”) from a black frame. The mixer now detects ~3 s of black, tells the user, and tells
+   Live quietly that the picture is black; Live's instructions forbid guessing unreadable content.
+5. **Privacy permissions were lost on every rebuild** because the app was ad-hoc signed. It is now
+   signed with a fixed local identity (`scripts/setup-signing.sh`); grants survive rebuilds.
+6. Test-harness mistakes (not product bugs), recorded so they are not repeated: TextEdit came up with
+   its Open panel instead of a document; an early “pass” was the model reading a page that the saved
+   frame showed was not on screen — hence the pixel check; question timing fixed in the audio clip
+   depended on how long a person took in the picker — questions are now sent when each share is ready.
+
+Still open: the extra digit in “PURPLE-58830”. Exact numbers should not rely on live video alone —
+delegated tasks get a full-resolution keyframe.
+
 ## 2026-12-22 — computer use (Codex's own tools, reused)
 
 Codex threads started by **our** `codex app-server` can operate the Mac with Codex's built-in
@@ -96,7 +129,6 @@ See [`SPIKE-live-and-codex.md`](SPIKE-live-and-codex.md) (S1 Azure, S3 Codex).
 | Item | Why |
 |---|---|
 | Real microphone, barge-in while Live speaks, “打断播报” | Needs a person talking; echo cancellation and full-duplex feel are listening checks |
-| Sharing a **single window** and the **whole desktop** | macOS asks for Screen Recording permission for the new app; must be granted by hand, then relaunch |
 | Real camera | Camera permission prompt |
 | Voice choice (`marin` by default) | No Mandarin voice in the GPT-Live table; timbre/speed need the owner's ears |
 | Computer use reliability from the app | One of two real attempts hit a screen-capture failure; re-test after granting Screen Recording |

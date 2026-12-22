@@ -360,6 +360,8 @@ function createWindow(): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // Keep sending frames and audio while the window is behind other apps (e.g. while sharing).
+      backgroundThrottling: false,
     },
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -376,17 +378,29 @@ function installMediaHandlers(): void {
   const ses = session.defaultSession;
   ses.setPermissionRequestHandler((wc, permission, cb) => cb(wc === win?.webContents && (permission === "media" || permission === "display-capture")));
   ses.setPermissionCheckHandler((wc, permission) => wc === win?.webContents && (permission === "media" || permission === "display-capture"));
-  ses.setDisplayMediaRequestHandler(async (_req, cb) => {
-    try {
-      const sources = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 0, height: 0 } });
-      const src = sources.find((s) => s.id === pendingSourceId);
-      pendingSourceId = null;
-      if (!src) return cb({});
-      cb({ video: src });
-    } catch {
-      cb({});
-    }
-  });
+  registerDisplayMediaHandler(false);
+}
+
+/**
+ * Our picker resolves `pendingSourceId`; with `system` the next request opens the macOS content
+ * picker instead, which also finds windows that Stage Manager or other Spaces keep off screen
+ * (desktopCapturer only lists on-screen windows).
+ */
+function registerDisplayMediaHandler(useSystemPicker: boolean): void {
+  session.defaultSession.setDisplayMediaRequestHandler(
+    async (_req, cb) => {
+      try {
+        const sources = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 0, height: 0 } });
+        const src = sources.find((s) => s.id === pendingSourceId) ?? (useSystemPicker ? sources.find((s) => s.id.startsWith("screen:")) : undefined);
+        pendingSourceId = null;
+        if (!src) return cb({});
+        cb({ video: src });
+      } catch {
+        cb({});
+      }
+    },
+    { useSystemPicker },
+  );
 }
 
 // ---- IPC ---------------------------------------------------------------------------------------
@@ -470,8 +484,13 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.listCaptureSources, async (e, kind: "window" | "screen"): Promise<CaptureSource[]> => {
     if (!fromWin(e)) return [];
-    if (systemPreferences.getMediaAccessStatus("screen") === "denied") throw new Error("屏幕录制权限被拒绝。请在“系统设置 → 隐私与安全性 → 屏幕与系统录音”里允许 Azure Live for Codex，然后重启应用。");
+    // Do not pre-check: macOS reports "denied" for Screen Recording even before it has asked, and
+    // only a real capture request makes it prompt (and list this app in System Settings).
     const sources = await desktopCapturer.getSources({ types: [kind], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: false });
+    if (systemPreferences.getMediaAccessStatus("screen") !== "granted") {
+      void shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
+      throw new Error("需要“屏幕与系统录音”权限：已为你打开系统设置，请打开 Azure Live for Codex 的开关，然后重启本应用。");
+    }
     const own = win?.getMediaSourceId();
     return sources
       .filter((s) => s.id !== own && !(kind === "window" && /^Azure Live for Codex$/.test(s.name)))
@@ -479,7 +498,14 @@ function registerIpc(): void {
   });
 
   ipcMain.handle(IPC.selectCaptureSource, (e, id: string) => {
-    if (fromWin(e)) pendingSourceId = id;
+    if (!fromWin(e)) return;
+    if (id === "system") {
+      pendingSourceId = null;
+      registerDisplayMediaHandler(true);
+    } else {
+      pendingSourceId = id;
+      registerDisplayMediaHandler(false);
+    }
   });
 
   ipcMain.handle(IPC.requestMediaAccess, async (e, kind: "microphone" | "camera") => {
