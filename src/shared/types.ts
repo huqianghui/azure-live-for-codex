@@ -59,6 +59,8 @@ export interface TranscriptEntry {
   text: string;
   startMs: number;
   endMs: number;
+  /** Set on the placeholder entry that marks where a Codex task started in the conversation. */
+  taskId?: string;
 }
 
 export type TaskStatus = "preparing" | "running" | "completed" | "interrupted" | "failed";
@@ -174,6 +176,8 @@ export interface RendererApi {
   keyframeResult(reqId: string, dataUrl: string | null): void;
   /** Only in E2E runs (`--alc-e2e-audio=<wav>`): audio to send instead of the microphone. */
   e2eAudio(): Promise<Uint8Array | null>;
+  /** Global shortcut (Control+Space): the renderer toggles voice. */
+  onShortcut(cb: (name: "toggleVoice") => void): () => void;
 }
 
 export const IPC = {
@@ -199,4 +203,5 @@ export const IPC = {
   keyframeRequest: "live:keyframeRequest",
   keyframeResult: "live:keyframeResult",
   e2eAudio: "e2e:audio",
+  shortcut: "ui:shortcut",
 } as const;

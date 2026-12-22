@@ -21,6 +21,8 @@ export class LiveClient {
   private audioEl: HTMLAudioElement;
   private closing = false;
   private eventSeq = 0;
+  private micMeter: Meter | null = null;
+  private outMeter: Meter | null = null;
   sessionId: string | null = null;
   micEnabled = false;
   withVideo = false;
@@ -50,6 +52,8 @@ export class LiveClient {
     }
     try {
       const e2e = await this.api.e2eAudio();
+      // E2E runs stay silent on the speakers (other voice apps on the machine would hear them).
+      this.audioEl.muted = Boolean(e2e);
       this.mic = e2e ? await wavAsMicrophone(e2e) : await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (e) {
       const msg = `无法打开麦克风：${(e as Error).message}`;
@@ -66,9 +70,12 @@ export class LiveClient {
     const dc = pc.createDataChannel("oai-events");
     this.dc = dc;
     pc.ontrack = (e) => {
-      this.audioEl.srcObject = e.streams[0] ?? new MediaStream([e.track]);
+      const stream = e.streams[0] ?? new MediaStream([e.track]);
+      this.audioEl.srcObject = stream;
       void this.audioEl.play().catch(() => undefined);
+      this.outMeter = makeMeter(stream);
     };
+    this.micMeter = makeMeter(this.mic);
     pc.onconnectionstatechange = () => {
       if (pc !== this.pc) return;
       if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
@@ -211,6 +218,11 @@ export class LiveClient {
     }
   }
 
+  /** Current loudness (0..1) of the user's mic and of Live's voice, for the voice orb. */
+  levels(): { mic: number; out: number } {
+    return { mic: this.micEnabled ? (this.micMeter?.read() ?? 0) : 0, out: this.outMeter?.read() ?? 0 };
+  }
+
   /** Outbound media counters (no secrets); used by the E2E checks and handy when debugging. */
   async outboundStats(): Promise<{ videoTrack: string | null; framesSent: number; videoBytes: number; audioBytes: number }> {
     let framesSent = 0;
@@ -230,8 +242,9 @@ export class LiveClient {
   /** Stop the assistant's current speech without touching background work. */
   interruptSpeech(): void {
     this.sendLocal({ type: "session.instructions.append", delegation_id: null, content: "用户刚刚打断了你。立即停止当前的播报，不要重复刚才的话，安静等待用户继续。后台任务不受影响。" });
+    const wasMuted = this.audioEl.muted;
     this.audioEl.muted = true;
-    setTimeout(() => (this.audioEl.muted = false), 1200);
+    setTimeout(() => (this.audioEl.muted = wasMuted), 1200);
   }
 
   /** Graceful close: session.close, wait for session.closed, then release media. */
@@ -274,6 +287,10 @@ export class LiveClient {
     this.video?.stop();
     this.silent?.track.stop();
     void this.silent?.ctx.close().catch(() => undefined);
+    this.micMeter?.close();
+    this.outMeter?.close();
+    this.micMeter = null;
+    this.outMeter = null;
     this.mic = null;
     this.video = null;
     this.silent = null;
@@ -308,6 +325,30 @@ async function wavAsMicrophone(bytes: Uint8Array): Promise<MediaStream> {
   osc.connect(gain).connect(dest);
   osc.start();
   return dest.stream;
+}
+
+interface Meter {
+  read(): number;
+  close(): void;
+}
+
+function makeMeter(stream: MediaStream): Meter {
+  const ctx = new AudioContext();
+  const an = ctx.createAnalyser();
+  an.fftSize = 512;
+  ctx.createMediaStreamSource(stream).connect(an);
+  const buf = new Float32Array(an.fftSize);
+  return {
+    read() {
+      an.getFloatTimeDomainData(buf);
+      let sum = 0;
+      for (const v of buf) sum += v * v;
+      return Math.min(1, Math.sqrt(sum / buf.length) * 6);
+    },
+    close() {
+      void ctx.close().catch(() => undefined);
+    },
+  };
 }
 
 function makeSilentTrack(): { ctx: AudioContext; track: MediaStreamTrack } {

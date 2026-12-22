@@ -48,7 +48,7 @@ export interface BridgeOptions {
   mergeGapMs: number;
 }
 
-const DEFAULTS: BridgeOptions = { settleQuietMs: 600, settleMaxMs: 3000, progressIntervalMs: 8000, mergeGapMs: 1200 };
+const DEFAULTS: BridgeOptions = { settleQuietMs: 600, settleMaxMs: 3000, progressIntervalMs: 8000, mergeGapMs: 2000 };
 
 interface Task extends TaskView {
   cancelRequested: boolean;
@@ -296,6 +296,8 @@ export class DelegationBridge {
     };
     if (this.task && !this.isActive(this.task)) this.archive(this.task);
     this.task = task;
+    const at = this.transcript[this.transcript.length - 1]?.endMs ?? 0;
+    this.transcript.push({ id: ++this.entrySeq, role: "system", text: "", startMs: at, endMs: at, taskId: task.id });
     this.step(task, "info", `收到任务：${request}`, true);
     this.deps.onChange();
     try {

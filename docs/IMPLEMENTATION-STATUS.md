@@ -12,6 +12,6 @@ Codex · **H** still needs the owner's hands-on / listening check. Details: [`VE
 | R5 | Codex app-server lifecycle, new/resume thread, restart | 0.2.0.0 | M, C (resume: not yet run) |
 | R6 | Delegation bridge (transcript, dedupe, steer, cancel, progress, ≤500-token result) | 0.2.0.0 | M, A+C |
 | R7 | Backend model / effort selection, Auto | 0.2.0.0 | M, C (Auto → medium observed) |
-| R8 | Approvals (allow / decline); MCP form confirmations | 0.2.0.0 | A+C for commands (manual run); MCP confirmations implemented, not yet triggered live |
+| R8 | Approvals (allow / decline); MCP form confirmations | 0.2.0.0 | A+C for commands (manual run); MCP confirmations A+C (Tavily, scripted run) |
 | R9 | Keyframes on delegation | 0.2.0.0 | A+C |
 | R10 | Interrupt speech vs cancel task | 0.2.0.0 | Cancel: M, C · Interrupt speech: **H** |

@@ -20,6 +20,16 @@
   (`docs/VERIFICATION.md`, `scripts/e2e-live.mjs`): the spoken request, the follow-up steered into the
   same task, a keyframe attached, a read-only answer spoken back in Chinese, no frames after sharing
   stops, graceful close, and only our own app-server child stopped on quit.
+- **The window looks and works like the ChatGPT desktop app**: sidebar with 新任务, 设置, the working
+  folder and 最近 (your Codex threads, shared with the ChatGPT desktop app; click to resume), a centred
+  conversation with light-blue user bubbles and plain assistant text, Codex work shown inline as a
+  collapsible “Codex 正在处理 · 14 秒” card, a blue voice orb that follows whoever is speaking, and a
+  pill composer (+ for camera/window/desktop, Auto effort picker, mic, 打断, round voice/end button).
+  Light and dark follow the system. The ChatGPT UI is not open source, so this is our own code.
+- **Skydive-style controls:** Control+Space brings the window forward and, when it is in front, starts
+  or ends voice; pressing Esc twice stops Live's speech and cancels the background task.
+- **Codex threads are named after what you said** (“Azure Live：看看这里的报错…”) instead of showing
+  the prompt header in Recents.
 - App icon.
 
 ### Fixed

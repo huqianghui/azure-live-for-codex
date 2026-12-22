@@ -1,6 +1,6 @@
 // Electron main process: owns credentials, the Live session request, the codex app-server child,
 // and the delegation bridge. The renderer handles media and UI only.
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, session, shell, systemPreferences } from "electron";
+import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, nativeTheme, session, shell, systemPreferences } from "electron";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
 import os from "node:os";
@@ -32,6 +32,8 @@ let apiKey: string | null = null;
 let codex: CodexAppServer | null = null;
 let pendingSourceId: string | null = null;
 let quitting = false;
+/** Set when a thread was just created; the first task names it after the user's words. */
+let pendingThreadName = false;
 const keyframeWaiters = new Map<string, (dataUrl: string | null) => void>();
 const approvalRequests = new Map<string | number, ServerRequest>();
 const keyframeDir = path.join(os.tmpdir(), "azure-live-for-codex", "keyframes");
@@ -111,6 +113,13 @@ const bridge = new DelegationBridge({
     if (model) params.model = model;
     if (effort) params.effort = effort;
     const res = await requireCodex().request<any>("turn/start", params);
+    if (pendingThreadName) {
+      pendingThreadName = false;
+      // Without a name, ChatGPT desktop's Recents shows the prompt header; name it after the request.
+      const request = bridge.task?.request ?? "";
+      const name = `Azure Live：${request.replace(/\s+/g, " ").trim().slice(0, 40) || "语音任务"}`;
+      void requireCodex().request("thread/name/set", { threadId, name }).catch(() => undefined);
+    }
     return { turnId: String(res.turn.id) };
   },
   steerTurn: async ({ threadId, turnId, text }) => {
@@ -147,6 +156,7 @@ async function ensureThread(): Promise<string> {
   });
   state.codex.threadId = String(res.thread?.id);
   state.codex.threadCwd = String(res.cwd ?? cwd);
+  pendingThreadName = true;
   pushState();
   return state.codex.threadId;
 }
@@ -281,6 +291,10 @@ async function discoverEnvironment(): Promise<void> {
 
 // ---- window ------------------------------------------------------------------------------------
 
+function nativeThemeBackground(): string {
+  return nativeTheme.shouldUseDarkColors ? "#212121" : "#ffffff";
+}
+
 function createWindow(): void {
   win = new BrowserWindow({
     width: 1320,
@@ -289,7 +303,8 @@ function createWindow(): void {
     minHeight: 640,
     title: "Azure Live for Codex",
     titleBarStyle: "hiddenInset",
-    backgroundColor: "#0f1115",
+    trafficLightPosition: { x: 18, y: 18 },
+    backgroundColor: nativeThemeBackground(),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
@@ -516,6 +531,17 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     installMediaHandlers();
     createWindow();
+    // Skydive-style summon: Control+Space brings the window forward; pressed again while focused it
+    // toggles the voice session.
+    globalShortcut.register("Control+Space", () => {
+      if (!win) return createWindow();
+      if (win.isFocused()) win.webContents.send(IPC.shortcut, "toggleVoice");
+      else {
+        if (win.isMinimized()) win.restore();
+        win.show();
+        win.focus();
+      }
+    });
     await discoverEnvironment();
     await startCodex();
   });
@@ -525,6 +551,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on("window-all-closed", () => app.quit());
+  app.on("will-quit", () => globalShortcut.unregisterAll());
 
   app.on("before-quit", (e) => {
     if (quitting) return;

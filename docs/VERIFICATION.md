@@ -43,6 +43,13 @@ Also exercised by hand in the same build (Azure + Codex):
 “client.js 第 3 行使用的 API 版本是 2023-05-15”, spoken back in Chinese; frames 625 → 625 after
 stopping the share while audio kept flowing; 45 s billed.
 
+### Redesigned UI, same scripted run: **14/14 PASS**
+
+On the ChatGPT-style UI (buttons found by their titles). This run also triggered the **MCP
+confirmation path live**: Codex asked twice to use the Tavily MCP server, the approval dialog
+appeared, Live said “后台要用 Tavily 工具查询资料，请在应用界面上选择允许或拒绝”, and after 允许 the
+lookup succeeded. Task 56 s; frames 979 → 979 after stopping the share; 69 s billed.
+
 ### Found and fixed during these runs
 
 1. **Share buttons said “请先开始通话”** right after connecting: the main process reports
@@ -53,8 +60,7 @@ stopping the share while audio kept flowing; 45 s billed.
 3. **MCP confirmations were silently refused.** In one run Codex called the Tavily MCP server and
    reported “官方文档查询未获授权”: the app answered `mcpServer/elicitation/request` with “not
    supported”. Form-mode confirmations now appear in the approval dialog; URL / device-verification
-   modes are declined with a note in the task steps. *Implemented; the dialog path has not yet been
-   triggered by a real MCP call (the final run made none).*
+   modes are declined with a note in the task steps. *Verified live in the redesigned-UI run (Tavily, twice).*
 4. **An injected clip that ends in pure digital silence stops RTP audio** in Chromium, unlike a real
    microphone. The E2E audio source now keeps a tiny noise floor, the same as the app's mute track.
 5. **A workspace under `~/Downloads` was unreadable for Codex** when the app had not been granted

@@ -31,6 +31,7 @@ const api: RendererApi = {
   onKeyframeRequest: (cb) => on(IPC.keyframeRequest, cb),
   keyframeResult: (reqId, dataUrl) => ipcRenderer.send(IPC.keyframeResult, reqId, dataUrl),
   e2eAudio: () => ipcRenderer.invoke(IPC.e2eAudio),
+  onShortcut: (cb) => on(IPC.shortcut, cb),
 };
 
 contextBridge.exposeInMainWorld("azureLive", api);
