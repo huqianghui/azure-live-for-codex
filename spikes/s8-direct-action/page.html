@@ -16,15 +16,19 @@ const ctx = canvas.getContext("2d");
 window.keys = [];
 window.marks = []; // clicks drawn on screen, so a saved frame shows where each click landed
 
+window.hard = false;
 window.shuffle = (seed) => {
   let s = seed >>> 0; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
-  const cells = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) cells.push([c, r]);
+  const cols = window.hard ? 10 : 5, rows = window.hard ? 6 : 3;
+  const kw = window.hard ? 70 : KW, kh = window.hard ? 44 : KH;
+  const labels = window.hard ? [...Array(30).keys()].map((i) => String(i + 10)) : [...Array(10).keys()].map(String);
+  const cells = []; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push([c, r]);
   for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
-  const cw = W / 5, ch = H / 3;
-  window.keys = [...Array(10).keys()].map((d) => {
+  const cw = W / cols, ch = H / rows;
+  window.keys = labels.map((label, d) => {
     const [c, r] = cells[d];
-    const x = Math.round(c * cw + 10 + rnd() * (cw - KW - 20)), y = Math.round(r * ch + 10 + rnd() * (ch - KH - 20));
-    return { label: String(d), x, y, w: KW, h: KH, cx: x + KW / 2, cy: y + KH / 2 };
+    const x = Math.round(c * cw + 6 + rnd() * (cw - kw - 12)), y = Math.round(r * ch + 6 + rnd() * (ch - kh - 12));
+    return { label, x, y, w: kw, h: kh, cx: x + kw / 2, cy: y + kh / 2 };
   });
   window.marks = [];
 };
@@ -32,8 +36,8 @@ window.shuffle(1);
 function draw() {
   ctx.fillStyle = "#f4f4f5"; ctx.fillRect(0, 0, W, H);
   for (const k of window.keys) {
-    ctx.fillStyle = "#27272a"; ctx.beginPath(); ctx.roundRect(k.x, k.y, k.w, k.h, 14); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.font = "bold 72px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#27272a"; ctx.beginPath(); ctx.roundRect(k.x, k.y, k.w, k.h, window.hard ? 8 : 14); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.font = window.hard ? "bold 26px sans-serif" : "bold 72px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(k.label, k.cx, k.cy + 4);
   }
   for (const m of window.marks) { ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(m.x, m.y, 12, 0, 7); ctx.stroke(); }
@@ -106,6 +110,17 @@ function onEvent(ev) {
   }
   if (ev.type === "session.delegation.created") {
     tr.tDelegation ??= now(); tr.delegations++;
+    if (window.mode === "direct" && !tr.frameSent) {
+      tr.frameSent = true;
+      const image = canvas.toDataURL("image/jpeg", 0.8);
+      const text = "用户刚才说：" + (tr.inText.trim() || "（转写未到）");
+      fetch("/direct", { method: "POST", body: JSON.stringify({ ...window.directCfg, text, image }) }).then((r) => r.json()).then((d) => {
+        tr.tCall ??= now(); tr.backendMs = d.ms; tr.usage = d.usage;
+        let a = {}; try { a = JSON.parse(d.arguments); } catch {}
+        if (!tr.done && d.arguments) finish(tr, Number(a.x), Number(a.y), "direct_responses");
+        send({ type: "session.commentary.append", delegation_id: ev.delegation?.id, text: "已点击。" });
+      });
+    }
     if (window.mode === "fn" && window.attachFrame && !tr.frameSent) {
       // GPT-Live did not forward frames to the backend on Azure, so attach the current frame ourselves.
       tr.frameSent = true;

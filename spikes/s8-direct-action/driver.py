@@ -17,8 +17,9 @@ from playwright.sync_api import sync_playwright
 MODE = sys.argv[1]
 N = int(sys.argv[2]) if len(sys.argv) > 2 else 10
 EFFORT = sys.argv[3] if len(sys.argv) > 3 else "low"
+HARD = len(sys.argv) > 4 and sys.argv[4] == "hard"
 URL = "http://localhost:8766/"
-FRAME = "画面是一个 1280 像素宽、800 像素高的按键盘，深灰色圆角按键上有白色数字 0 到 9，按键位置每次都会变。"
+FRAME = ("画面是一个 1280 像素宽、800 像素高的按键盘，深灰色圆角小按键上有白色两位数 10 到 39，按键位置每次都会变。" if HARD else "画面是一个 1280 像素宽、800 像素高的按键盘，深灰色圆角按键上有白色数字 0 到 9，按键位置每次都会变。")
 
 CLICK_TOOL = {
     "type": "function",
@@ -59,7 +60,24 @@ SESSIONS = {
             },
         },
     },
+    "direct": {
+        "model": "gpt-live-1.2",
+        "instructions": FRAME + "用户让你点某个数字键时，立刻委派后台去点击，你只简短说“好”。",
+        "delegation": {"type": "client", "acknowledgement_delay_ms": 800},
+    },
 }
+
+DIRECT_CFG = {
+    "model": (sys.argv[5] if len(sys.argv) > 5 else "gpt-6.3-astra"),
+    "effort": EFFORT,
+    "instructions": FRAME + "根据用户的话和这张画面，调用一次 click 点击对应数字键的中心。",
+    "tool": CLICK_TOOL,
+}
+
+
+import os
+if os.environ.get("PROBE_JSON"):
+    SESSIONS["probe"] = json.loads(os.environ["PROBE_JSON"])
 
 
 def main():
@@ -73,6 +91,8 @@ def main():
         page.on("console", lambda m: print("[console]", m.text[:300]) if m.type == "error" else None)
         page.goto(URL, timeout=60000)
         page.evaluate("window.attachFrame = true")
+        page.evaluate(f"window.hard = {str(HARD).lower()}; window.shuffle(1)")
+        page.evaluate("(c) => { window.directCfg = c }", DIRECT_CFG)
         started = page.evaluate("(s) => window.startLive(s)", {"mode": MODE, "session": SESSIONS[MODE]})
         print("start:", json.dumps(started, ensure_ascii=False)[:800])
         if MODE == "probe" or not started.get("ok"):
@@ -84,9 +104,9 @@ def main():
         time.sleep(3)
         rng = random.Random(int(time.time()))
         for i in range(N):
-            label = str(rng.randrange(10))
+            label = str(rng.randrange(10, 40)) if HARD else str(rng.randrange(10))
             out = page.evaluate(
-                "(a) => window.runTrial(a)", {"label": label, "seed": rng.randrange(1, 10**6), "wav": f"d{label}.wav"}
+                "(a) => window.runTrial(a)", {"label": label, "seed": rng.randrange(1, 10**6), "wav": (f"h{label}.wav" if HARD else f"d{label}.wav")}
             )
             r = out.get("result") or {}
             print(
@@ -94,7 +114,7 @@ def main():
                 f"act={out['ms']['act']}ms deleg={out['ms']['delegation']} call={out['ms']['call']} "
                 f"hit={r.get('hit')} err={r.get('err')} landed={r.get('landedOn')} video={out['video']}"
             )
-        page.screenshot(path=f"last-{MODE}.png")
+        page.screenshot(path=f"last-{MODE}{'-hard' if HARD else ''}.png")
         page.evaluate("window.stopLive()")
         time.sleep(1)
         browser.close()
