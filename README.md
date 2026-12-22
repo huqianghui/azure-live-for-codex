@@ -37,33 +37,7 @@ Skydive 的悬浮胶囊（屏幕顶部居中，不会被录进共享画面）：
 
 ## 架构
 
-```mermaid
-flowchart LR
-  subgraph Mac["你的 Mac"]
-    subgraph App["Azure Live for Codex（Electron）"]
-      R["渲染进程<br/>界面 · WebRTC · 视频合成器"]
-      M["主进程<br/>凭据 · 会话创建 · 委托桥接<br/>Skydive 控制器"]
-      C["Skydive 胶囊<br/>（置顶小窗）"]
-      X["alc-input<br/>（点击执行器，Swift）"]
-    end
-    AS["codex app-server<br/>（应用自己的子进程）"]
-    SKY["@oai/sky<br/>Codex Computer Use"]
-    L["桌面租约协调器<br/>（可选）"]
-  end
-  subgraph Azure["你的 Azure OpenAI 资源"]
-    GL["gpt-live-1.2<br/>听 · 说 · 看"]
-    RM["gpt-6.3-astra / gpt-6.1-terra<br/>推理 · 执行"]
-  end
-  R <-- "麦克风 · 视频 · 语音（WebRTC 直连）" --> GL
-  R <-- "IPC（固定接口）" --> M
-  C <-- IPC --> M
-  M -- "POST /openai/v1/live/sessions<br/>（密钥只在主进程）" --> GL
-  M <-- "JSON-RPC over stdio" --> AS
-  AS -- "Responses API" --> RM
-  AS -- "node_repl / cua_repl MCP" --> SKY
-  M -- "快速点击" --> X
-  M -. "一次登记 / 释放" .-> L
-```
+![Azure Live for Codex 是怎么工作的](docs/images/architecture.svg)
 
 - **密钥不出主进程**：渲染进程只负责 SDP 和媒体；`contextIsolation`、沙箱化 preload、固定 IPC 接口。
 - **从 Finder 启动也能工作**：启动时读取登录 shell 的环境变量，自动找到真正的 `codex` 和 `AZURE_OPENAI_API_KEY`。
@@ -71,25 +45,9 @@ flowchart LR
 
 ## 不同情况下走哪条路
 
-```mermaid
-flowchart TD
-  U["你说了一句话"] --> T["GPT-Live 实时转写"]
-  T --> S{"Skydive 模式？"}
-  S -- 否 --> D{"Live 是否委派？"}
-  D -- "否：闲聊、看画面就能回答" --> A1["Live 直接回答"]
-  D -- "是" --> B{"有正在执行的任务？"}
-  B -- 否 --> N["新建 Codex 任务<br/>turn/start（附共享画面截图）"]
-  B -- 是 --> ST["并入当前任务<br/>turn/steer"]
-  S -- 是 --> F{"画面里一眼可见的<br/>单个点击目标？"}
-  F -- "是，且已授权辅助功能" --> FC["Live 说“点击 x, y”<br/>→ 坐标映射 → alc-input 点击（约 2 秒）"]
-  F -- 否 --> SK["交给预热的 Skydive 执行线程<br/>Codex + @oai/sky（每步约 6–15 秒）"]
-  N --> AP{"需要审批？"}
-  ST --> AP
-  SK --> AP
-  AP -- 是 --> DLG["界面 / 胶囊弹出审批<br/>拒绝 · 允许一次 · 本次会话都允许"]
-  AP -- 否 --> RES["结果压缩后由 Live 说出"]
-  DLG --> RES
-```
+![你说一句话，应用走哪条路](docs/images/routing.svg)
+
+> 两张图是带动画的 SVG（数据包沿连线流动；路线图里的小光点按各条路线的真实速度在跑）。系统开启“减少动态效果”时动画自动关闭。图由 `python3 -I scripts/make-diagrams.py` 生成。
 
 | 情况 | 应用的处理 | 代码位置 |
 |---|---|---|
