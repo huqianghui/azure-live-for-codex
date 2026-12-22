@@ -1,0 +1,196 @@
+import { describe, expect, it } from "vitest";
+import { DelegationBridge, type BridgeDeps, type StartTurnParams } from "../src/main/bridge/delegationBridge";
+import { estimateTokens } from "../src/main/bridge/text";
+
+/** A fake clock: sleep() advances time instantly so settle loops finish deterministically. */
+function harness(overrides: Partial<BridgeDeps> = {}) {
+  let now = 1000;
+  const sent: any[] = [];
+  const turns: StartTurnParams[] = [];
+  const steers: any[] = [];
+  const interrupts: any[] = [];
+  let turnSeq = 0;
+  const deps: BridgeDeps = {
+    sendLive: (e) => sent.push(e),
+    ensureThread: async () => "thread-1",
+    startTurn: async (p) => {
+      turns.push(p);
+      return { turnId: `turn-${++turnSeq}` };
+    },
+    steerTurn: async (p) => void steers.push(p),
+    interruptTurn: async (p) => void interrupts.push(p),
+    captureKeyframe: async () => "/tmp/frame.png",
+    resolveModelAndEffort: () => ({ model: "gpt-6.3-astra", effort: "medium" }),
+    readOnly: () => true,
+    sendKeyframes: () => true,
+    onChange: () => undefined,
+    now: () => now,
+    sleep: async (ms) => void (now += ms),
+    newId: () => `task-${turnSeq + 1}`,
+    ...overrides,
+  };
+  const bridge = new DelegationBridge(deps);
+  const ev = (sid: string, e: any) => bridge.handleLiveEvent(sid, e);
+  const user = (sid: string, text: string) => {
+    ev(sid, { type: "session.input_transcript.delta", delta: text, start_ms: now, end_ms: now + 100 });
+  };
+  const flush = async () => {
+    for (let i = 0; i < 50; i++) await Promise.resolve();
+  };
+  return { bridge, sent, turns, steers, interrupts, ev, user, flush, advance: (ms: number) => (now += ms) };
+}
+
+const started = (id: string) => ({ type: "session.started", session: { id } });
+const delegation = (id: string) => ({ type: "session.delegation.created", delegation: { id, type: "delegation", target: "client" } });
+
+describe("DelegationBridge", () => {
+  it("starts one Codex turn per delegation, using the transcript, and silences the auto-acknowledgement first", async () => {
+    const h = harness();
+    h.ev("s1", started("s1"));
+    h.user("s1", "看看这里的报错，帮我检查当前项目，先不要改代码");
+    h.ev("s1", delegation("d1"));
+    await h.flush();
+    expect(h.sent[0]).toMatchObject({ type: "session.thinking.append", delegation_id: "d1", content: "" });
+    expect(h.turns).toHaveLength(1);
+    expect(h.turns[0]!.text).toContain("看看这里的报错");
+    expect(h.turns[0]!.readOnly).toBe(true);
+    expect(h.bridge.task?.status).toBe("running");
+    expect(h.bridge.task?.turnId).toBe("turn-1");
+  });
+
+  it("ignores a repeated delegation id", async () => {
+    const h = harness();
+    h.ev("s1", started("s1"));
+    h.user("s1", "检查项目");
+    h.ev("s1", delegation("d1"));
+    h.ev("s1", delegation("d1"));
+    await h.flush();
+    expect(h.turns).toHaveLength(1);
+  });
+
+  it("does not create a task for a delegation with no new user text while a task runs", async () => {
+    const h = harness();
+    h.ev("s1", started("s1"));
+    h.user("s1", "检查项目");
+    h.ev("s1", delegation("d1"));
+    await h.flush();
+    h.ev("s1", delegation("d2"));
+    await h.flush();
+    expect(h.turns).toHaveLength(1);
+    expect(h.steers).toHaveLength(0);
+    expect(h.bridge.task?.delegationIds).toEqual(["d1", "d2"]);
+  });
+
+  it("steers the running turn with the follow-up, using expectedTurnId semantics", async () => {
+    const h = harness();
+    h.ev("s1", started("s1"));
+    h.user("s1", "检查项目");
+    h.ev("s1", delegation("d1"));
+    await h.flush();
+    h.user("s1", "等一下，先查 API 版本");
+    h.ev("s1", delegation("d2"));
+    await h.flush();
+    expect(h.turns).toHaveLength(1);
+    expect(h.steers).toEqual([{ threadId: "thread-1", turnId: "turn-1", text: expect.stringContaining("先查 API 版本") }]);
+    expect(h.bridge.task?.steers).toEqual(["等一下，先查 API 版本"]);
+  });
+
+  it("speaks the final answer on the original delegation, within the 500-token append limit", async () => {
+    const h = harness();
+    h.ev("s1", started("s1"));
+    h.user("s1", "检查项目");
+    h.ev("s1", delegation("d1"));
+    await h.flush();
+    h.bridge.handleCodexNotification("item/completed", { threadId: "thread-1", turnId: "turn-1", item: { type: "agentMessage", phase: "commentary", text: "我先看看文件" } });
+    h.bridge.handleCodexNotification("item/completed", { threadId: "thread-1", turnId: "turn-1", item: { type: "agentMessage", phase: null, text: "api-version 是 2023-05-15。" + "很长的细节。".repeat(400) } });
+    h.bridge.handleCodexNotification("turn/completed", { threadId: "thread-1", turn: { id: "turn-1", status: "completed" } });
+    const result = h.sent.filter((e) => e.type === "session.commentary.append").pop();
+    expect(result.delegation_id).toBe("d1");
+    expect(result.content).toContain("2023-05-15");
+    expect(result.content).not.toContain("我先看看文件");
+    expect(estimateTokens(result.content)).toBeLessThanOrEqual(500);
+    expect(h.bridge.task?.status).toBe("completed");
+  });
+
+  it("ignores notifications from other threads or turns", async () => {
+    const h = harness();
+    h.ev("s1", started("s1"));
+    h.user("s1", "检查项目");
+    h.ev("s1", delegation("d1"));
+    await h.flush();
+    h.bridge.handleCodexNotification("turn/completed", { threadId: "other", turn: { id: "turn-1", status: "completed" } });
+    h.bridge.handleCodexNotification("turn/completed", { threadId: "thread-1", turnId: "turn-9", turn: { id: "turn-9", status: "completed" } });
+    expect(h.bridge.task?.status).toBe("running");
+  });
+
+  it("cancel interrupts the turn and says cancellation does not roll back", async () => {
+    const h = harness();
+    h.ev("s1", started("s1"));
+    h.user("s1", "重构这个模块");
+    h.ev("s1", delegation("d1"));
+    await h.flush();
+    await h.bridge.cancelTask();
+    expect(h.interrupts).toEqual([{ threadId: "thread-1", turnId: "turn-1" }]);
+    h.bridge.handleCodexNotification("turn/completed", { threadId: "thread-1", turn: { id: "turn-1", status: "interrupted" } });
+    expect(h.bridge.task?.status).toBe("interrupted");
+    const last = h.sent.filter((e) => e.type === "session.commentary.append").pop();
+    expect(last.content).toContain("不会自动回滚");
+  });
+
+  it("drops events from a stale session and routes a late result to the new session without a delegation id", async () => {
+    const h = harness();
+    h.ev("s1", started("s1"));
+    h.user("s1", "检查项目");
+    h.ev("s1", delegation("d1"));
+    await h.flush();
+    h.bridge.sessionEnded("s1", "connection_lost");
+    h.ev("s2", started("s2"));
+    h.ev("s1", delegation("d-stale"));
+    await h.flush();
+    expect(h.turns).toHaveLength(1);
+    h.bridge.handleCodexNotification("turn/completed", { threadId: "thread-1", turn: { id: "turn-1", status: "completed" } });
+    const last = h.sent.filter((e) => e.type === "session.commentary.append").pop();
+    expect(last.delegation_id).toBeNull();
+    expect(last.content).toContain("之前交给后台的任务有结果了");
+  });
+
+  it("waits for the transcript when the delegation arrives first", async () => {
+    let now = 0;
+    const h = harness({ now: () => now, sleep: async (ms) => void (now += ms) });
+    h.ev("s1", started("s1"));
+    h.ev("s1", delegation("d1"));
+    // transcript arrives 300 ms after the delegation
+    now += 300;
+    h.bridge.handleLiveEvent("s1", { type: "session.input_transcript.delta", delta: "帮我查一下版本", start_ms: 0, end_ms: 100 });
+    await h.flush();
+    expect(h.turns).toHaveLength(1);
+    expect(h.turns[0]!.text).toContain("帮我查一下版本");
+  });
+
+  it("attaches a keyframe only while something is shared", async () => {
+    const h = harness();
+    h.ev("s1", started("s1"));
+    h.user("s1", "检查项目");
+    h.ev("s1", delegation("d1"));
+    await h.flush();
+    expect(h.turns[0]!.imagePaths).toEqual([]);
+    h.bridge.handleCodexNotification("turn/completed", { threadId: "thread-1", turn: { id: "turn-1", status: "completed" } });
+    h.bridge.setShare({ kind: "window", label: "Azure Portal" });
+    h.user("s1", "看看这个窗口的报错");
+    h.ev("s1", delegation("d2"));
+    await h.flush();
+    expect(h.turns[1]!.imagePaths).toEqual(["/tmp/frame.png"]);
+    expect(h.turns[1]!.text).toContain("Azure Portal");
+    expect(h.sent.some((e) => e.type === "session.instructions.append" && String(e.content).includes("Azure Portal"))).toBe(true);
+  });
+
+  it("reports a start failure to the user instead of hanging", async () => {
+    const h = harness({ startTurn: async () => { throw new Error("boom"); } });
+    h.ev("s1", started("s1"));
+    h.user("s1", "检查项目");
+    h.ev("s1", delegation("d1"));
+    await h.flush();
+    expect(h.bridge.task?.status).toBe("failed");
+    expect(h.sent.pop().content).toContain("boom");
+  });
+});

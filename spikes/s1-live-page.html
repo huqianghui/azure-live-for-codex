@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>S1 live spike</title></head>
+<body style="font-family: system-ui; margin: 16px">
+<canvas id="c" width="960" height="540" style="width:480px;border:1px solid #888"></canvas>
+<pre id="log" style="white-space:pre-wrap;font-size:12px"></pre>
+<script type="module">
+const logEl = document.getElementById("log");
+window.events = [];
+window.outText = "";
+window.inText = "";
+function log(...a) { const s = a.join(" "); logEl.textContent += s + "\n"; fetch("/log", { method: "POST", body: s }).catch(() => {}); }
+
+// Canvas video source with a code that we can change from the test driver.
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+window.code = "BLUE-4821";
+function draw() {
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#c00"; ctx.font = "bold 140px sans-serif"; ctx.fillText(window.code, 60, 300);
+  ctx.fillStyle = "#333"; ctx.font = "28px sans-serif"; ctx.fillText(new Date().toISOString(), 60, 480);
+  requestAnimationFrame(draw);
+}
+draw();
+
+window.startLive = async function (model = "gpt-live-1.2", withVideo = true) {
+  const pc = new RTCPeerConnection();
+  window.pc = pc;
+  // No real mic in the spike: send a continuous silent audio track (the session timeline is driven by input audio).
+  const actx = new AudioContext(); const osc = actx.createOscillator(); const gain = actx.createGain(); gain.gain.value = 0.0001;
+  const dest = actx.createMediaStreamDestination(); osc.connect(gain).connect(dest); osc.start();
+  window.actx = actx; window.micDest = dest;
+  pc.addTrack(dest.stream.getAudioTracks()[0], dest.stream);
+  let videoSender = null;
+  if (withVideo) videoSender = pc.addTransceiver("video", { direction: "sendonly" }).sender;
+  window.videoSender = videoSender;
+  const dc = pc.createDataChannel("oai-events");
+  window.dc = dc;
+  const audio = new Audio(); audio.autoplay = true;
+  pc.ontrack = (e) => { audio.srcObject = e.streams[0]; };
+  dc.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+    window.events.push(ev);
+    if (ev.type === "session.output_transcript.delta") { window.outText += ev.delta; return; }
+    if (ev.type === "session.input_transcript.delta") { window.inText += ev.delta; return; }
+    log("EVT", ev.type, JSON.stringify(ev).slice(0, 300));
+  };
+  dc.onopen = () => log("dc open");
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await new Promise((r) => { if (pc.iceGatheringState === "complete") r(); pc.addEventListener("icegatheringstatechange", () => pc.iceGatheringState === "complete" && r()); setTimeout(r, 3000); });
+  const sdp = pc.localDescription.sdp;
+  log("offer has video:", /m=video/.test(sdp), "h264:", /H264/i.test(sdp));
+  const t = performance.now();
+  const resp = await fetch("/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+    sdp,
+    session: {
+      model,
+      instructions: window.instructions || "你是中文技术助手。用简短中文回答。用户可能通过视频共享画面，回答画面问题时只根据最新画面。",
+      delegation: window.delegation || { type: "client" },
+    },
+  }) });
+  const body = await resp.json();
+  log("session http", resp.status, "in", Math.round(performance.now() - t), "ms", resp.ok ? body.session?.id : JSON.stringify(body).slice(0, 600));
+  if (!resp.ok) return { ok: false, status: resp.status, body };
+  window.sessionId = body.session.id;
+  log("answer has video:", /m=video/.test(body.transport.sdp), "video recv:", /m=video[\s\S]*?a=(recvonly|sendrecv)/.test(body.transport.sdp));
+  await pc.setRemoteDescription({ type: "answer", sdp: body.transport.sdp });
+  if (videoSender) await videoSender.replaceTrack(canvas.captureStream(15).getVideoTracks()[0]);
+  return { ok: true, sessionId: body.session.id };
+};
+
+// Play a WAV fixture into the outgoing audio track as if the user spoke it.
+window.speak = async (name) => {
+  const buf = await (await fetch("/fixtures/" + name)).arrayBuffer();
+  const ab = await window.actx.decodeAudioData(buf);
+  const src = window.actx.createBufferSource(); src.buffer = ab;
+  src.connect(window.micDest); src.start();
+  return ab.duration;
+};
+window.send = (ev) => window.dc.send(JSON.stringify(ev));
+window.videoBytes = async () => {
+  const stats = await window.pc.getStats(); let bytes = 0, frames = 0, codec = "";
+  stats.forEach((s) => { if (s.type === "outbound-rtp" && s.kind === "video") { bytes = s.bytesSent; frames = s.framesEncoded; } if (s.type === "codec" && /video/.test(s.mimeType)) codec = s.mimeType; });
+  return { bytes, frames, codec };
+};
+</script>
+</body>
+</html>

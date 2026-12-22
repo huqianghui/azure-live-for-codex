@@ -1,0 +1,16 @@
+node_modules/
+.vite/
+out/
+dist/
+coverage/
+.scratch/
+*.log
+.DS_Store
+.env
+.env.*
+# raw third-party chat export contains endpoint names and local paths; keep it local
+docs/planning/chatgpt-discussion.txt
+# gstack is vendored per-developer (see CLAUDE.md): clone it into .claude/skills/gstack and run ./setup.
+.claude/skills/
+.claude/worktrees/
+.gstack/

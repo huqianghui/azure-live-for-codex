@@ -1,0 +1,463 @@
+// The Live <-> Codex bridge: turns GPT-Live client delegations into Codex turns, routes steering and
+// cancellation, and reports verified progress/results back to the right Live session.
+//
+// Facts this relies on (verified 2026-12-22 against Azure gpt-live-1.2 and codex-cli 0.179.0):
+// - `session.delegation.created` carries only an id; the request text must come from transcripts.
+// - A delegation can arrive before its transcript finishes, and a second delegation can arrive with
+//   no new user text (seen while the user was starting a follow-up) — those must not create tasks.
+// - Append events take at most 500 tokens of plain text.
+// - `turn/steer` needs `expectedTurnId`; `turn/interrupt` ends the turn with status "interrupted".
+import type { ShareState, TaskStep, TaskView, TranscriptEntry } from "../../shared/types";
+import { buildTaskPrompt, shortCommand, toSpoken } from "./text";
+
+export interface StartTurnParams {
+  threadId: string;
+  text: string;
+  imagePaths: string[];
+  model: string | null;
+  effort: string | null;
+  readOnly: boolean;
+}
+
+export interface BridgeDeps {
+  /** Send an event on the current Live session's data channel. */
+  sendLive(event: Record<string, unknown>): void;
+  ensureThread(): Promise<string>;
+  startTurn(p: StartTurnParams): Promise<{ turnId: string }>;
+  steerTurn(p: { threadId: string; turnId: string; text: string }): Promise<void>;
+  interruptTurn(p: { threadId: string; turnId: string }): Promise<void>;
+  /** Grab a still of the shared source and return a local file path, or null. */
+  captureKeyframe(): Promise<string | null>;
+  resolveModelAndEffort(request: string): { model: string | null; effort: string | null };
+  readOnly(): boolean;
+  sendKeyframes(): boolean;
+  onChange(): void;
+  now(): number;
+  sleep(ms: number): Promise<void>;
+  newId(): string;
+}
+
+export interface BridgeOptions {
+  /** Transcript must be quiet this long before a delegation is read (official sample: 0.6 s). */
+  settleQuietMs: number;
+  /** Upper bound on waiting for the transcript after a delegation (official sample: 3 s). */
+  settleMaxMs: number;
+  /** Minimum gap between progress updates sent to Live. */
+  progressIntervalMs: number;
+  /** User fragments closer than this are merged into one transcript bubble. */
+  mergeGapMs: number;
+}
+
+const DEFAULTS: BridgeOptions = { settleQuietMs: 600, settleMaxMs: 3000, progressIntervalMs: 8000, mergeGapMs: 1200 };
+
+interface Task extends TaskView {
+  cancelRequested: boolean;
+  lastProgressAt: number;
+  answerParts: { phase: string | null; text: string }[];
+}
+
+export class DelegationBridge {
+  private opts: BridgeOptions;
+  private sessionId: string | null = null;
+  private transcript: TranscriptEntry[] = [];
+  private entrySeq = 0;
+  /** Raw user transcript deltas; `consumed` marks how many have been turned into requests. */
+  private userDeltas: string[] = [];
+  private consumed = 0;
+  private lastUserDeltaAt = 0;
+  private seenDelegations = new Set<string>();
+  private eventSeq = 0;
+  private share: ShareState = { kind: "none", label: null };
+  task: Task | null = null;
+  history: TaskView[] = [];
+
+  constructor(
+    private readonly deps: BridgeDeps,
+    opts: Partial<BridgeOptions> = {},
+  ) {
+    this.opts = { ...DEFAULTS, ...opts };
+  }
+
+  get currentSessionId(): string | null {
+    return this.sessionId;
+  }
+
+  get transcriptEntries(): TranscriptEntry[] {
+    return this.transcript;
+  }
+
+  // ---- Live session lifecycle ------------------------------------------------------------------
+
+  sessionStarted(sessionId: string): void {
+    this.sessionId = sessionId;
+    this.userDeltas = [];
+    this.consumed = 0;
+    this.seenDelegations.clear();
+    this.addSystem("Live 会话已连接");
+    if (this.share.kind !== "none") this.sendShareContext();
+    // A task that outlived the previous session keeps running; tell the new session about it quietly.
+    if (this.task && this.isActive(this.task)) {
+      this.send({ type: "session.thinking.append", delegation_id: null, content: `后台 Codex 仍在执行之前的任务：${this.task.request.slice(0, 120)}` });
+    }
+    this.deps.onChange();
+  }
+
+  sessionEnded(sessionId: string, reason: string): void {
+    if (sessionId !== this.sessionId) return;
+    this.sessionId = null;
+    this.addSystem(`Live 会话已结束（${reason}）`);
+    this.deps.onChange();
+  }
+
+  setShare(share: ShareState): void {
+    const changed = share.kind !== this.share.kind || share.label !== this.share.label;
+    this.share = share;
+    if (changed && this.sessionId) this.sendShareContext();
+    if (changed) this.addSystem(share.kind === "none" ? "已停止共享画面" : `正在共享：${share.label ?? share.kind}`);
+    this.deps.onChange();
+  }
+
+  get shareState(): ShareState {
+    return this.share;
+  }
+
+  private sendShareContext(): void {
+    const content =
+      this.share.kind === "none"
+        ? "画面共享已停止。之前的画面只是历史；如果用户问现在看到什么，就说没有实时画面。不要播报这个变化。"
+        : `用户现在共享的是：${this.share.label ?? this.share.kind}（${this.share.kind === "camera" ? "摄像头" : this.share.kind === "window" ? "单个窗口" : "整个桌面"}）。用新画面回答关于当前画面的问题。不要播报这个变化。`;
+    this.send({ type: "session.instructions.append", delegation_id: null, content });
+  }
+
+  // ---- Live events -----------------------------------------------------------------------------
+
+  /** Handle one event from a Live data channel. Events from stale sessions are ignored. */
+  handleLiveEvent(sessionId: string, ev: any): void {
+    if (!ev || typeof ev.type !== "string") return;
+    if (ev.type === "session.started" && ev.session?.id === sessionId && this.sessionId !== sessionId) {
+      this.sessionStarted(sessionId);
+      return;
+    }
+    if (sessionId !== this.sessionId) return;
+    switch (ev.type) {
+      case "session.input_transcript.delta":
+        this.appendTranscript("user", String(ev.delta ?? ""), ev.start_ms ?? 0, ev.end_ms ?? 0);
+        this.userDeltas.push(String(ev.delta ?? ""));
+        this.lastUserDeltaAt = this.deps.now();
+        this.deps.onChange();
+        break;
+      case "session.output_transcript.delta":
+        this.appendTranscript("assistant", String(ev.delta ?? ""), ev.start_ms ?? 0, ev.end_ms ?? 0);
+        this.deps.onChange();
+        break;
+      case "session.delegation.created":
+        if (ev.delegation?.target === "client" || ev.delegation?.target === undefined) void this.onDelegation(sessionId, String(ev.delegation?.id));
+        break;
+      case "error":
+        this.addSystem(`Live 错误：${ev.error?.code ?? ""} ${ev.error?.message ?? ""}`.trim());
+        this.deps.onChange();
+        break;
+      default:
+        break;
+    }
+  }
+
+  private appendTranscript(role: "user" | "assistant", text: string, startMs: number, endMs: number): void {
+    if (!text) return;
+    const last = [...this.transcript].reverse().find((e) => e.role === role);
+    const lastAny = this.transcript[this.transcript.length - 1];
+    if (last && lastAny === last && startMs - last.endMs < this.opts.mergeGapMs) {
+      last.text += text;
+      last.endMs = Math.max(last.endMs, endMs);
+      return;
+    }
+    if (last && role === "user" && startMs - last.endMs < this.opts.mergeGapMs && lastAny?.role === "assistant") {
+      // Overlapping speech: keep growing the user's bubble instead of starting a new one.
+      last.text += text;
+      last.endMs = Math.max(last.endMs, endMs);
+      return;
+    }
+    this.transcript.push({ id: ++this.entrySeq, role, text, startMs, endMs });
+    if (this.transcript.length > 400) this.transcript.splice(0, this.transcript.length - 400);
+  }
+
+  private addSystem(text: string): void {
+    const t = this.transcript[this.transcript.length - 1]?.endMs ?? 0;
+    this.transcript.push({ id: ++this.entrySeq, role: "system", text, startMs: t, endMs: t });
+  }
+
+  private send(ev: Record<string, unknown>): void {
+    if (!this.sessionId) return;
+    this.deps.sendLive({ event_id: `alc_${++this.eventSeq}`, ...ev });
+  }
+
+  private async waitForTranscript(): Promise<void> {
+    const start = this.deps.now();
+    for (;;) {
+      const now = this.deps.now();
+      const hasNew = this.userDeltas.length > this.consumed;
+      if (now - start >= this.opts.settleMaxMs) return;
+      if (hasNew && now - this.lastUserDeltaAt >= this.opts.settleQuietMs) return;
+      await this.deps.sleep(100);
+    }
+  }
+
+  private takeNewUserText(): string {
+    const text = this.userDeltas.slice(this.consumed).join("").trim();
+    this.consumed = this.userDeltas.length;
+    return text;
+  }
+
+  private recentContext(): string[] {
+    return this.transcript
+      .filter((e) => e.role !== "system")
+      .slice(-7, -1)
+      .map((e) => `${e.role === "user" ? "用户" : "Live"}：${e.text.trim().slice(0, 200)}`);
+  }
+
+  private async onDelegation(sessionId: string, delegationId: string): Promise<void> {
+    if (this.seenDelegations.has(delegationId)) return;
+    this.seenDelegations.add(delegationId);
+    // Quiet, empty update cancels GPT-Live's automatic spoken acknowledgement.
+    this.send({ type: "session.thinking.append", delegation_id: delegationId, content: "" });
+    await this.waitForTranscript();
+    if (sessionId !== this.sessionId) return;
+    const text = this.takeNewUserText();
+    const active = this.task && this.isActive(this.task) ? this.task : null;
+
+    if (!text) {
+      if (active) {
+        active.delegationIds.push(delegationId);
+        this.send({ type: "session.thinking.append", delegation_id: delegationId, content: "这个请求已经在正在运行的后台任务里处理，等待结果。" });
+      } else {
+        this.send({ type: "session.commentary.append", delegation_id: delegationId, content: "我没听清需要后台做什么，请再说一遍。" });
+      }
+      this.deps.onChange();
+      return;
+    }
+    if (active) {
+      active.delegationIds.push(delegationId);
+      await this.steer(active, text, delegationId);
+      return;
+    }
+    await this.startTask(text, delegationId);
+  }
+
+  /** Typed request from the UI; behaves like a delegation without a Live delegation id. */
+  async submitText(text: string): Promise<void> {
+    const t = text.trim();
+    if (!t) return;
+    this.transcript.push({ id: ++this.entrySeq, role: "user", text: `（文字）${t}`, startMs: 0, endMs: 0 });
+    const active = this.task && this.isActive(this.task) ? this.task : null;
+    if (active) await this.steer(active, t, null);
+    else await this.startTask(t, null);
+  }
+
+  // ---- Codex task lifecycle ---------------------------------------------------------------------
+
+  private isActive(t: Task): boolean {
+    return t.status === "preparing" || t.status === "running";
+  }
+
+  private primaryDelegation(t: Task): string | null {
+    return t.liveSessionId === this.sessionId ? (t.delegationIds[0] ?? null) : null;
+  }
+
+  private step(t: Task, kind: TaskStep["kind"], text: string, done = false): TaskStep {
+    const s: TaskStep = { at: this.deps.now(), kind, text, done };
+    t.steps.push(s);
+    if (t.steps.length > 200) t.steps.splice(0, t.steps.length - 200);
+    return s;
+  }
+
+  private async startTask(request: string, delegationId: string | null): Promise<void> {
+    const { model, effort } = this.deps.resolveModelAndEffort(request);
+    const task: Task = {
+      id: this.deps.newId(),
+      liveSessionId: this.sessionId,
+      delegationIds: delegationId ? [delegationId] : [],
+      threadId: null,
+      turnId: null,
+      request,
+      status: "preparing",
+      model: model ?? "（Codex 默认）",
+      effort: effort ?? "（Codex 默认）",
+      steps: [],
+      finalText: "",
+      spokenSummary: "",
+      error: null,
+      startedAt: this.deps.now(),
+      endedAt: null,
+      steers: [],
+      keyframe: false,
+      cancelRequested: false,
+      lastProgressAt: 0,
+      answerParts: [],
+    };
+    if (this.task && !this.isActive(this.task)) this.archive(this.task);
+    this.task = task;
+    this.step(task, "info", `收到任务：${request}`, true);
+    this.deps.onChange();
+    try {
+      task.threadId = await this.deps.ensureThread();
+      const imagePaths: string[] = [];
+      if (this.share.kind !== "none" && this.deps.sendKeyframes()) {
+        const p = await this.deps.captureKeyframe().catch(() => null);
+        if (p) {
+          imagePaths.push(p);
+          task.keyframe = true;
+          this.step(task, "info", "已附上当前共享画面的截图", true);
+        }
+      }
+      const prompt = buildTaskPrompt({
+        // task.request may have grown if the user added instructions while the turn was being prepared.
+        request: task.request,
+        recentContext: this.recentContext(),
+        shareLabel: this.share.kind === "none" ? null : (this.share.label ?? this.share.kind),
+        hasKeyframe: task.keyframe,
+        readOnly: this.deps.readOnly(),
+      });
+      const { turnId } = await this.deps.startTurn({ threadId: task.threadId, text: prompt, imagePaths, model, effort, readOnly: this.deps.readOnly() });
+      task.turnId = turnId;
+      if (task.status === "preparing") task.status = "running";
+      const id = this.primaryDelegation(task);
+      if (id) this.send({ type: "session.thinking.append", delegation_id: id, content: `后台 Codex 已开始处理（${task.model}，推理强度 ${task.effort}）。结果出来前不要给出结论。` });
+      if (task.cancelRequested) await this.cancelTask();
+    } catch (e) {
+      task.status = "failed";
+      task.error = (e as Error).message;
+      task.endedAt = this.deps.now();
+      this.step(task, "info", `启动失败：${task.error}`, true);
+      this.speakResult(task, `后台任务没能启动：${task.error.slice(0, 160)}`);
+    }
+    this.deps.onChange();
+  }
+
+  private async steer(task: Task, text: string, delegationId: string | null): Promise<void> {
+    task.steers.push(text);
+    this.step(task, "steer", `补充指令：${text}`, true);
+    this.deps.onChange();
+    if (!task.turnId || !task.threadId) {
+      // Turn not started yet: fold the instruction into the request once it starts.
+      task.request += `\n补充：${text}`;
+      return;
+    }
+    try {
+      await this.deps.steerTurn({ threadId: task.threadId, turnId: task.turnId, text: `用户在语音里补充了要求：${text}` });
+      const target = delegationId ?? null;
+      if (this.sessionId) this.send({ type: "session.commentary.append", delegation_id: target, content: "好的，已把这条补充要求交给正在执行的后台任务。" });
+    } catch (e) {
+      // The turn finished in between: run the follow-up as its own task.
+      this.step(task, "info", `补充指令未能送达（${(e as Error).message}），改为新任务`, true);
+      if (!this.isActive(task)) await this.startTask(text, delegationId);
+    }
+    this.deps.onChange();
+  }
+
+  async cancelTask(): Promise<void> {
+    const t = this.task;
+    if (!t || !this.isActive(t)) return;
+    t.cancelRequested = true;
+    this.step(t, "info", "用户请求取消后台任务", true);
+    this.deps.onChange();
+    if (t.threadId && t.turnId) await this.deps.interruptTurn({ threadId: t.threadId, turnId: t.turnId });
+  }
+
+  /** Handle a Codex app-server notification. Only the current task's thread/turn is considered. */
+  handleCodexNotification(method: string, params: any): void {
+    const t = this.task;
+    if (!t || !params || params.threadId !== t.threadId) return;
+    if (params.turnId && t.turnId && params.turnId !== t.turnId) return;
+    const item = params.item;
+    switch (method) {
+      case "item/started":
+        if (item?.type === "commandExecution") this.progress(t, this.step(t, "command", shortCommand(item.command)), `正在执行命令：${shortCommand(item.command)}`);
+        else if (item?.type === "fileChange") this.progress(t, this.step(t, "file", `修改文件：${(item.changes ?? []).map((c: any) => c.path).join(", ").slice(0, 120)}`), "正在修改文件");
+        else if (item?.type === "mcpToolCall") this.progress(t, this.step(t, "tool", `调用工具：${item.server}/${item.tool}`), `正在调用工具 ${item.tool}`);
+        else if (item?.type === "webSearch") this.progress(t, this.step(t, "tool", `搜索：${item.query ?? ""}`), "正在搜索资料");
+        break;
+      case "item/completed":
+        if (item?.type === "agentMessage" && typeof item.text === "string") {
+          t.answerParts.push({ phase: item.phase ?? null, text: item.text });
+          if (item.phase === "commentary") this.step(t, "message", item.text.slice(0, 200), true);
+        } else if (item?.type === "commandExecution" || item?.type === "fileChange" || item?.type === "mcpToolCall" || item?.type === "webSearch") {
+          const open = [...t.steps].reverse().find((s) => !s.done && s.kind !== "steer");
+          if (open) open.done = true;
+        }
+        break;
+      case "turn/completed":
+        this.finish(t, params.turn);
+        break;
+      default:
+        return;
+    }
+    this.deps.onChange();
+  }
+
+  /** Called when the app shows an approval prompt for the current task. */
+  approvalRequested(title: string): void {
+    const t = this.task;
+    if (t) this.step(t, "approval", `等待你的确认：${title}`);
+    if (this.sessionId) this.send({ type: "session.commentary.append", delegation_id: t ? this.primaryDelegation(t) : null, content: `Codex 需要你确认一个操作：${title.slice(0, 120)}。请在应用界面上选择允许或拒绝。` });
+    this.deps.onChange();
+  }
+
+  private progress(t: Task, _s: TaskStep, line: string): void {
+    const now = this.deps.now();
+    if (now - t.lastProgressAt < this.opts.progressIntervalMs) return;
+    t.lastProgressAt = now;
+    const id = this.primaryDelegation(t);
+    if (id) this.send({ type: "session.thinking.append", delegation_id: id, content: `后台进展：${line}` });
+  }
+
+  private finish(t: Task, turn: any): void {
+    if (!this.isActive(t)) return;
+    const status: string = turn?.status ?? "completed";
+    t.endedAt = this.deps.now();
+    for (const s of t.steps) s.done = true;
+    const finals = t.answerParts.filter((p) => p.phase !== "commentary").map((p) => p.text);
+    t.finalText = (finals.length ? finals.join("\n\n") : (t.answerParts[t.answerParts.length - 1]?.text ?? "")).trim();
+    if (status === "interrupted") {
+      t.status = "interrupted";
+      this.step(t, "info", "后台任务已取消（已经执行的操作不会自动回滚）", true);
+      this.speakResult(t, "后台任务已经取消。注意：取消前已经执行的操作不会自动回滚。");
+      return;
+    }
+    if (status === "failed") {
+      t.status = "failed";
+      t.error = turn?.error?.message ?? "未知错误";
+      this.step(t, "info", `后台任务失败：${t.error}`, true);
+      this.speakResult(t, `后台任务失败了：${String(t.error).slice(0, 200)}`);
+      return;
+    }
+    t.status = "completed";
+    this.step(t, "info", "后台任务完成", true);
+    this.speakResult(t, t.finalText ? `后台 Codex 的结论：${t.finalText}` : "后台任务完成了，但没有返回文字结论。");
+  }
+
+  private speakResult(t: Task, text: string): void {
+    t.spokenSummary = toSpoken(text);
+    if (!this.sessionId) return; // Kept in the UI; no live session to speak through.
+    const id = this.primaryDelegation(t);
+    this.send({ type: "session.commentary.append", delegation_id: id, content: id ? t.spokenSummary : `之前交给后台的任务有结果了。${t.spokenSummary}` });
+  }
+
+  private archive(t: TaskView): void {
+    const { cancelRequested, lastProgressAt, answerParts, ...view } = t as Task;
+    void cancelRequested;
+    void lastProgressAt;
+    void answerParts;
+    this.history.unshift(view);
+    if (this.history.length > 20) this.history.length = 20;
+  }
+
+  /** Public view without internal fields. */
+  taskView(): TaskView | null {
+    if (!this.task) return null;
+    const { cancelRequested, lastProgressAt, answerParts, ...view } = this.task;
+    void cancelRequested;
+    void lastProgressAt;
+    void answerParts;
+    return view;
+  }
+}

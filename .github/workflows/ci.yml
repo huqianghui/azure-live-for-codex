@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: VERSION matches the newest CHANGELOG entry
+        run: |
+          file=$(tr -d '[:space:]' < VERSION)
+          top=$(grep -m1 -oE '^## [0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' CHANGELOG.md | awk '{print $2}')
+          echo "VERSION file = $file, CHANGELOG newest = $top"
+          [ -n "$top" ] && [ "$file" = "$top" ] || { echo "::error::VERSION ($file) != newest CHANGELOG entry ($top)"; exit 1; }
+
+  app:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Package (unsigned)
+        run: npm run package
+      - name: Redaction scan (public repo)
+        run: |
+          # Real Azure resource hostnames and keys must never be committed; examples use these names only.
+          hits=$(git grep -nohE '[a-z0-9-]{3,}\.openai\.azure\.com' -- . | grep -vE '(example-resource|your-resource|res)\.openai' || true)
+          keys=$(git grep -nE '(api-key|AZURE_OPENAI_API_KEY)["'"'"']?\s*[:=]\s*["'"'"']?[A-Za-z0-9]{24,}' -- . || true)
+          if [ -n "$hits$keys" ]; then echo "$hits$keys"; echo "::error::possible secret or private resource name committed"; exit 1; fi
