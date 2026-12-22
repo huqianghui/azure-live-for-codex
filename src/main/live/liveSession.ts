@@ -20,6 +20,17 @@ export interface LiveSessionConfig {
   audio: { output: { voice: string } };
 }
 
+export const PREVIEW_LINE = "你好，我是 Live，这是我的声音，我们可以用中文聊天。";
+
+/** A short audio-only session that greets once in `voice` (the voice picker's 试听). */
+export function buildPreviewConfig(model: string, voice: string): LiveSessionConfig & { input: unknown[] } {
+  return {
+    ...buildSessionConfig(model, voice),
+    instructions: `你只需要做一件事：用自然的简体中文说一句“${PREVIEW_LINE}”，说完就停，不要说别的。`,
+    input: [{ type: "message", role: "developer", content: [{ type: "input_text", text: `现在立刻说：“${PREVIEW_LINE}” 说完停下。` }] }],
+  };
+}
+
 export function buildSessionConfig(model: string, voice: string): LiveSessionConfig {
   return {
     model,
@@ -61,6 +72,10 @@ export async function createLiveSession(opts: {
         message = j?.error?.message ?? j?.message ?? message;
       } catch {
         /* keep raw text */
+      }
+      if (res.status === 429) {
+        const retryAfterSec = Number(res.headers.get("retry-after")) || Number(/retry after (\d+) second/i.exec(message)?.[1]) || 60;
+        return { ok: false, status: 429, retryAfterSec, error: `Azure 限流：新建实时会话太频繁，请 ${retryAfterSec} 秒后再试（当前定价档位的调用频率上限，可在 Azure 门户申请提高配额）。` };
       }
       return { ok: false, status: res.status, error: `HTTP ${res.status}: ${message}`, videoRelated: opts.withVideo && looksVideoRelated(res.status, text) };
     }

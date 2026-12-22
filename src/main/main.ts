@@ -10,7 +10,7 @@ import type { ServerRequest } from "./codex/jsonRpc";
 import { DelegationBridge } from "./bridge/delegationBridge";
 import { autoEffort, clampEffort, shortCommand } from "./bridge/text";
 import { codexVersion, findCodex, liveSessionsUrl, mergeEnv, readCodexConfig, readLoginShellEnv, type CodexConfigInfo } from "./environment";
-import { buildSessionConfig, createLiveSession } from "./live/liveSession";
+import { buildPreviewConfig, buildSessionConfig, createLiveSession } from "./live/liveSession";
 import { DesktopLease, scriptRunner } from "./skydive/lease";
 import { SkydiveController, warmupSucceeded } from "./skydive/controller";
 import { IPC, type UiCommand, type AppState, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
@@ -659,6 +659,14 @@ function registerIpc(): void {
       state.live = { ...state.live, status: "error", error: r.error ?? "创建会话失败" };
     }
     pushState();
+    return r;
+  });
+
+  ipcMain.handle(IPC.previewSession, async (e, req: { sdp: string; voice: string }) => {
+    if (!fromWin(e)) return { ok: false, error: "forbidden" };
+    if (!codexCfg?.baseUrl || !apiKey) return { ok: false, error: state.env.problems.join("\n") || "缺少 Azure endpoint 或密钥" };
+    const r = await createLiveSession({ url: liveSessionsUrl(codexCfg.baseUrl), apiKey, sdp: req.sdp, session: buildPreviewConfig(state.settings.liveModel, String(req.voice)) as any, withVideo: false });
+    log("voice.preview", { voice: req.voice, ok: r.ok, status: r.status, error: r.error });
     return r;
   });
 

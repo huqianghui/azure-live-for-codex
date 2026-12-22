@@ -33,6 +33,7 @@ const api: RendererApi = {
   e2eAudio: () => ipcRenderer.invoke(IPC.e2eAudio),
   onShortcut: (cb) => on(IPC.shortcut, cb),
   skydive: (cmd) => ipcRenderer.invoke(IPC.skydive, cmd),
+  createPreviewSession: (req) => ipcRenderer.invoke(IPC.previewSession, req),
   onUiCommand: (cb) => on(IPC.uiCommand, cb),
 };
 

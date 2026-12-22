@@ -29,6 +29,59 @@ export interface Settings {
   skydiveMouseTakeover: boolean;
 }
 
+export interface VoiceOption {
+  id: string;
+  label: string;
+  note: string;
+}
+
+/**
+ * GPT-Live voices. From the OpenAI "Managing GPT-Live sessions" voice table plus the long-standing
+ * realtime voices. All 38 created a session on the owner's Azure gpt-live-1.2 deployment on
+ * 2026-12-22 (scripts/check-voices.mjs). None is a Mandarin voice; all speak Chinese with an accent of
+ * their own — use 试听 to choose.
+ */
+export const VOICE_CANDIDATES: VoiceOption[] = [
+  { id: "marin", label: "Marin", note: "默认" },
+  { id: "cedar", label: "Cedar", note: "" },
+  { id: "alloy", label: "Alloy", note: "" },
+  { id: "ash", label: "Ash", note: "" },
+  { id: "ballad", label: "Ballad", note: "" },
+  { id: "coral", label: "Coral", note: "" },
+  { id: "echo", label: "Echo", note: "" },
+  { id: "sage", label: "Sage", note: "" },
+  { id: "shimmer", label: "Shimmer", note: "" },
+  { id: "verse", label: "Verse", note: "" },
+  { id: "pearl", label: "Pearl", note: "英语 · 澳大利亚 · 女声" },
+  { id: "quartz", label: "Quartz", note: "英语 · 澳大利亚 · 女声（合成）" },
+  { id: "ripple", label: "Ripple", note: "英语 · 澳大利亚 · 男声" },
+  { id: "halo", label: "Halo", note: "英语 · 英国 · 女声" },
+  { id: "vesper", label: "Vesper", note: "英语 · 英国 · 男声" },
+  { id: "willow", label: "Willow", note: "英语 · 爱尔兰 · 女声" },
+  { id: "stone", label: "Stone", note: "英语 · 爱尔兰 · 男声" },
+  { id: "gleam", label: "Gleam", note: "英语 · 北美 · 女声" },
+  { id: "meridian", label: "Meridian", note: "英语 · 北美 · 男声" },
+  { id: "bossa", label: "Bossa", note: "葡萄牙语 · 巴西 · 女声" },
+  { id: "tempo", label: "Tempo", note: "葡萄牙语 · 巴西 · 男声" },
+  { id: "beacon", label: "Beacon", note: "英语 · 菲律宾 · 男声（合成）" },
+  { id: "delta", label: "Delta", note: "英语 · 美国南部 · 女声（合成）" },
+  { id: "cinder", label: "Cinder", note: "英语 · 美国南部 · 男声（合成）" },
+  { id: "calandria", label: "Calandria", note: "西班牙语 · 阿根廷 · 女声" },
+  { id: "compas", label: "Compás", note: "西班牙语 · 阿根廷 · 男声" },
+  { id: "hornero", label: "Hornero", note: "西班牙语 · 阿根廷 · 男声" },
+  { id: "luciernaga", label: "Luciérnaga", note: "西班牙语 · 墨西哥 · 女声" },
+  { id: "destello", label: "Destello", note: "西班牙语 · 墨西哥 · 男声" },
+  { id: "nuri", label: "Nuri", note: "德语 · 女声" },
+  { id: "juni", label: "Juni", note: "德语 · 女声" },
+  { id: "flitz", label: "Flitz", note: "德语 · 男声" },
+  { id: "brise", label: "Brise", note: "法语 · 女声" },
+  { id: "sillage", label: "Sillage", note: "法语 · 男声" },
+  { id: "nira", label: "Nira", note: "印地语 · 女声" },
+  { id: "harema", label: "Harema", note: "日语 · 女声" },
+  { id: "shida", label: "Shida", note: "日语 · 男声" },
+  { id: "noeul", label: "Noeul", note: "韩语 · 女声" },
+];
+
 export interface ModelOption {
   id: string;
   model: string;
@@ -174,6 +227,8 @@ export interface CreateSessionResult {
   error?: string;
   /** True when the failure looks like a video negotiation problem, so the UI can offer voice-only. */
   videoRelated?: boolean;
+  /** Azure rate limit (HTTP 429): seconds to wait before trying again. */
+  retryAfterSec?: number;
 }
 
 /** The narrow API the preload script exposes on `window.azureLive`. */
@@ -205,6 +260,8 @@ export interface RendererApi {
   onShortcut(cb: (name: "toggleVoice") => void): () => void;
   /** Skydive: enter / leave; the main window renderer also receives UI commands from the capsule. */
   skydive(cmd: "start" | "stop" | "toggleMic" | "showMain"): Promise<void>;
+  /** Voice preview: a short audio-only session in `voice` that greets once. */
+  createPreviewSession(req: { sdp: string; voice: string }): Promise<CreateSessionResult>;
   onUiCommand(cb: (cmd: UiCommand) => void): () => void;
 }
 
@@ -235,5 +292,6 @@ export const IPC = {
   e2eAudio: "e2e:audio",
   shortcut: "ui:shortcut",
   skydive: "skydive:command",
+  previewSession: "live:previewSession",
   uiCommand: "ui:command",
 } as const;

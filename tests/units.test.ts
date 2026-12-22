@@ -118,4 +118,10 @@ describe("createLiveSession", () => {
     const r = await createLiveSession({ url: "https://x", apiKey: "k", sdp: "o", session, withVideo: false, fetchFn });
     expect(r.error).toContain("DeploymentNotFound");
   });
+  it("turns an Azure 429 into a wait time", async () => {
+    const fetchFn = (async () => new Response(JSON.stringify({ error: { message: "Your requests ... exceeded the call rate limit ... Please retry after 48 seconds." } }), { status: 429 })) as unknown as typeof fetch;
+    const r = await createLiveSession({ url: "https://x", apiKey: "k", sdp: "o", session, withVideo: false, fetchFn });
+    expect(r).toMatchObject({ ok: false, status: 429, retryAfterSec: 48 });
+    expect(r.error).toContain("48 秒后再试");
+  });
 });

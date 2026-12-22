@@ -1,10 +1,11 @@
 // Layout follows the ChatGPT desktop app (sidebar · centred conversation · pill composer with a
 // voice orb above it). Controls borrowed from Skydive: Control+Space toggles voice, Esc twice stops.
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { AppState, CaptureSource, Settings, ShareKind, TaskView, ThreadSummary } from "../shared/types";
+import { VOICE_CANDIDATES, type AppState, type CaptureSource, type Settings, type ShareKind, type TaskView, type ThreadSummary } from "../shared/types";
 import { LiveClient } from "./live/LiveClient";
 import { Icon } from "./components/Icon";
 import { InlineMarkdown } from "./components/InlineMarkdown";
+import { previewVoice } from "./live/voicePreview";
 
 const api = window.azureLive;
 
@@ -32,6 +33,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebar, setSidebar] = useState(true);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [previewing, setPreviewing] = useState<string | null>(null);
   const previewRef = useRef<HTMLVideoElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const orbRef = useRef<HTMLDivElement>(null);
@@ -61,6 +63,7 @@ export function App() {
     (window as unknown as { __alcStats: () => unknown }).__alcStats = () => client.outboundStats();
     (window as unknown as { __alcKeyframe: () => unknown }).__alcKeyframe = () => client.keyframe();
     (window as unknown as { __alcAsk: (t: string) => void }).__alcAsk = (t) => client.ask(t);
+    (window as unknown as { __alcPreviewVoice: (v: string, o?: object) => unknown }).__alcPreviewVoice = (v, o) => previewVoice(api, v, o);
     void api.getState().then(setS);
     const offs = [
       api.onState(setS),
@@ -405,7 +408,25 @@ export function App() {
             <div className="form-section">实时模型（Azure GPT-Live）</div>
             <label>Live 部署<input value={s.settings.liveModel} disabled={inCall} onChange={(e) => save({ liveModel: e.target.value })} /></label>
             <label>纯语音备用部署<input value={s.settings.fallbackLiveModel} disabled={inCall} onChange={(e) => save({ fallbackLiveModel: e.target.value })} /></label>
-            <label>音色<input value={s.settings.voice} disabled={inCall} onChange={(e) => save({ voice: e.target.value })} /></label>
+            <label>音色
+              <div className="row nowrap">
+                <select value={s.settings.voice} disabled={inCall} onChange={(e) => save({ voice: e.target.value })}>
+                  {VOICE_CANDIDATES.map((v) => <option key={v.id} value={v.id}>{v.label}{v.note ? ` — ${v.note}` : ""}</option>)}
+                </select>
+                <button
+                  className="btn"
+                  disabled={inCall || previewing !== null}
+                  title="用这个音色说一句中文"
+                  onClick={async () => {
+                    setPreviewing(s.settings.voice);
+                    const r = await previewVoice(api, s.settings.voice);
+                    setPreviewing(null);
+                    if (!r.ok) setToast(`试听失败：${r.error}`);
+                  }}
+                >{previewing ? "播放中…" : "试听"}</button>
+              </div>
+            </label>
+            <p className="hint">共 {VOICE_CANDIDATES.length} 个音色，都已在你的 Azure 部署上验证可用；没有普通话专用音色，说中文时各有口音，试听后选择。通话中不能更换（音色在开始通话时确定）。</p>
             <p className="hint">Endpoint：{s.env.azureHost ?? "未配置"}（来自 ~/.codex/config.toml）· 密钥：{s.env.hasAzureKey ? `已从 ${s.env.azureKeyEnv} 读取` : `缺少 ${s.env.azureKeyEnv}`}</p>
 
             <div className="form-section">后台推理（Codex）</div>

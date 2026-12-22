@@ -244,3 +244,5 @@ html.capsule-window, html.capsule-window body, html.capsule-window #root { backg
 .side-footer { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .status-row { min-width: 0; }
 .skydive-entry { min-width: 0; box-sizing: border-box; }
+.row.nowrap { flex-wrap: nowrap; }
+.row.nowrap select { flex: 1; }
