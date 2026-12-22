@@ -78,10 +78,22 @@ export class LiveClient {
       this.outMeter = makeMeter(stream);
     };
     this.micMeter = makeMeter(this.mic);
+    let graceTimer: ReturnType<typeof setTimeout> | null = null;
     pc.onconnectionstatechange = () => {
       if (pc !== this.pc) return;
-      if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
-        if (!this.closing) void this.teardown(pc.connectionState === "failed" ? "connection_lost" : "disconnected");
+      const st = pc.connectionState;
+      if (this.sessionId) this.api.liveEvent(this.sessionId, { type: "__connection_state__", state: st });
+      if (st === "connected" && graceTimer) {
+        clearTimeout(graceTimer);
+        graceTimer = null;
+      }
+      if (st === "failed" && !this.closing) void this.teardown("connection_lost");
+      // "disconnected" is often a short network blip that recovers by itself: give it 6 s.
+      if (st === "disconnected" && !graceTimer && !this.closing) {
+        graceTimer = setTimeout(() => {
+          graceTimer = null;
+          if (pc === this.pc && pc.connectionState !== "connected" && !this.closing) void this.teardown("connection_lost");
+        }, 6000);
       }
     };
     dc.onmessage = (m) => {

@@ -36,13 +36,16 @@
   the prompt header in Recents.
 - App icon.
 
-- **Skydive mode, as in the Codex desktop app** (in progress): a Skydive entry at the bottom left,
+- **Skydive mode, as in the Codex desktop app** — verified by voice on Calculator, 6.5–14.7 s per step: a Skydive entry at the bottom left,
   Control+Space to start and stop, a floating top-centre capsule (status, what Live just said, mic,
   stop, and approvals right there) that is kept out of the shared video, and a menu-bar icon.
   Starting Skydive turns voice on, shares the whole desktop and warms a dedicated, unlisted Codex
   thread with the computer-use tool loaded; spoken actions go to that thread with a one-line prompt.
-  If another agent holds the desktop lease, the capsule says who, and nothing starts. Moving the mouse
-  pauses the current action. Measured floor through Codex: about 5 s per step.
+  If another agent holds the desktop lease, the capsule says who, and nothing starts. Every spoken
+  sentence goes to the executor (GPT-Live alone sometimes answered from the video instead). Executor
+  model gpt-6.1-terra (faster and more accurate than gpt-6.3-astra here). Pausing on mouse movement
+  is experimental and off by default. A diagnostics log is written to
+  `~/Library/Logs/Azure Live for Codex/main.log` (no secrets).
 - **Layout follows the Codex desktop app, with Azure Live's own identity**: threads grouped by project,
   新线程, the Azure brand mark, Azure-blue accent and the live deployment in the top bar — so it is
   not mistaken for the ChatGPT app.

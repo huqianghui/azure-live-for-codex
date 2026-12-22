@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DesktopLease, parseLeaseOutput, type LeaseRunner } from "../src/main/skydive/lease";
-import { SkydiveController, SKYDIVE_INSTRUCTIONS } from "../src/main/skydive/controller";
+import { SkydiveController, SKYDIVE_INSTRUCTIONS, WARMUP, warmupSucceeded } from "../src/main/skydive/controller";
 
 function fakeLease(initial: { busy: boolean; owner: string | null; lease: string | null }) {
   let st = { ...initial };
@@ -80,5 +80,18 @@ describe("SkydiveController", () => {
     const { ctl } = setup(new DesktopLease(null, "x"));
     expect(ctl.stepPrompt("把深色模式打开", ["先别保存"])).toBe("用户刚说：把深色模式打开\n补充：先别保存");
     expect(SKYDIVE_INSTRUCTIONS(null)).toContain("没有桌面租约机制");
+  });
+});
+
+describe("Skydive warm-up", () => {
+  it("never tells the executor that sky is already loaded, and the warm-up spells out the import", () => {
+    expect(SKYDIVE_INSTRUCTIONS("x")).not.toContain("已在第一轮加载");
+    expect(SKYDIVE_INSTRUCTIONS("x")).toContain("globalThis.sky ??= (await import('@oai/sky')).sky;");
+    expect(WARMUP).toContain("globalThis.sky ??= (await import('@oai/sky')).sky;");
+  });
+  it("only counts a warm-up the executor reports as ready", () => {
+    expect(warmupSucceeded(true, "就绪")).toBe(true);
+    expect(warmupSucceeded(true, "未就绪：当前运行环境中 `sky` 未定义。")).toBe(false);
+    expect(warmupSucceeded(false, "就绪")).toBe(false);
   });
 });

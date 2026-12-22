@@ -2,7 +2,7 @@
 // and the delegation bridge. The renderer handles media and UI only.
 import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, screen, session, shell, systemPreferences, Tray } from "electron";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { CodexAppServer } from "./codex/appServer";
@@ -12,7 +12,7 @@ import { autoEffort, clampEffort, shortCommand } from "./bridge/text";
 import { codexVersion, findCodex, liveSessionsUrl, mergeEnv, readCodexConfig, readLoginShellEnv, type CodexConfigInfo } from "./environment";
 import { buildSessionConfig, createLiveSession } from "./live/liveSession";
 import { DesktopLease, scriptRunner } from "./skydive/lease";
-import { SkydiveController } from "./skydive/controller";
+import { SkydiveController, warmupSucceeded } from "./skydive/controller";
 import { IPC, type UiCommand, type AppState, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
 
 const DEFAULT_SETTINGS: Settings = {
@@ -27,7 +27,7 @@ const DEFAULT_SETTINGS: Settings = {
   codexPath: "",
   allowComputerUse: true,
   skydiveModel: "gpt-6.1-terra",
-  skydiveMouseTakeover: true,
+  skydiveMouseTakeover: false,
 };
 
 let win: BrowserWindow | null = null;
@@ -59,6 +59,19 @@ const state: AppState = {
   approvals: [],
   skydive: { active: false, phase: "idle", message: null, model: null, threadId: null, leaseHolder: null },
 };
+
+// ---- diagnostics log (no secrets) --------------------------------------------------------------
+
+function log(event: string, detail: unknown = ""): void {
+  try {
+    const dir = app.getPath("logs");
+    mkdirSync(dir, { recursive: true });
+    const line = `${new Date().toISOString()} ${event} ${typeof detail === "string" ? detail : JSON.stringify(detail)}`.slice(0, 2000);
+    appendFileSync(path.join(dir, "main.log"), line + "\n");
+  } catch {
+    /* logging must never break the app */
+  }
+}
 
 // ---- settings persistence ----------------------------------------------------------------------
 
@@ -146,6 +159,7 @@ const bridge = new DelegationBridge({
   captureKeyframe,
   resolveModelAndEffort,
   promptOverride: (request) => (skydive.state.active && skydive.state.threadId ? skydive.stepPrompt(request) : null),
+  autoRoute: () => skydive.state.active && skydive.state.phase !== "blocked" && skydive.state.phase !== "error" && Boolean(skydive.state.threadId),
   readOnly: () => state.settings.sandbox === "readOnly",
   computerUse: () => state.settings.allowComputerUse,
   sendKeyframes: () => state.settings.sendKeyframes,
@@ -158,6 +172,7 @@ const bridge = new DelegationBridge({
 // ---- Skydive ----------------------------------------------------------------------------------
 
 const CAPSULE_W = 540;
+let skydiveWarmText = "";
 const lease = new DesktopLease(scriptRunner(), `azure-live-skydive-${process.pid}`);
 const skydive = new SkydiveController(
   {
@@ -180,6 +195,7 @@ const skydive = new SkydiveController(
     },
     onChange: pushState,
     now: () => Date.now(),
+    log,
   },
   lease,
 );
@@ -189,6 +205,7 @@ function uiCommand(cmd: UiCommand): void {
 }
 
 async function startSkydive(): Promise<void> {
+  log("skydive.start", { active: skydive.state.active });
   if (skydive.state.active) return showCapsule();
   showCapsule();
   const model = state.settings.skydiveModel || state.settings.codexModel || codexCfg?.model || null;
@@ -199,11 +216,12 @@ async function startSkydive(): Promise<void> {
   uiCommand({ type: "startVoice", shareDesktop: true });
   await skydive.start(model);
   if (skydive.state.phase !== "blocked" && skydive.state.phase !== "error") {
-    bridge.instruct("现在进入 Skydive 模式：用户会让你直接操作这台电脑上的应用（打开、点击、输入、滚动）。这些请求一律立刻委派，先用两三个字回应（比如“好的”），结果由后台回报后再说。不要播报这条说明。");
+    bridge.instruct("现在进入 Skydive 模式：用户会让你直接操作这台电脑上的应用。只要用户的话涉及某个应用——打开、点击、输入、滚动、计算、填写，或者问某个应用现在显示什么、处于什么状态——一律立刻委派给后台执行，不要自己口算、不要凭画面猜（目标应用可能不在共享画面里）。委派后只用两三个字回应（比如“好的”），等后台回报结果再说结论。不要播报这条说明。");
   }
 }
 
 async function stopSkydive(): Promise<void> {
+  log("skydive.stop", { phase: skydive.state.phase });
   stopTakeoverWatch();
   if (bridge.task && (bridge.task.status === "running" || bridge.task.status === "preparing") && bridge.task.threadId === skydive.state.threadId) await bridge.cancelTask().catch(() => undefined);
   await skydive.stop();
@@ -245,6 +263,8 @@ function createCapsule(): void {
 
 // Mouse takeover: while a Skydive action runs, moving the mouse pauses it (the user wins).
 let takeoverTimer: NodeJS.Timeout | null = null;
+/** Computer-use tool calls in flight on the Skydive thread; the tool itself moves the pointer. */
+let skydiveToolsInFlight = 0;
 function startTakeoverWatch(): void {
   if (!state.settings.skydiveMouseTakeover || takeoverTimer) return;
   let origin = screen.getCursorScreenPoint();
@@ -256,7 +276,12 @@ function startTakeoverWatch(): void {
       return;
     }
     const p = screen.getCursorScreenPoint();
+    if (skydiveToolsInFlight > 0) {
+      origin = p; // pointer moves now are the tool's own clicks
+      return;
+    }
     if (Math.hypot(p.x - origin.x, p.y - origin.y) > 40) {
+      log("skydive.takeover", { from: origin, to: p });
       origin = p;
       void bridge.cancelTask();
       skydive.acting("你移动了鼠标，已暂停当前操作。说“继续”或给新的指令。");
@@ -442,6 +467,7 @@ async function startCodex(): Promise<void> {
   await codex?.stop();
   codex = new CodexAppServer({ codexPath: state.env.codexPath, env: childEnv, clientVersion: app.getVersion() });
   codex.on("status", (s, err) => {
+    log("codex.status", { status: s, error: err });
     state.codex.status = s;
     state.codex.error = err;
     if (s !== "ready") {
@@ -456,13 +482,24 @@ async function startCodex(): Promise<void> {
   codex.on("notification", (method, params) => {
     bridge.handleCodexNotification(method, params);
     if (!skydive.state.active || params?.threadId !== skydive.state.threadId) return;
-    if (method === "turn/completed") {
+    if (method === "item/completed" && params.item?.type === "agentMessage" && bridge.task?.turnId !== params.turnId) {
+      skydiveWarmText += String(params.item.text ?? "");
+    } else if (method === "turn/completed") {
       const isTask = bridge.task?.turnId === params.turn?.id;
-      skydive.turnCompleted(params.turn?.status === "completed", isTask ? (bridge.task?.finalText || undefined)?.slice(0, 120) : undefined);
+      if (isTask) skydive.turnCompleted(params.turn?.status === "completed", (bridge.task?.finalText || undefined)?.slice(0, 120));
+      else {
+        const ok = warmupSucceeded(params.turn?.status === "completed", skydiveWarmText);
+        log("skydive.warmup", { ok, text: skydiveWarmText.slice(0, 200) });
+        skydive.turnCompleted(ok, ok ? undefined : `电脑操作工具没有就绪：${skydiveWarmText.slice(0, 80) || params.turn?.status}`);
+        skydiveWarmText = "";
+      }
     } else if (method === "item/started" && params.item?.type === "mcpToolCall") {
+      skydiveToolsInFlight++;
       skydive.acting("正在操作…");
       startTakeoverWatch();
     }
+    if (method === "item/completed" && params.item?.type === "mcpToolCall") skydiveToolsInFlight = Math.max(0, skydiveToolsInFlight - 1);
+    if (method === "turn/completed") skydiveToolsInFlight = 0;
   });
   codex.on("request", onServerRequest);
   try {
@@ -614,6 +651,7 @@ function registerIpc(): void {
       session: buildSessionConfig(req.model, state.settings.voice),
       withVideo: req.withVideo,
     });
+    log("live.create", { ok: r.ok, status: r.status, sessionId: r.sessionId, model: req.model, video: req.withVideo, error: r.error });
     if (r.ok && r.sessionId) {
       state.live = { ...state.live, status: "connected", sessionId: r.sessionId, usageSeconds: 0 };
       bridge.sessionStarted(r.sessionId);
@@ -626,6 +664,8 @@ function registerIpc(): void {
 
   ipcMain.on(IPC.liveEvent, (e, sessionId: string, event: any) => {
     if (!fromWin(e)) return;
+    if (event?.type === "__connection_state__") return void log("live.connection", event.state);
+    if (event?.type === "error" || event?.type === "session.closed" || event?.type === "session.delegation.created") log(`live.${event.type}`, event.type === "error" ? event.error : event.type === "session.closed" ? { reason: event.reason, usage: event.usage } : event.delegation?.id);
     if (event?.type === "session.usage.updated" && sessionId === state.live.sessionId) state.live.usageSeconds = Number(event.usage?.seconds ?? 0);
     bridge.handleLiveEvent(sessionId, event);
     if (event?.type === "session.closed" && sessionId === state.live.sessionId) {
@@ -636,6 +676,7 @@ function registerIpc(): void {
 
   ipcMain.on(IPC.liveEnded, (e, sessionId: string, reason: string) => {
     if (!fromWin(e)) return;
+    log("live.ended", { sessionId, reason });
     bridge.sessionEnded(sessionId, reason);
     if (sessionId === state.live.sessionId) state.live = { ...state.live, status: "idle", sessionId: null };
     pushState();

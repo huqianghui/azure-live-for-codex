@@ -31,6 +31,8 @@ export interface BridgeDeps {
   resolveModelAndEffort(request: string): { model: string | null; effort: string | null };
   /** Skydive mode: a short per-step prompt replaces the task template, and no keyframe is attached. */
   promptOverride?(request: string): string | null;
+  /** Skydive mode: every settled user utterance becomes a task, even if GPT-Live does not delegate. */
+  autoRoute?(): boolean;
   readOnly(): boolean;
   /** Codex may operate desktop apps with its computer-use tools (behind approvals). */
   computerUse?(): boolean;
@@ -72,6 +74,9 @@ export class DelegationBridge {
   private seenDelegations = new Set<string>();
   private eventSeq = 0;
   private share: ShareState = { kind: "none", label: null };
+  /** Delegations received whose transcript has not been read yet (they will consume the text). */
+  private delegationsPending = 0;
+  private autoTimer: ReturnType<typeof setTimeout> | null = null;
   task: Task | null = null;
   history: TaskView[] = [];
 
@@ -148,6 +153,7 @@ export class DelegationBridge {
         this.appendTranscript("user", String(ev.delta ?? ""), ev.start_ms ?? 0, ev.end_ms ?? 0);
         this.userDeltas.push(String(ev.delta ?? ""));
         this.lastUserDeltaAt = this.deps.now();
+        this.scheduleAutoRoute(sessionId);
         this.deps.onChange();
         break;
       case "session.output_transcript.delta":
@@ -219,12 +225,35 @@ export class DelegationBridge {
       .map((e) => `${e.role === "user" ? "用户" : "Live"}：${e.text.trim().slice(0, 200)}`);
   }
 
+  /**
+   * Skydive: when the user stops talking and GPT-Live has not delegated, route the utterance ourselves
+   * (GPT-Live sometimes answers app questions from the video, or computes instead of operating).
+   */
+  private scheduleAutoRoute(sessionId: string): void {
+    if (!this.deps.autoRoute?.()) return;
+    if (this.autoTimer) clearTimeout(this.autoTimer);
+    this.autoTimer = setTimeout(() => {
+      this.autoTimer = null;
+      if (sessionId !== this.sessionId || this.delegationsPending > 0 || !this.deps.autoRoute?.()) return;
+      if (this.deps.now() - this.lastUserDeltaAt < this.opts.settleQuietMs) return this.scheduleAutoRoute(sessionId);
+      const text = this.takeNewUserText();
+      if (!text) return;
+      const active = this.task && this.isActive(this.task) ? this.task : null;
+      void (active ? this.steer(active, text, null) : this.startTask(text, null));
+    }, this.opts.settleQuietMs + 700);
+  }
+
   private async onDelegation(sessionId: string, delegationId: string): Promise<void> {
     if (this.seenDelegations.has(delegationId)) return;
     this.seenDelegations.add(delegationId);
     // Quiet, empty update cancels GPT-Live's automatic spoken acknowledgement.
     this.send({ type: "session.thinking.append", delegation_id: delegationId, content: "" });
-    await this.waitForTranscript();
+    this.delegationsPending++;
+    try {
+      await this.waitForTranscript();
+    } finally {
+      this.delegationsPending--;
+    }
     if (sessionId !== this.sessionId) return;
     const text = this.takeNewUserText();
     const active = this.task && this.isActive(this.task) ? this.task : null;
@@ -233,6 +262,9 @@ export class DelegationBridge {
       if (active) {
         active.delegationIds.push(delegationId);
         this.send({ type: "session.thinking.append", delegation_id: delegationId, content: "这个请求已经在正在运行的后台任务里处理，等待结果。" });
+      } else if (this.deps.autoRoute?.()) {
+        // Already routed by the app; nothing to add.
+        this.send({ type: "session.thinking.append", delegation_id: delegationId, content: "这个请求已经由应用交给后台处理过了。" });
       } else {
         this.send({ type: "session.commentary.append", delegation_id: delegationId, content: "我没听清需要后台做什么，请再说一遍。" });
       }
@@ -458,7 +490,8 @@ export class DelegationBridge {
     t.spokenSummary = toSpoken(text);
     if (!this.sessionId) return; // Kept in the UI; no live session to speak through.
     const id = this.primaryDelegation(t);
-    this.send({ type: "session.commentary.append", delegation_id: id, content: id ? t.spokenSummary : `之前交给后台的任务有结果了。${t.spokenSummary}` });
+    const sameSession = t.liveSessionId === this.sessionId;
+    this.send({ type: "session.commentary.append", delegation_id: id, content: id || sameSession ? t.spokenSummary : `之前交给后台的任务有结果了。${t.spokenSummary}` });
   }
 
   private archive(t: TaskView): void {

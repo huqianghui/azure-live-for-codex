@@ -67,6 +67,36 @@ lookup succeeded. Task 56 s; frames 979 → 979 after stopping the share; 69 s b
    that folder (macOS privacy). Picking the folder in the app's dialog grants access; the UI now
    says so for Documents/Downloads/Desktop paths.
 
+## 2026-12-22 — Skydive by voice (installed app; real Azure + real Codex + @oai/sky)
+
+`scripts/e2e-skydive.mjs`: start Skydive, then three spoken steps on Calculator. **Final run 7/7**:
+
+| Spoken | Result | Request → answer |
+|---|---|---|
+| 帮我在计算器里先按 AC 清零 | “已经按下 AC 清零了” | 14.7 s |
+| 再算一下九乘以九 | pressed 9 × 9 =, “九乘以九等于八十一” | 10.2 s |
+| 现在计算器显示的是多少 | read the app state, “计算器现在显示八十一” | 6.5 s |
+
+Warm-up 17.9 s; one approval for the whole session (reading app state, answered 本次会话都允许); the
+app held one desktop lease (`azure-live-skydive-<pid>`) and released it on stop. Model comparison on
+the same steps (spike S6): **gpt-6.1-terra** 4.8–11.8 s per step and read the display correctly;
+gpt-6.3-astra 13.8–16.6 s and misread the display once → terra is the default.
+
+Found and fixed on the way (each confirmed in `~/Library/Logs/Azure Live for Codex/main.log`):
+
+1. **Contradictory executor instructions** (“sky is already loaded” vs. the warm-up's import): the
+   model skipped the import, and the app marked the failed warm-up as ready. Every code block now
+   starts with `globalThis.sky ??= …`, and the warm-up must report 就绪.
+2. **GPT-Live answered app questions itself** (computed 9 × 9, or said Calculator was not in the
+   picture — Stage Manager kept it off stage). In Skydive the app now routes every settled utterance
+   to the executor itself; a late delegation for the same words is merged.
+3. **A transient WebRTC `disconnected` ended the session.** It now gets a 6 s grace period.
+4. **Mouse takeover fired on the tool's own pointer moves.** Moves during tool calls are ignored, but
+   moves between calls still could not be told apart from the user's — the feature is **off by
+   default** (experimental setting) until there is a reliable signal.
+5. Desktop held by another agent: the capsule names the holder and nothing starts (verified while a
+   stale lease from another session was held; that lease was released with the owner's approval).
+
 ## 2026-12-22 — window and desktop sharing (installed, signed app; Screen Recording granted)
 
 `scripts/e2e-share.mjs`. Targets are local Safari pages with a coloured code word; each step saves
