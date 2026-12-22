@@ -18,3 +18,7 @@ Codex · **H** still needs the owner's hands-on / listening check. Details: [`VE
 | R11 | Computer use via Codex's own tools, session-wide approvals | 0.2.0.0 | A+C (Calculator clicked by voice once; one run hit a capture failure — see VERIFICATION) |
 | R12 | Skydive mode: entry, Control+Space, capsule, tray, lease-once, warm executor thread, auto-routing | 0.2.0.0 | A+C: 3 spoken Calculator steps 7/7 (6.5–14.7 s each); blocked-by-lease verified; mouse takeover experimental/off |
 | R13 | Codex-style layout with Azure branding | 0.2.0.0 | screenshots in this PR |
+| R14 | Voices: 30 GPT-Live voices, each must be heard to be listed; 试听 | 0.2.0.2 | A: 30/30 audible on the Azure deployment (`check-voices.mjs`); **H** timbre choice |
+| R15 | Skydive executor model from the shared Codex model list (default terra, falls back if missing) and effort setting (default low) | 0.2.0.3 | M; verified in the installed app (12 models listed, terra / low selected) |
+| R16 | Skydive routing decided in code (`route()`), realtime chooses only among allowed tools, calls checked (`decide()`, `checkClick()`) | 0.2.0.4 | M (25 cases); exercised against real Azure in S11. **Not wired into the app yet** |
+| R17 | Silent acting by `gpt-realtime-2.1` on accessibility names (press / type / key) | spike | A: S11, 6 app types + routing, 309/310 (voice and text); executor rules in `MODEL-CHOICE.md` §6. **Not in the app yet** |

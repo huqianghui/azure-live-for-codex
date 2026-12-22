@@ -35,7 +35,7 @@ Skydive 模式怎样做得更快的实测——GPT-Live 自己看准按键但只
 | 后台模型 | 推理模型和强度与实时模型独立选择，Auto 按任务选强度 |
 | 线程 | 按项目（工作目录）分组，与 ChatGPT / Codex 桌面版共享，可恢复旧线程 |
 | computer use | 复用 Codex 自带的 `@oai/sky`（Skydive 背后的服务）操作应用 |
-| Skydive 模式 | `Control+Space` 开关；自动开语音 + 共享桌面；整个会话只登记一次桌面租约；预热专用执行线程（`gpt-6.1-terra`）；简单点击走快速通道 |
+| Skydive 模式 | `Control+Space` 开关；自动开语音 + 共享桌面；整个会话只登记一次桌面租约；预热专用执行线程（默认 `gpt-6.1-terra`，模型和推理强度可在设置里改，列表与 Codex 共用）；简单点击走快速通道 |
 | 音色 | 30 个 GPT-Live 音色，每个都在 Azure 上实测出声（解码后的音频有音量、转写有内容），设置里可试听 |
 | 诊断 | `~/Library/Logs/Azure Live for Codex/main.log`（不含密钥）；Azure 400 / 401 / 429 用中文说明 |
 
@@ -73,6 +73,23 @@ Skydive 模式怎样做得更快的实测——GPT-Live 自己看准按键但只
 | 网络短暂断开 | WebRTC `disconnected` 给 6 秒恢复时间 | `src/renderer/live/LiveClient.ts` |
 | `codex app-server` 崩溃 | 自动重启，下一个任务照常执行 | `src/main/codex/appServer.ts` |
 
+### Skydive 里谁来决定走哪条路（已测试，待接入 app）
+
+**代码先划范围，模型只在范围里选，代码再核对。** `src/main/skydive/route.ts` 只看确定的信号——是否在 Skydive 里、输入是语音还是打字、
+共享的是屏幕 / 摄像头 / 没有、前台应用有没有辅助功能名单、焦点能不能输入、用户设置、app 能不能自己点——算出这一次允许哪几条路；
+只有"这句话想做什么"交给 `gpt-realtime-2.1`，它只能从允许的工具里选（`act` 静默操作、`point_visually` 交给 Live 看画面指点、
+`handoff` 交给 Codex、`not_an_action` 让 Live 回答）；返回的每个元素名都必须在名单里，否则一步也不执行。
+
+| 前台情况 | 走哪条路 | 实测（S11，2026-12-23，每项 5 轮 × 语音 / 文字） |
+|---|---|---|
+| 有辅助功能名单（计算器、系统设置、访达、Safari 网页），或焦点在可输入的位置（文本编辑） | `gpt-realtime-2.1` 静默给出步骤，app 按元素执行 | 230/230 正确；说完话到做完 1.2–2.1 s（中位数），11 次按键的长算式约 3 s |
+| 名单为空（Electron 应用，比如本应用） | GPT-Live 念坐标，`alc-input` 点 | 10/10 路由正确退回 |
+| 要读文件、跑命令、跨应用，或名单只能做一半（"把亮度调到一半"） | 交给 Codex + terra | 路线判断 69/70 |
+| 提问、闲聊 | Live 直接回答 | 同上 |
+
+同样的计算器题，GPT-Live 念编号要 5.0 / 6.5 / 11.6 s，念坐标要 9.2 / 13.0 / 26.0 s，Codex + terra 每步 8.6–13.6 s（中位数）。
+完整数据、对照组和接入时必须遵守的 9 条执行规则见 [`docs/MODEL-CHOICE.md`](docs/MODEL-CHOICE.md)。
+
 一个语音任务的完整时序：
 
 ```mermaid
@@ -108,7 +125,7 @@ sequenceDiagram
 
 ```bash
 npm install
-npm run check        # 类型检查 + 单元测试（44 个）
+npm run check        # 类型检查 + 单元测试（74 个）
 npm run dev          # 开发模式运行
 npm run make         # 打包 .app / .zip / .dmg（含 Swift 点击执行器）
 ```
@@ -126,10 +143,14 @@ npm run make         # 打包 .app / .zip / .dmg（含 Swift 点击执行器）
 
 最新结果见 [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md)，详细过程见 [`docs/VERIFICATION.md`](docs/VERIFICATION.md)。
 
+模型选择的实验（直接连 Azure，不经过 app）：`spikes/s10b-realtime-marks/`（合成按键盘）、`spikes/s10c-realtime-calculator/`（真实计算器）、
+`spikes/s11-scenarios/`（6 类真实应用 + 路线判断 + 对照组；`node spikes/s11-scenarios/run.mjs voice 5`，需要辅助功能权限和桌面租约）。
+
 ## 已知限制
 
 - Codex 自带 computer use 偶尔读不到屏幕（5 次中 2 次，都发生在其他程序同时录屏 / 操作桌面时），原因未查实；Skydive 通道运行稳定。
-- 经由 Codex 的每一步至少约 5 秒（Codex 每轮的固定开销）；快速点击通道约 2 秒，但只适合画面里一眼可见的单个目标。
+- 经由 Codex 的每一步至少约 5 秒（Codex 每轮的固定开销，S11 实测 8–14 秒）；快速点击通道约 2 秒，但只适合画面里一眼可见的单个目标。
+- `gpt-realtime-2.1` 静默操作已在 6 类应用上测过（309/310），**还没接进 app**；Electron 应用默认没有辅助功能名单，只能走 GPT-Live 念坐标。
 - “移动鼠标即暂停”暂时分不清是你还是工具在移动指针，默认关闭。
 - OpenAI 在 GPT-Live-1.2 新增了普通话音色 `tanyang`、`bailin`，但 Azure 部署目前不接受（2026-12-22 实测 HTTP 400），所以列表里没有；实时视频里的小字和数字可能看错，精确值以截图 / Codex 为准。
 - Azure S0 档位约每分钟 10 次新建实时会话。
@@ -139,5 +160,6 @@ npm run make         # 打包 .app / .zip / .dmg（含 Swift 点击执行器）
 - [`SPEC.md`](SPEC.md)：需求与架构决定
 - [`docs/SPIKE-live-and-codex.md`](docs/SPIKE-live-and-codex.md)：接口验证（GPT-Live、Codex app-server）
 - [`docs/SPIKE-direct-action.md`](docs/SPIKE-direct-action.md)：Live 自己定位点击目标（快速通道的依据）
+- [`docs/MODEL-CHOICE.md`](docs/MODEL-CHOICE.md)：每个角色用哪个模型、为什么；gpt-realtime 与 GPT-Live 对照；Skydive 路由与 S10b / S10c / S11 实测
 - [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md) · [`docs/VERIFICATION.md`](docs/VERIFICATION.md) · [`docs/IMPLEMENTATION-STATUS.md`](docs/IMPLEMENTATION-STATUS.md)
 - [`CHANGELOG.md`](CHANGELOG.md)

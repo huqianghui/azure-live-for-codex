@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0.4 (2026-12-23)
+
+### Added
+- S11 (`spikes/s11-scenarios/`): the app's routing rules and `gpt-realtime-2.1` silent acting on six kinds
+  of real apps (Calculator, System Settings, Finder, a Safari page, TextEdit, this Electron app) plus seven
+  routing requests, 5 rounds each with spoken and typed requests: 309/310. Control groups: GPT-Live speaking
+  mark numbers or coordinates (S9 harness, 5 rounds) and Codex + terra + `@oai/sky` (5 rounds).
+- `docs/MODEL-CHOICE.md`: S11 results, the decision (silent acting by gpt-realtime when the route allows it)
+  and the nine executor rules found while testing; README routing section.
+
+### Changed
+- `route()`: the realtime tool is `act(steps)` (press / type / key); new signal `axEditable` lets a focused
+  text field or document count as actionable.
+
 ## 0.2.0.3 (2026-12-22)
 
 ### Added
