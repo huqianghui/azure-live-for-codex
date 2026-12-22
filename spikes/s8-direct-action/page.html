@@ -62,7 +62,8 @@ window.startLive = async ({ mode, session }) => {
   const actx = new AudioContext({ sampleRate: 24000 }); window.actx = actx;
   const osc = actx.createOscillator(); const g = actx.createGain(); g.gain.value = 0.0001;
   const dest = actx.createMediaStreamDestination(); osc.connect(g).connect(dest); osc.start(); window.micDest = dest;
-  pc.addTrack(dest.stream.getAudioTracks()[0], dest.stream);
+  if (window.audioDir === "sendonly") pc.addTransceiver(dest.stream.getAudioTracks()[0], { direction: "sendonly", streams: [dest.stream] });
+  else pc.addTrack(dest.stream.getAudioTracks()[0], dest.stream);
   const vt = pc.addTransceiver("video", { direction: "sendonly" }); window.videoSender = vt.sender;
   const dc = pc.createDataChannel("oai-events"); window.dc = dc;
   const audio = new Audio(); audio.autoplay = true; pc.ontrack = (e) => { audio.srcObject = e.streams[0]; };
@@ -94,7 +95,29 @@ const send = (ev) => window.dc.send(JSON.stringify(ev));
 const now = () => performance.now();
 const rel = (t) => (window.trial && t ? Math.round(t - window.trial.speechEnd) : null);
 
+window.seq = null;
+window.runSeq = async ({ seed }) => {
+  window.shuffle(seed); await new Promise((r) => setTimeout(r, 2500));
+  const ab = await window.actx.decodeAudioData(await (await fetch("/wav/seq.wav")).arrayBuffer());
+  const src = window.actx.createBufferSource(); src.buffer = ab; src.connect(window.micDest);
+  const t0 = performance.now(); src.start();
+  const q = (window.seq = { end: t0 + ab.duration * 1000, out: "", deltas: [], pairs: [] });
+  while (performance.now() < q.end + 30000 && !/完成/.test(q.out)) await new Promise((r) => setTimeout(r, 100));
+  await new Promise((r) => setTimeout(r, 1000));
+  window.seq = null;
+  const want = ["1", "3", "5", "7", "9"];
+  const hits = q.pairs.map((p, i) => window.score(want[i] ?? "1", p.x, p.y).hit);
+  const out = { audioDir: window.audioDir || "sendrecv", out: q.out, firstDelta: q.deltas[0] ?? null, lastDelta: q.deltas.at(-1) ?? null, nDeltas: q.deltas.length, pairs: q.pairs, hits };
+  await post(out); return out;
+};
 function onEvent(ev) {
+  if (window.seq && ev.type === "session.output_transcript.delta") {
+    const q = window.seq; const t = Math.round(performance.now() - q.end);
+    q.out += ev.delta; q.deltas.push(t);
+    const all = [...q.out.matchAll(/(\d{1,4})\s*[,，、 ]\s*(\d{1,4})/g)];
+    while (q.pairs.length < all.length) { const m = all[q.pairs.length]; q.pairs.push({ x: Number(m[1]), y: Number(m[2]), t }); }
+    return;
+  }
   window.events.push({ t: now(), type: ev.type, inner: ev.event?.type });
   const tr = window.trial;
   if (ev.type === "error" || ev.type === "session.error") log("ERROR", JSON.stringify(ev).slice(0, 500));
@@ -118,7 +141,7 @@ function onEvent(ev) {
         tr.tCall ??= now(); tr.backendMs = d.ms; tr.usage = d.usage;
         let a = {}; try { a = JSON.parse(d.arguments); } catch {}
         if (!tr.done && d.arguments) finish(tr, Number(a.x), Number(a.y), "direct_responses");
-        send({ type: "session.commentary.append", delegation_id: ev.delegation?.id, text: "已点击。" });
+        send({ type: "session.commentary.append", delegation_id: ev.delegation?.id, content: "已点击。" });
       });
     }
     if (window.mode === "fn" && window.attachFrame && !tr.frameSent) {

@@ -20,6 +20,10 @@ Skydive 的悬浮胶囊（屏幕顶部居中，不会被录进共享画面）：
 
 > 截图来自真实运行（真实 Azure + 真实 Codex），用演示模式 `--alc-demo` 隐藏了资源名，项目是一个演示目录。
 
+## 实验与文章
+
+Skydive 模式怎样做得更快的实测——GPT-Live 自己看准按键但只能念出坐标、画面叠编号把每步压到约 0.8 秒、读文件这类慢活交给 Codex——写成了文章 [Computer Use 与 Browser Use 系列 11：自己做一个 Skydive](https://huqianghui.github.io/mindforge/wiki/#/doc/Notes%2FAI%2Fcomputer-use%2FComputer-Use%E4%B8%8EBrowser-Use%E7%B3%BB%E5%88%9711%EF%BC%9A%E8%87%AA%E5%B7%B1%E5%81%9A%E4%B8%80%E4%B8%AASkydive.md)（网站版可直接播放录屏；[GitHub 版](https://github.com/huqianghui/mindforge/blob/main/Notes/AI/computer-use/Computer-Use%E4%B8%8EBrowser-Use%E7%B3%BB%E5%88%9711%EF%BC%9A%E8%87%AA%E5%B7%B1%E5%81%9A%E4%B8%80%E4%B8%AASkydive.md)）。实验记录见 [`docs/SPIKE-direct-action.md`](docs/SPIKE-direct-action.md)，需求与实现交接见 [`docs/planning/live-direct-action.md`](docs/planning/live-direct-action.md)。
+
 ## 功能
 
 | 能力 | 说明 |

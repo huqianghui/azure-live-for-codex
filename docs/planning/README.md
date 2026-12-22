@@ -7,3 +7,5 @@
 3. [`../SPIKE-live-and-codex.md`](../SPIKE-live-and-codex.md) — live verification of the Azure and
    Codex interfaces before building.
 4. [`../../SPEC.md`](../../SPEC.md) — authoritative spec.
+5. [`live-direct-action.md`](live-direct-action.md) — owner requirements for the fast Skydive path
+   (2026-12-22), the catalogue of direct-action test cases with status, and what to implement.

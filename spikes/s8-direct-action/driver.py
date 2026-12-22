@@ -60,6 +60,10 @@ SESSIONS = {
             },
         },
     },
+    "seq": {
+        "model": "gpt-live-1.2",
+        "instructions": FRAME + "用户让你依次点几个数字键时，看最新画面，一次说出每个键中心的坐标，每个写成“坐标 x, y”，用分号隔开，全部说完后说“完成”。不要委派，不说别的。",
+    },
     "direct": {
         "model": "gpt-live-1.2",
         "instructions": FRAME + "用户让你点某个数字键时，立刻委派后台去点击，你只简短说“好”。",
@@ -90,6 +94,7 @@ def main():
         page = browser.new_page()
         page.on("console", lambda m: print("[console]", m.text[:300]) if m.type == "error" else None)
         page.goto(URL, timeout=60000)
+        page.evaluate(f"window.audioDir = '{os.environ.get('AUDIO_DIR', 'sendrecv')}'")
         page.evaluate("window.attachFrame = true")
         page.evaluate(f"window.hard = {str(HARD).lower()}; window.shuffle(1)")
         page.evaluate("(c) => { window.directCfg = c }", DIRECT_CFG)
@@ -103,6 +108,12 @@ def main():
             return
         time.sleep(3)
         rng = random.Random(int(time.time()))
+        if MODE == "seq":
+            for i in range(N):
+                o = page.evaluate("(a) => window.runSeq(a)", {"seed": rng.randrange(1, 10**6)})
+                gaps = [o["pairs"][j]["t"] - o["pairs"][j-1]["t"] for j in range(1, len(o["pairs"]))]
+                print(f"#{i+1} {o['audioDir']} first={o['firstDelta']} last={o['lastDelta']} deltas={o['nDeltas']} pairs={[p['t'] for p in o['pairs']]} gaps={gaps} hits={o['hits']} out={o['out'][:90]!r}")
+            page.evaluate("window.stopLive()"); time.sleep(1); browser.close(); return
         for i in range(N):
             label = str(rng.randrange(10, 40)) if HARD else str(rng.randrange(10))
             out = page.evaluate(

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>S9 real desktop</title></head>
+<body style="font-family: system-ui; margin: 8px">
+<canvas id="c" width="1280" height="800" style="width:320px;border:1px solid #888"></canvas>
+<pre id="log" style="white-space:pre-wrap;font-size:11px"></pre>
+<script type="module">
+// The whole screen is captured; the Calculator window is cropped and fitted into a fixed 1280×800
+// frame (same idea as the app's video mixer). Coordinates the models give are in that frame and are
+// mapped back to global screen points for the real click.
+const W = 1280, H = 800;
+const canvas = document.getElementById("c"); const ctx = canvas.getContext("2d");
+const logEl = document.getElementById("log");
+const log = (...a) => { const s = a.join(" "); logEl.textContent += s + "\n"; fetch("/log", { method: "POST", body: s }).catch(() => {}); };
+const now = () => performance.now();
+const api = async (u, o) => (await fetch(u, o)).json();
+window.map = null;
+
+window.startCapture = async () => {
+  const s = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: 1710 }, frameRate: 15 } });
+  const v = document.createElement("video"); v.srcObject = s; v.muted = true; await v.play(); window.screenVideo = v;
+  const lay = await api("/layout"); window.layout = lay;
+  const screenW = 1710; // points; verified with Finder desktop bounds
+  const sc = v.videoWidth / screenW, win = lay.window;
+  const k = Math.min(W / win.w, H / win.h), dw = win.w * k, dh = win.h * k;
+  window.map = { sc, k, offX: (W - dw) / 2, offY: (H - dh) / 2, win };
+  const draw = () => {
+    const m = window.map;
+    ctx.fillStyle = "#1e1e1e"; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(v, win.x * sc, win.y * sc, win.w * sc, win.h * sc, m.offX, m.offY, dw, dh);
+    if (window.marks) {
+      // Set-of-Marks: a numbered badge at the top-left of every button (numbers 1..N in AX order)
+      window.layout.buttons.forEach((b, i) => {
+        const fx = m.offX + (b.x - win.x) * m.k, fy = m.offY + (b.y - win.y) * m.k;
+        ctx.fillStyle = "#facc15"; ctx.fillRect(fx - 2, fy - 2, 34, 26);
+        ctx.fillStyle = "#000"; ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(String(i + 1), fx + 15, fy + 11);
+      });
+    }
+    requestAnimationFrame(draw);
+  };
+  draw();
+  return { video: [v.videoWidth, v.videoHeight], map: window.map };
+};
+const toScreen = (cx, cy) => { const m = window.map; return { x: m.win.x + (cx - m.offX) / m.k, y: m.win.y + (cy - m.offY) / m.k }; };
+const score = (expected, sx, sy) => {
+  const b = window.layout.buttons.find((q) => q.id === expected);
+  const under = window.layout.buttons.find((q) => sx >= q.x && sx <= q.x + q.w && sy >= q.y && sy <= q.y + q.h);
+  const errPt = Math.hypot(sx - (b.x + b.w / 2), sy - (b.y + b.h / 2));
+  return { landedOn: under?.id ?? null, hit: under?.id === expected, errPt: Math.round(errPt * 10) / 10, errFramePx: Math.round(errPt * window.map.k) };
+};
+
+window.startLive = async ({ mode, session }) => {
+  window.mode = mode;
+  const pc = new RTCPeerConnection(); window.pc = pc;
+  const actx = new AudioContext({ sampleRate: 24000 }); window.actx = actx;
+  const osc = actx.createOscillator(); const g = actx.createGain(); g.gain.value = 0.0001;
+  const dest = actx.createMediaStreamDestination(); osc.connect(g).connect(dest); osc.start(); window.micDest = dest;
+  pc.addTrack(dest.stream.getAudioTracks()[0], dest.stream);
+  const sender = pc.addTransceiver("video", { direction: "sendonly" }).sender;
+  const dc = pc.createDataChannel("oai-events"); window.dc = dc;
+  const audio = new Audio(); audio.autoplay = true; pc.ontrack = (e) => { audio.srcObject = e.streams[0]; };
+  dc.onmessage = (e) => onEvent(JSON.parse(e.data));
+  const opened = new Promise((r) => (dc.onopen = r));
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise((r) => { if (pc.iceGatheringState === "complete") r(); pc.addEventListener("icegatheringstatechange", () => pc.iceGatheringState === "complete" && r()); setTimeout(r, 3000); });
+  const resp = await fetch("/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sdp: pc.localDescription.sdp, session }) });
+  const body = await resp.json();
+  if (!resp.ok) return { ok: false, body };
+  await pc.setRemoteDescription({ type: "answer", sdp: body.transport.sdp });
+  const track = canvas.captureStream(15).getVideoTracks()[0]; track.contentHint = "detail";
+  await sender.replaceTrack(track);
+  const p = sender.getParameters(); p.degradationPreference = "maintain-resolution"; p.encodings = p.encodings?.length ? p.encodings : [{}]; p.encodings[0].maxBitrate = 2_500_000;
+  await sender.setParameters(p).catch(() => {});
+  await opened;
+  return { ok: true, sessionId: body.session.id };
+};
+const send = (ev) => window.dc.send(JSON.stringify(ev));
+window.trial = null;
+
+async function act(tr, cx, cy, via) {
+  if (tr.done) return; tr.done = true; tr.tCoords = now();
+  const s = toScreen(cx, cy);
+  const sc = score(tr.expected, s.x, s.y);
+  const c = await api("/click", { method: "POST", body: JSON.stringify({ x: Math.round(s.x), y: Math.round(s.y) }) });
+  tr.tClicked = now();
+  tr.result = { via, frame: { x: cx, y: cy }, screen: { x: Math.round(s.x), y: Math.round(s.y) }, ...sc, clickMs: c.ms };
+}
+
+// ---- Multi-step: one spoken task, Live plans and points; the app presses and (in "loop") reports back.
+window.task = null;
+const PAIR = /(\d{1,4})\s*[,，、 ]\s*(\d{1,4})/g;
+const keyAt = (sx, sy) => window.layout.buttons.find((q) => sx >= q.x && sx <= q.x + q.w && sy >= q.y && sy <= q.y + q.h)?.id ?? null;
+async function pressPair(t, cx, cy) {
+  const s = toScreen(cx, cy);
+  const frame = canvas.toDataURL("image/jpeg", 0.8); // the frame the model had just seen
+  const n = t.presses.length + 1;
+  fetch(`/upload/${t.name}-step${n}.jpg`, { method: "POST", body: await (await fetch(frame)).blob() });
+  const c = await api("/click", { method: "POST", body: JSON.stringify({ x: Math.round(s.x), y: Math.round(s.y) }) });
+  await new Promise((r) => setTimeout(r, 250));
+  const disp = await api("/display");
+  t.presses.push({ n, t: Math.round(now() - t.speechEnd), frame: { x: cx, y: cy }, key: keyAt(s.x, s.y), pressed: c.pressed, display: disp });
+  return disp;
+}
+async function drainOpen(t) {
+  if (t.busy) return; t.busy = true;
+  while (t.queue.length) { const [x, y] = t.queue.shift(); await pressPair(t, x, y); }
+  t.busy = false;
+}
+async function handleMulti(ev) {
+  const t = window.task;
+  if (!/transcript\.delta$/.test(ev.type)) log("EV", ev.type, JSON.stringify(ev).slice(0, 200));
+  if (ev.type === "session.input_transcript.delta") { t.inText += ev.delta; return; }
+  if (ev.type === "session.output_transcript.delta") {
+    t.outText += ev.delta; t.tFirstOut ??= now();
+    if (window.marks) {
+      // "编号 7；编号 12" -> centre of button #N, in frame coordinates
+      const ids = [...t.outText.matchAll(/编号\s*(\d{1,2})/g)];
+      while (t.seen < ids.length) {
+        const b = window.layout.buttons[Number(ids[t.seen++][1]) - 1];
+        if (!b) continue;
+        const m = window.map;
+        t.pending.push([m.offX + (b.x - m.win.x + b.w / 2) * m.k, m.offY + (b.y - m.win.y + b.h / 2) * m.k]);
+      }
+    } else {
+      const pairs = [...t.outText.matchAll(PAIR)];
+      while (t.seen < pairs.length) { const m = pairs[t.seen++]; t.pending.push([Number(m[1]), Number(m[2])]); }
+    }
+    if ((window.mode === "multi-open" || window.mode === "multi-marks" || window.mode === "multi-codex") && t.pending.length) { t.queue.push(...t.pending.splice(0)); drainOpen(t); }
+    if (/完成/.test(t.outText.slice(t.doneScan))) { t.doneScan = t.outText.length; t.tDone ??= now(); }
+    return;
+  }
+  if (ev.type === "session.delegation.created" && window.mode === "multi-codex" && !t.codexSent) {
+    t.codexSent = true; t.tDelegation = now();
+    const d = await api("/codex", { method: "POST", body: JSON.stringify({ text: t.inText.trim() }) });
+    t.tCodex = now(); t.codexMs = d.ms; t.codexAnswer = d.answer;
+    send({ type: "session.commentary.append", delegation_id: ev.delegation?.id,
+      content: `后台读到了：${d.answer} 现在在计算器上把总价算出来：看最新画面，一次说出要依次点击的每个键的编号，每个写成“编号 N”，用分号隔开，说完后说“完成”。` });
+    return;
+  }
+  if (ev.type === "session.delegation.created" && window.mode === "multi-loop") {
+    t.delegations++;
+    const deadline = now() + 1500;
+    while (!t.pending.length && now() < deadline) await new Promise((r) => setTimeout(r, 50));
+    let text;
+    if (t.pending.length) {
+      const [x, y] = t.pending.pop(); t.pending.length = 0;
+      const d = await pressPair(t, x, y);
+      text = `已按下。计算器上面一行显示“${d.expression}”，结果行显示“${d.result || "空"}”。看最新画面，继续下一步；算完就说“完成，结果是……”。`;
+    } else text = "没有收到坐标。请看画面，说出下一个要点的键的坐标。";
+    send({ type: "session.commentary.append", delegation_id: ev.delegation?.id, content: text });
+  }
+}
+
+window.runTask = async ({ name, wav, timeoutMs }) => {
+  await new Promise((r) => setTimeout(r, 1500));
+  const ab = await window.actx.decodeAudioData(await (await fetch("/wav/" + wav)).arrayBuffer());
+  const src = window.actx.createBufferSource(); src.buffer = ab; src.connect(window.micDest);
+  const t0 = now(); src.start();
+  const t = (window.task = { name, inText: "", outText: "", seen: 0, pending: [], queue: [], presses: [], delegations: 0, doneScan: 0, speechEnd: t0 + ab.duration * 1000 });
+  while (!t.tDone && now() < t.speechEnd + timeoutMs) await new Promise((r) => setTimeout(r, 100));
+  await new Promise((r) => setTimeout(r, 2500)); while (t.busy) await new Promise((r) => setTimeout(r, 100));
+  const out = { mode: window.mode, name, heard: t.inText.trim(), said: t.outText.trim().slice(0, 600), delegations: t.delegations,
+    doneAt: t.tDone ? Math.round(t.tDone - t.speechEnd) : null,
+    codex: t.tCodex ? { delegationAt: Math.round(t.tDelegation - t.speechEnd), returnedAt: Math.round(t.tCodex - t.speechEnd), ms: t.codexMs, answer: t.codexAnswer } : null, presses: t.presses, final: await api("/display") };
+  window.task = null;
+  await fetch("/result", { method: "POST", body: JSON.stringify(out) });
+  return out;
+};
+
+function onEvent(ev) {
+  if (window.task) { handleMulti(ev); return; }
+  const tr = window.trial;
+  if (ev.type === "error") log("ERROR", JSON.stringify(ev).slice(0, 400));
+  if (!tr) return;
+  if (ev.type === "session.input_transcript.delta") { tr.inText += ev.delta; return; }
+  if (ev.type === "session.output_transcript.delta") {
+    tr.outText += ev.delta;
+    if (window.mode === "speak" && !tr.done) { const m = /(\d{1,4})\s*[,，、 ]\s*(\d{1,4})/.exec(tr.outText); if (m) act(tr, Number(m[1]), Number(m[2]), "transcript"); }
+    return;
+  }
+  if (ev.type === "session.delegation.created") {
+    tr.tDelegation ??= now();
+    if (window.mode === "direct" && !tr.sent) {
+      tr.sent = true;
+      const image = canvas.toDataURL("image/jpeg", 0.85);
+      fetch("/direct", { method: "POST", body: JSON.stringify({ ...window.directCfg, text: "用户刚才说：" + (tr.inText.trim() || "（转写未到）"), image }) })
+        .then((r) => r.json()).then((d) => { tr.backendMs = d.ms; let a = {}; try { a = JSON.parse(d.arguments); } catch {} if (d.arguments) act(tr, Number(a.x), Number(a.y), "terra"); send({ type: "session.commentary.append", delegation_id: ev.delegation?.id, content: "已点击。" }); });
+    }
+  }
+}
+
+window.step = async ({ expected, wav }) => {
+  await new Promise((r) => setTimeout(r, 1500)); // let the latest display state reach the model
+  const ab = await window.actx.decodeAudioData(await (await fetch("/wav/" + wav)).arrayBuffer());
+  const src = window.actx.createBufferSource(); src.buffer = ab; src.connect(window.micDest);
+  const t0 = now(); src.start();
+  const tr = (window.trial = { expected, wav, inText: "", outText: "", done: false, speechEnd: t0 + ab.duration * 1000 });
+  while ((!tr.done || !tr.tClicked) && now() < tr.speechEnd + 20000) await new Promise((r) => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 350));
+  const disp = await api("/display");
+  await new Promise((r) => setTimeout(r, 800));
+  const rel = (t) => (t ? Math.round(t - tr.speechEnd) : null);
+  const out = { mode: window.mode, expected, heard: tr.inText.trim(), said: tr.outText.trim().slice(0, 80),
+    ms: { delegation: rel(tr.tDelegation), coords: rel(tr.tCoords), clicked: rel(tr.tClicked), backend: tr.backendMs ?? null },
+    result: tr.result ?? null, display: disp };
+  window.trial = null;
+  await fetch("/result", { method: "POST", body: JSON.stringify(out) });
+  return out;
+};
+window.stopLive = () => { try { send({ type: "session.close" }); } catch {} setTimeout(() => window.pc?.close(), 500); };
+</script>
+</body>
+</html>
