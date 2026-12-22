@@ -53,7 +53,7 @@ const toolSteps = (task?.steps ?? []).filter((x) => x.kind === "tool" && /node_r
 check("Codex actually called its computer-use tool", toolSteps.length > 0, toolSteps.map((x) => x.text).slice(0, 3).join(" | ") || "no tool call");
 check("result is 408", /408|四百零八/.test(task?.finalText ?? ""), (task?.finalText ?? "").slice(0, 120));
 // A correct number alone is not enough: Codex can compute it without touching the app.
-check("the keys were really pressed (no fallback)", !/未能|没有实际|直接计算|没有打开|无法/.test(task?.finalText ?? ""), /未能|没有实际|直接计算|没有打开|无法/.test(task?.finalText ?? "") ? "Codex reported it could not operate the app" : "");
+check("the keys were really pressed (no fallback)", !/未能|没有实际|直接计算|没有打开|无法/.test(task?.finalText ?? ""), /未能|没有实际|直接计算|没有打开|无法/.test(task?.finalText ?? "") ? `Codex: ${(task?.finalText ?? "").replace(/\s+/g, " ").slice(0, 300)}` : "");
 for (let i = 0; i < 20; i++) { await sleep(1000); const t = (await state()).transcript.filter((e) => e.role === "assistant").map((e) => e.text).join(" "); if (/408|四百零八/.test(t.slice(-200))) break; }
 s = await state();
 const spoken = s.transcript.filter((e) => e.role === "assistant").map((e) => e.text).join(" ");
