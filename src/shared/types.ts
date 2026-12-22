@@ -38,23 +38,17 @@ export interface VoiceOption {
 }
 
 /**
- * GPT-Live voices. From the OpenAI "Managing GPT-Live sessions" voice table plus the long-standing
- * realtime voices. All 38 created a session on the owner's Azure gpt-live-1.2 deployment on
- * 2026-12-22 (scripts/check-voices.mjs). OpenAI's API added ten voices in 1.2, two of them Mandarin (`tanyang`,
+ * GPT-Live voices only: `marin` (default), `cedar` and the voice table in OpenAI's "Managing GPT-Live
+ * sessions". A voice is listed only after scripts/check-voices.mjs heard it speak on the owner's Azure
+ * gpt-live-1.2 deployment (decoded audio audible and words in the transcript). The older Realtime voices
+ * (alloy, ash, ballad, coral, echo, sage, shimmer, verse) are not GPT-Live voices and are left out even
+ * though Azure accepts the names. OpenAI's API added ten voices in 1.2, two of them Mandarin (`tanyang`,
  * `bailin`), but the owner's Azure deployment rejected all ten on 2026-12-22 (HTTP 400 "Invalid voice"),
  * so they are not listed. Every listed voice speaks Chinese with an accent of its own — use 试听 to choose.
  */
 export const VOICE_CANDIDATES: VoiceOption[] = [
   { id: "marin", label: "Marin", note: "默认" },
   { id: "cedar", label: "Cedar", note: "" },
-  { id: "alloy", label: "Alloy", note: "" },
-  { id: "ash", label: "Ash", note: "" },
-  { id: "ballad", label: "Ballad", note: "" },
-  { id: "coral", label: "Coral", note: "" },
-  { id: "echo", label: "Echo", note: "" },
-  { id: "sage", label: "Sage", note: "" },
-  { id: "shimmer", label: "Shimmer", note: "" },
-  { id: "verse", label: "Verse", note: "" },
   { id: "pearl", label: "Pearl", note: "英语 · 澳大利亚 · 女声" },
   { id: "quartz", label: "Quartz", note: "英语 · 澳大利亚 · 女声（合成）" },
   { id: "ripple", label: "Ripple", note: "英语 · 澳大利亚 · 男声" },

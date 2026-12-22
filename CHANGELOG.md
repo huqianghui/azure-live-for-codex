@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0.2 (2026-12-22)
+
+### Changed
+- The voice list holds only GPT-Live voices (30): `marin`, `cedar` and OpenAI's GPT-Live voice table.
+  The eight older Realtime voices (alloy, ash, ballad, coral, echo, sage, shimmer, verse) are gone.
+- `scripts/check-voices.mjs` now passes a voice only when it is heard: the 试听 session's received
+  track is measured with a Web Audio analyser (audible for at least 0.5 s) and Live's transcript has
+  words. Before, it only checked that Azure accepted the name. All 30 passed on 2026-12-22.
+
 ## 0.2.0.1 (2026-12-22)
 
 ### Fixed

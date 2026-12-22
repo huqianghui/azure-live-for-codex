@@ -10,7 +10,7 @@
 
 ![Live Agent：语音提出任务，Codex 在后台执行](docs/images/live-agent-running.png)
 
-| 任务完成，Live 用语音说出结论 | 设置：38 个音色可试听，推理模型和强度可选 |
+| 任务完成，Live 用语音说出结论 | 设置：30 个 GPT-Live 音色可试听，推理模型和强度可选 |
 |---|---|
 | ![任务完成](docs/images/live-agent-done.png) | ![设置](docs/images/settings.png) |
 
@@ -32,7 +32,7 @@ Skydive 的悬浮胶囊（屏幕顶部居中，不会被录进共享画面）：
 | 线程 | 按项目（工作目录）分组，与 ChatGPT / Codex 桌面版共享，可恢复旧线程 |
 | computer use | 复用 Codex 自带的 `@oai/sky`（Skydive 背后的服务）操作应用 |
 | Skydive 模式 | `Control+Space` 开关；自动开语音 + 共享桌面；整个会话只登记一次桌面租约；预热专用执行线程（`gpt-6.1-terra`）；简单点击走快速通道 |
-| 音色 | 38 个音色全部在 Azure 上验证可用，设置里可试听 |
+| 音色 | 30 个 GPT-Live 音色，每个都在 Azure 上实测出声（解码后的音频有音量、转写有内容），设置里可试听 |
 | 诊断 | `~/Library/Logs/Azure Live for Codex/main.log`（不含密钥）；Azure 400 / 401 / 429 用中文说明 |
 
 ## 架构
@@ -118,7 +118,7 @@ npm run make         # 打包 .app / .zip / .dmg（含 Swift 点击执行器）
 | `scripts/e2e-computer-use.mjs` | 语音让 Codex 操作计算器，核对真的按了键 |
 | `scripts/e2e-skydive.mjs` | Skydive 三步语音操作计算器，租约登记与释放 |
 | `scripts/e2e-extra.mjs` | 设置持久化、Codex 崩溃恢复、取消、只读、纯语音、配置错误、静音、恢复线程、桌面被占用 |
-| `scripts/check-voices.mjs` | 逐个验证 38 个音色 |
+| `scripts/check-voices.mjs` | 逐个试听 30 个音色，必须真的出声才算通过 |
 
 最新结果见 [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md)，详细过程见 [`docs/VERIFICATION.md`](docs/VERIFICATION.md)。
 
