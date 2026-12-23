@@ -56,3 +56,14 @@ Details and the decision: [`MODEL-CHOICE.md`](MODEL-CHOICE.md).
 | `scripts/e2e-live.mjs` | normal-mode regression after the bridge change | **14/14** (the test project is now recreated if `/tmp` was cleaned) |
 | hit-test guard | a Finder sidebar row covered by a TextEdit window, then pressed | nothing clicked on TextEdit; but the fallback reported success without navigating (see MODEL-CHOICE §7.3) |
 | Codex path `node_repl` | root cause: a missing working directory stops `node_repl` from starting (2/2 vs 2/2, only the cwd changed); fixed in 0.2.1.1 | installed app, workspace set to a missing directory: warm-up 就绪 |
+
+## Typed requests, post-action check and cleanup (0.2.2.0) — 2026-12-23
+
+| Script | Result |
+|---|---|
+| `scripts/e2e-skydive-scenarios.mjs 5` (S11's 31 scenarios typed into the installed app) | **147/150**; misses: Finder ×2 (handed off / asked Live to point), "亮度调一半" ×1 (opened the Displays pane only) |
+| `scripts/e2e-skydive-cleanup.mjs` | **5/5**: Calculator used as a means was closed by the executor itself; Calculator the user asked for was kept (`kept: ["计算器"]`) |
+| `scripts/e2e-skydive-act.mjs` | 10/10 |
+| `scripts/e2e-live.mjs` | 14/14 |
+| Desktop after the whole run | same apps running as before, no Finder windows, temp files removed |
+| Direct clicks only into the app in use | unit-tested only; real-machine check pending |

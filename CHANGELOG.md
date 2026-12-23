@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.2.0 (2026-12-23)
+
+### Added
+- **Leave the desktop as you found it.** The Codex executor is told to close apps, windows, tabs and files it
+  opened only as a means, and to name what it keeps ("保留：…"); at the end of Skydive the app closes apps a
+  Codex step opened and touched but did not keep. Finder and this app are never closed.
+- Typed requests in Skydive go through silent acting too; questions are passed to GPT-Live to answer aloud.
+- Silent acting checks that the window changed after the steps; no change → handed to Codex, not reported done.
+- Tests: `e2e-skydive-scenarios.mjs` (31 scenarios in the installed app), `e2e-skydive-cleanup.mjs`, and a shared
+  `scripts/lib/desktop.mjs` so every desktop test closes what it opened.
+
+### Fixed
+- A realtime connection that neither opened nor failed hung a request forever (now 8 s, then Codex).
+- The helper read a stale frontmost app (no run loop); it now asks accessibility (`AXFocusedApplication`).
+- GPT-Live pointing could click this app's own window (it once stopped Skydive) or another app / a desktop
+  widget: clicks are hit-tested and must land on the app the user works in.
+
 ## 0.2.1.1 (2026-12-23)
 
 ### Fixed

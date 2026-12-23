@@ -6,7 +6,9 @@
 //   {"op":"key","key":"return","mods":["cmd"]}
 //   {"op":"cursor"}                                -> {"ok":true,"x":..,"y":..}
 //   {"op":"axlist","skipPid":123}                  -> {"ok":true,"app":..,"pid":..,"window":..,"focusedEditable":..,"elements":[{"name","role"}],"ms":..}
-//   {"op":"axact","steps":[{"press":"7"},{"type":"hi"},{"key":"return"}]}  -> {"ok":true,"done":3}
+//   {"op":"axact","steps":[{"press":"7"},{"type":"hi"},{"key":"return"}]}  -> {"ok":true,"done":3,"changed":true}
+//   {"op":"apps"}                                  -> {"ok":true,"apps":[{"pid","name","bundle"}]}  (regular GUI apps)
+//   {"op":"quit","pid":123}                        -> {"ok":true}  (a normal quit: the app may ask to save)
 // axlist/axact act on accessibility elements, never on screen points (S10c/S11 in docs/MODEL-CHOICE.md);
 // the elements of the last axlist are cached here, so axact does not walk the tree again.
 // macOS requires the Accessibility permission for the app that launched this helper.
@@ -122,8 +124,15 @@ func actionable(_ e: AXUIElement, _ role: String) -> Bool {
 var cache: [String: (el: AXUIElement, role: String)] = [:]
 var cachePid: pid_t = 0
 
-/// The app the user is working in: the front-most on-screen window that is not ours (the capsule / main window).
+/// The app the user is working in: the frontmost app, unless that is us (the main window was just clicked);
+/// then the top-most on-screen window that is not ours. Window order alone picked the wrong app when
+/// Stage Manager kept another app's window on top (verification test, 2026-12-23).
 func targetApp(skip: pid_t) -> NSRunningApplication? {
+  // Ask accessibility, not NSWorkspace: this helper runs no run loop, so NSWorkspace.frontmostApplication
+  // stays at its first value (the 31-scenario run listed Calculator for every app).
+  var pid: pid_t = 0
+  if let fa = attr(AXUIElementCreateSystemWide(), "AXFocusedApplication") { AXUIElementGetPid(fa as! AXUIElement, &pid) }
+  if pid != 0, pid != skip, pid != getpid(), let f = NSRunningApplication(processIdentifier: pid), f.activationPolicy == .regular { return f }
   let info = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
   for w in info where (w[kCGWindowLayer as String] as? Int) == 0 {
     guard let pid = w[kCGWindowOwnerPID as String] as? pid_t, pid != skip, pid != getpid(),
@@ -161,6 +170,15 @@ func focusedEditable(_ root: AXUIElement) -> Bool {
   guard let f = attr(root, "AXFocusedUIElement") else { return false }
   let e = f as! AXUIElement
   return EDITABLE.contains(str(e, "AXRole")) || ["AXSearchField"].contains(str(e, "AXRole"))
+}
+
+/// The pid owning the top-most element at a screen point, or nil.
+func ownerPid(_ x: Double, _ y: Double) -> Int? {
+  var hit: AXUIElement?
+  guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(x), Float(y), &hit) == .success, let h = hit else { return nil }
+  var p: pid_t = 0
+  AXUIElementGetPid(h, &p)
+  return Int(p)
 }
 
 func axList(skip: pid_t) -> [String: Any] {
@@ -239,11 +257,39 @@ func insertText(_ text: String) -> Bool {
   return false
 }
 
+/// What a person would notice changing in the window: title, texts, values, checked and selected states.
+/// Compared before and after an action so a step that "succeeded" without any effect is not reported as done
+/// (S11 guard test: a covered Finder sidebar row fell back to AXSelected and nothing navigated).
+func fingerprint(_ pid: pid_t) -> String {
+  let root = AXUIElementCreateApplication(pid)
+  guard let wv = attr(root, "AXFocusedWindow") ?? (attr(root, "AXWindows") as? [AXUIElement])?.first.map({ $0 as CFTypeRef }) else { return "" }
+  let win = wv as! AXUIElement
+  var parts: [String] = [str(win, "AXTitle")], visited = 0
+  func walk(_ e: AXUIElement, _ d: Int) {
+    visited += 1
+    if d > 40 || visited > 3000 { return }
+    let role = str(e, "AXRole")
+    switch role {
+    case "AXStaticText", "AXTextField", "AXTextArea", "AXComboBox", "AXHeading":
+      if let v = attr(e, "AXValue") as? String { parts.append(String(v.prefix(400))) }
+    case "AXCheckBox", "AXSwitch", "AXRadioButton", "AXSlider":
+      if let v = attr(e, "AXValue") { parts.append("\(role)=\(v)") }
+    case "AXRow", "AXCell", "AXTab":
+      if (attr(e, "AXSelected") as? Bool) == true { parts.append("sel:" + label(e, role)) }
+    default: break
+    }
+    for c in kids(e) { walk(c, d + 1) }
+  }
+  walk(win, 0)
+  return parts.joined(separator: "\u{1}")
+}
+
 func axAct(_ steps: [[String: Any]]) -> [String: Any] {
   guard AXIsProcessTrusted() else { return ["ok": false, "error": "not trusted"] }
   guard cachePid != 0, let app = NSRunningApplication(processIdentifier: cachePid) else { return ["ok": false, "error": "no element list"] }
   app.activate()
   usleep(120_000)
+  let before = fingerprint(cachePid)
   var done = 0
   for st in steps {
     var ok = false
@@ -259,7 +305,10 @@ func axAct(_ steps: [[String: Any]]) -> [String: Any] {
     done += 1
     usleep(40_000)
   }
-  return ["ok": true, "done": done]
+  usleep(300_000)
+  var changed = fingerprint(cachePid) != before
+  if !changed { usleep(600_000); changed = fingerprint(cachePid) != before }  // slow UIs (a pane loading)
+  return ["ok": true, "done": done, "changed": changed]
 }
 
 while let line = readLine() {
@@ -277,6 +326,14 @@ while let line = readLine() {
   case "click":
     guard AXIsProcessTrusted() else { reply(["ok": false, "error": "not trusted"]); continue }
     guard let x = cmd["x"] as? Double, let y = cmd["y"] as? Double else { reply(["ok": false, "error": "x/y required"]); continue }
+    // Never click into the given app (ours): hit-test what is actually on top at that point. A bounds check is
+    // wrong here: our large main window sat behind Calculator and every Calculator point was refused.
+    let owner = ownerPid(x, y)
+    if let avoid = cmd["avoidPid"] as? Int, owner == avoid { reply(["ok": false, "refused": "own", "error": "point is on our own window"]); continue }
+    // Only into the app the user works in: GPT-Live once pointed at desktop widgets and Calendar / Photos opened.
+    if (cmd["onlyTarget"] as? Bool) == true, let t = targetApp(skip: pid_t((cmd["avoidPid"] as? Int) ?? 0)), owner != Int(t.processIdentifier) {
+      reply(["ok": false, "refused": "other", "error": "point is not on \(t.localizedName ?? "the target app")"]); continue
+    }
     click(x: x, y: y, count: (cmd["count"] as? Int) ?? 1, right: (cmd["button"] as? String) == "right")
     reply(["ok": true])
   case "type":
@@ -286,6 +343,23 @@ while let line = readLine() {
   case "key":
     guard AXIsProcessTrusted() else { reply(["ok": false, "error": "not trusted"]); continue }
     reply(pressKey((cmd["key"] as? String) ?? "", (cmd["mods"] as? [String]) ?? []) ? ["ok": true] : ["ok": false, "error": "unknown key"])
+  case "apps":
+    // Fresh per-pid lookups (NSWorkspace's cached lists go stale in this run-loop-less helper).
+    var n = proc_listallpids(nil, 0)
+    var pids = [pid_t](repeating: 0, count: Int(max(n, 0)) + 64)
+    n = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
+    var apps: [[String: Any]] = []
+    for p in pids.prefix(Int(max(n, 0))) where p > 0 {
+      guard let a = NSRunningApplication(processIdentifier: p), a.activationPolicy == .regular, let url = a.bundleURL else { continue }
+      apps.append(["pid": Int(p), "name": a.localizedName ?? url.deletingPathExtension().lastPathComponent, "bundle": url.path])
+    }
+    reply(["ok": true, "apps": apps])
+  case "quit":
+    guard let p = cmd["pid"] as? Int, let a = NSRunningApplication(processIdentifier: pid_t(p)) else { reply(["ok": false, "error": "no such app"]); continue }
+    reply(["ok": a.terminate()])
+  case "hittest":  // read-only: which app owns what is on top at this point (no click)
+    guard let x = cmd["x"] as? Double, let y = cmd["y"] as? Double else { reply(["ok": false, "error": "x/y required"]); continue }
+    reply(["ok": true, "pid": ownerPid(x, y) ?? 0])
   case "axlist":
     reply(axList(skip: pid_t((cmd["skipPid"] as? Int) ?? 0)))
   case "axact":

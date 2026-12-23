@@ -35,6 +35,7 @@ Skydive 模式怎样做得更快的实测——GPT-Live 自己看准按键但只
 | 后台模型 | 推理模型和强度与实时模型独立选择，Auto 按任务选强度 |
 | 线程 | 按项目（工作目录）分组，与 ChatGPT / Codex 桌面版共享，可恢复旧线程 |
 | computer use | 复用 Codex 自带的 `@oai/sky`（Skydive 背后的服务）操作应用 |
+| 用完就关 | Codex 为完成任务临时打开的应用，Skydive 结束时关掉；用户要求打开的、需要确认或展示结果的保留 |
 | Skydive 模式 | `Control+Space` 开关；自动开语音 + 共享桌面；整个会话只登记一次桌面租约；预热专用执行线程（默认 `gpt-6.1-terra`，模型和推理强度可在设置里改，列表与 Codex 共用）；简单点击走快速通道 |
 | 音色 | 30 个 GPT-Live 音色，每个都在 Azure 上实测出声（解码后的音频有音量、转写有内容），设置里可试听 |
 | 诊断 | `~/Library/Logs/Azure Live for Codex/main.log`（不含密钥）；Azure 400 / 401 / 429 用中文说明 |
@@ -127,7 +128,7 @@ sequenceDiagram
 
 ```bash
 npm install
-npm run check        # 类型检查 + 单元测试（89 个）
+npm run check        # 类型检查 + 单元测试（101 个）
 npm run dev          # 开发模式运行
 npm run make         # 打包 .app / .zip / .dmg（含 Swift 点击执行器）
 ```
@@ -141,6 +142,10 @@ npm run make         # 打包 .app / .zip / .dmg（含 Swift 点击执行器）
 | `scripts/e2e-computer-use.mjs` | 语音让 Codex 操作计算器，核对真的按了键 |
 | `scripts/e2e-skydive.mjs` | Skydive 三步语音操作计算器（经 Codex），租约登记与释放 |
 | `scripts/e2e-skydive-act.mjs` | Skydive 静默操作：一段录音里 4 句话，各走一条路（两道算式静默完成并核对显示屏、提问、交给 Codex） |
+| `scripts/e2e-skydive-scenarios.mjs` | S11 的 31 个场景在已安装的 app 里逐条打字发送，核对各应用自己的状态（5 轮 147/150） |
+| `scripts/e2e-skydive-cleanup.mjs` | "用完就关"：只是中间用到的计算器结束后被关掉，用户要求打开的计算器保留 |
+
+所有桌面测试开始前记下正在运行的应用，结束时关掉测试打开的应用、窗口、标签页，删掉临时文件（`scripts/lib/desktop.mjs`）。
 | `scripts/e2e-extra.mjs` | 设置持久化、Codex 崩溃恢复、取消、只读、纯语音、配置错误、静音、恢复线程、桌面被占用 |
 | `scripts/check-voices.mjs` | 逐个试听 30 个音色，必须真的出声才算通过 |
 
@@ -154,7 +159,8 @@ npm run make         # 打包 .app / .zip / .dmg（含 Swift 点击执行器）
 - Codex 自带 computer use 偶尔读不到屏幕（5 次中 2 次，都发生在其他程序同时录屏 / 操作桌面时），原因未查实；Skydive 通道运行稳定。
 - 经由 Codex 的每一步至少约 5 秒（Codex 每轮的固定开销，S11 实测 8–14 秒）；快速点击通道约 2 秒，但只适合画面里一眼可见的单个目标。
 - 静默操作需要给本应用"辅助功能"权限（本系统上叫 Privacy & Security → System & App Protection Override）；Electron 应用默认没有辅助功能名单，只能走 GPT-Live 念坐标。
-- 静默操作执行后还不读应用状态确认结果；Skydive 里打字的请求还不走静默操作。
+- 静默操作执行后只确认"界面有变化"，看不出是否变成了对的样子。
+- Skydive 结束时只关掉 Codex 步骤里打开、且没说要保留的应用；普通模式的 Codex 任务只靠指令里的"用完就关"。
 - Codex 在不存在的工作目录里起不来 `node_repl`（computer use 就没有工具）；Skydive 线程因此在工作区不存在时改用主目录。普通模式的工作区被删时，任务会提示"工作目录不存在"，请重新选择。
 - “移动鼠标即暂停”暂时分不清是你还是工具在移动指针，默认关闭。
 - OpenAI 在 GPT-Live-1.2 新增了普通话音色 `tanyang`、`bailin`，但 Azure 部署目前不接受（2026-12-22 实测 HTTP 400），所以列表里没有；实时视频里的小字和数字可能看错，精确值以截图 / Codex 为准。

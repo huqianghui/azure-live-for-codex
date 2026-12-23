@@ -59,6 +59,11 @@ describe("ActSession", () => {
     const r = await new ActSession(ws, list, []).ask("x");
     expect(r).toMatchObject({ call: null, error: "DeploymentNotFound" });
   });
+  it("gives up when the socket neither opens nor fails (no endless wait)", async () => {
+    const ws: any = { readyState: 0, onopen: null, onmessage: null, onerror: null, onclose: null, send: () => undefined, close() { ws.readyState = 3; } };
+    const r = await new ActSession(ws, list, [], undefined, 200).ask("x");
+    expect(r).toMatchObject({ call: null, error: "连接 gpt-realtime 超时" });
+  });
   it("gives up after the timeout when no call comes", async () => {
     const { ws } = fakeWs({ never: true });
     const r = await new ActSession(ws, list, []).ask("x", 300);

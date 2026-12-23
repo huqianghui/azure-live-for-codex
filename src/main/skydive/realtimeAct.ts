@@ -70,6 +70,8 @@ export class ActSession {
     list: AxList,
     tools: object[],
     private readonly now: () => number = () => performance.now(),
+    /** Opening + session.update must finish within this; a socket that neither opens nor fails stalled a whole test run for 35 min. */
+    connectTimeoutMs = 8000,
   ) {
     ws.onmessage = (m) => {
       try {
@@ -84,14 +86,16 @@ export class ActSession {
       this.wake?.();
     };
     this.ready = new Promise<string | null>((resolve) => {
-      ws.onerror = () => resolve("连接 gpt-realtime 失败");
+      const timer = setTimeout(() => resolve("连接 gpt-realtime 超时"), connectTimeoutMs);
+      const settle = (v: string | null) => { clearTimeout(timer); resolve(v); };
+      ws.onerror = () => settle("连接 gpt-realtime 失败");
       ws.onopen = () => {
         ws.send(JSON.stringify({
           type: "session.update",
           session: { type: "realtime", output_modalities: ["text"], instructions: actInstructions(list), tools, tool_choice: "required", audio: { input: { turn_detection: null } } },
         }));
-        void this.until((ev) => ev.type === "session.updated" || ev.type === "error", 10000).then((ev) =>
-          resolve(!ev ? "gpt-realtime 没有响应" : ev.type === "error" ? String(ev.error?.message ?? "gpt-realtime 报错") : null),
+        void this.until((ev) => ev.type === "session.updated" || ev.type === "error", connectTimeoutMs).then((ev) =>
+          settle(!ev ? "gpt-realtime 没有响应" : ev.type === "error" ? String(ev.error?.message ?? "gpt-realtime 报错") : null),
         );
       };
     });
