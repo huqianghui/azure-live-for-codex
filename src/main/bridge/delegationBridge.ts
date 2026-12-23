@@ -40,7 +40,7 @@ export interface BridgeDeps {
    * Resolve true when it was handled (acted, or left to Live); false sends it on to Codex as before.
    * Not called while a Codex task is running: follow-ups still steer that task.
    */
-  intercept?(text: string): Promise<boolean>;
+  intercept?(text: string, input: "voice" | "text"): Promise<boolean>;
   /** The user is speaking (every input-transcript delta); lets the app prepare ahead of the request. */
   onUserSpeech?(): void;
   /**
@@ -265,16 +265,16 @@ export class DelegationBridge {
       if (!text) return;
       const active = this.task && this.isActive(this.task) ? this.task : null;
       if (active) return void this.steer(active, text, null);
-      void this.offer(text, null);
+      void this.offer(text, null, "voice");
     }, this.opts.settleQuietMs + (this.deps.autoRouteDelayMs?.() ?? 700));
   }
 
   /** Give the intercept a chance first; anything it does not handle becomes a Codex task. */
-  private async offer(text: string, delegationId: string | null): Promise<void> {
+  private async offer(text: string, delegationId: string | null, input: "voice" | "text"): Promise<void> {
     if (this.deps.intercept) {
       let handled = false;
       try {
-        handled = await this.deps.intercept(text);
+        handled = await this.deps.intercept(text, input);
       } catch {
         handled = false;
       }
@@ -333,7 +333,7 @@ export class DelegationBridge {
       return;
     }
     // Skydive: a delegated utterance gets the same first chance as an auto-routed one.
-    if (this.deps.autoRoute?.()) return void (await this.offer(text, delegationId));
+    if (this.deps.autoRoute?.()) return void (await this.offer(text, delegationId, "voice"));
     await this.startTask(text, delegationId);
   }
 
@@ -344,6 +344,8 @@ export class DelegationBridge {
     this.transcript.push({ id: ++this.entrySeq, role: "user", text: `（文字）${t}`, startMs: 0, endMs: 0 });
     const active = this.task && this.isActive(this.task) ? this.task : null;
     if (active) await this.steer(active, t, null);
+    // Skydive: a typed request gets the same first chance as a spoken one (no transcript wait needed).
+    else if (this.deps.autoRoute?.()) await this.offer(t, null, "text");
     else await this.startTask(t, null);
   }
 

@@ -18,6 +18,7 @@ import { InputExecutor } from "./skydive/inputExecutor";
 import { resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive/modelChoice";
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
 import { ActSession, checkDeployment, nodeWs, realtimeUrl, type AxList } from "./skydive/realtimeAct";
+import { AppLedger, type RunningApp } from "./skydive/cleanup";
 import { IPC, type UiCommand, type AppState, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
 
 const DEFAULT_SETTINGS: Settings = {
@@ -170,7 +171,7 @@ const bridge = new DelegationBridge({
   promptOverride: (request) => (skydive.state.active && skydive.state.threadId ? skydive.stepPrompt(request) : null),
   // Silent acting answers within ~1 s of the settled utterance; GPT-Live pointing needs ~2 s to speak.
   autoRouteDelayMs: () => (skydiveRoute("voice").chooser === "realtime" ? 0 : directClickOn() ? 3200 : 700),
-  intercept: (text) => actSilently(text),
+  intercept: (text, input) => actSilently(text, input),
   autoRouteAtTurnEnd: () => skydiveRoute("voice").chooser === "realtime",
   onUserSpeech: () => prepareAct(),
   // Silent acting needs no Codex thread: route as soon as Skydive is on (the warm-up takes ~10 s).
@@ -209,6 +210,27 @@ let prepared: { session: ActSession; list: AxList; rt: Route; at: number } | nul
 let liveCoordsArmed = false;
 /** When the last input-transcript words arrived (≈ end of speech + transcription), for the log. */
 let lastWordAt = 0;
+
+/** Apps the Codex executor opened during this Skydive session (closed at the end unless it kept them). */
+const ledger = new AppLedger();
+/** Tool-call code of the current Codex Skydive step: the evidence that the executor touched an app. */
+let stepToolCode = "";
+
+async function runningApps(): Promise<RunningApp[] | null> {
+  if (!executor.available) return null;
+  const r = await executor.send({ op: "apps" }, 5000).catch(() => null);
+  return r?.ok && Array.isArray(r.apps) ? (r.apps as RunningApp[]) : null;
+}
+
+/** Skydive ended: quit what the executor opened only as a means (docs: CLEANUP_RULE in skydive/cleanup.ts). */
+async function closeExecutorApps(): Promise<void> {
+  const apps = await runningApps();
+  if (!apps) return;
+  const close = ledger.toClose(apps);
+  for (const a of close) await executor.send({ op: "quit", pid: a.pid }, 5000).catch(() => undefined);
+  log("skydive.cleanup", { closed: close.map((a) => a.name), kept: ledger.keptNames });
+  ledger.reset();
+}
 
 function realtimeReady(): boolean {
   return Boolean(state.settings.skydiveRealtimeModel && codexCfg?.baseUrl && apiKey);
@@ -280,8 +302,15 @@ function describeSteps(steps: Step[]): string {
 }
 
 /** Bridge intercept: true = handled here (acted, or left to GPT-Live), false = send on to Codex. */
-async function actSilently(text: string): Promise<boolean> {
-  const rt = prepared?.rt ?? skydiveRoute("voice");
+async function actSilently(text: string, input: "voice" | "text" = "voice"): Promise<boolean> {
+  if (input === "text") {
+    // A typed request: nothing was prepared while speaking; read the list now so it is current.
+    lastWordAt = Date.now(); // the log's "since" then counts from the request
+    prepared?.session.close();
+    prepared = null;
+    await refreshAxList();
+  }
+  const rt = (input === "voice" ? prepared?.rt : null) ?? skydiveRoute(input);
   if (rt.chooser !== "realtime" || !axList) { prepared?.session.close(); prepared = null; axBusy = false; return false; }
   const list = prepared?.list ?? axList;
   const session = prepared?.session ?? newActSession(list, rt);
@@ -291,8 +320,15 @@ async function actSilently(text: string): Promise<boolean> {
   try {
     const r = await session.ask(text);
     const d = r.call ? decide(rt, r.call) : ({ kind: "invalid", why: r.error ?? "没有给出操作" } as const);
-    log("skydive.route", { text, app: list.app, elements: list.elements.length, allowed: rt.allowed, decision: d.kind, decideMs: r.ms, sinceLastWordMs: Date.now() - lastWordAt, error: r.error });
-    if (d.kind === "answer") return true; // GPT-Live answers by itself
+    log("skydive.route", { text, input, app: list.app, elements: list.elements.length, allowed: rt.allowed, decision: d.kind, decideMs: r.ms, sinceLastWordMs: Date.now() - lastWordAt, error: r.error });
+    if (d.kind === "answer") {
+      // Spoken: GPT-Live heard it and answers. Typed: GPT-Live never heard it, so hand it the question.
+      if (input === "text") {
+        if (state.live.status !== "connected") return false;
+        bridge.instruct(`用户在输入框里打字问：“${text}”。请直接用语音回答。不要播报这条说明。`);
+      }
+      return true;
+    }
     if (d.kind === "liveCoords") {
       liveCoordsArmed = true;
       clickedThisTurn = false;
@@ -313,9 +349,14 @@ async function actSilently(text: string): Promise<boolean> {
     }
     const x = await executor.send({ op: "axact", steps: d.steps }, 15000);
     const desc = describeSteps(d.steps);
-    log("skydive.act", { steps: d.steps, ok: x.ok, done: x.done, error: x.error, totalMs: Date.now() - t0, sinceLastWordMs: Date.now() - lastWordAt });
+    log("skydive.act", { steps: d.steps, ok: x.ok, done: x.done, changed: x.changed, error: x.error, totalMs: Date.now() - t0, sinceLastWordMs: Date.now() - lastWordAt });
     if (!x.ok) {
       skydive.acting(`静默操作没做完（${x.error}），交给后台处理`);
+      return false;
+    }
+    if (x.changed === false) {
+      // Every step "succeeded" but the window looks exactly the same: do not claim it was done.
+      skydive.acting("操作执行了，但界面没有变化，交给后台处理");
       return false;
     }
     skydive.acting(`静默操作：${desc}`);
@@ -345,7 +386,16 @@ async function onLiveSpeech(delta: string): Promise<void> {
   const said = bridge.dropPendingUtterance();
   if (!target) return void log("skydive.direct.offscreen", { p, said });
   const t0 = Date.now();
-  const r = await executor.send({ op: "click", x: target.x, y: target.y });
+  // The helper hit-tests the point: never into this app (main window, capsule), and only into the app the
+  // user works in (a point on a desktop widget once opened Calendar and Photos).
+  const r = await executor.send({ op: "click", x: target.x, y: target.y, avoidPid: process.pid, onlyTarget: true });
+  if (r.refused) {
+    const where = r.refused === "own" ? "Azure Live 自己的窗口" : "别的应用或桌面";
+    log("skydive.direct.refused", { reason: r.refused, frame: p, screen: target, said, error: r.error });
+    skydive.acting(`那个位置在${where}上，没有点击`);
+    bridge.instruct(`你说的位置（${p.x}, ${p.y}）落在${where}上，不在用户正在用的应用里，应用没有点击。告诉用户没找到目标，请用户说得更具体，或交给后台处理。不要播报这条说明。`);
+    return;
+  }
   log("skydive.direct.click", { said, frame: p, screen: target, ok: r.ok, error: r.error, ms: Date.now() - t0 });
   skydive.acting(r.ok ? `已点击（${target.x}, ${target.y}）` : `点击失败：${r.error}`);
   bridge.instruct(r.ok ? `已经在屏幕上点击了你说的位置（${p.x}, ${p.y}）。不要重复坐标，等用户下一句。不要播报这条说明。` : `刚才的点击没有执行：${r.error}。告诉用户，并建议交给后台处理。`);
@@ -386,6 +436,7 @@ async function startSkydive(): Promise<void> {
   log("skydive.start", { active: skydive.state.active });
   if (skydive.state.active) return showCapsule();
   showCapsule();
+  ledger.reset();
   const model = resolveSkydiveModel(state.settings.skydiveModel, state.settings.codexModel, state.codex.models, codexCfg?.model ?? null);
   const effort = resolveSkydiveEffort(state.settings.skydiveEffort, model, state.codex.models);
   log("skydive.model", { model, effort });
@@ -428,6 +479,7 @@ async function stopSkydive(): Promise<void> {
   stopAxWatch();
   if (bridge.task && (bridge.task.status === "running" || bridge.task.status === "preparing") && bridge.task.threadId === skydive.state.threadId) await bridge.cancelTask().catch(() => undefined);
   await skydive.stop();
+  await closeExecutorApps().catch((e) => log("skydive.cleanup.error", String(e)));
   uiCommand({ type: "endVoice" });
   capsule?.hide();
 }
@@ -687,6 +739,14 @@ async function startCodex(): Promise<void> {
     // A tool server that does not start leaves the model without its tools; make it visible in the log.
     if (method === "mcpServer/startupStatus/updated" && params?.status === "failed") log("codex.mcp.failed", { name: params.name, error: String(params.error ?? "").slice(0, 300) });
     if (!skydive.state.active || params?.threadId !== skydive.state.threadId) return;
+    // App ledger: what is running when a Codex step starts and ends (new apps = opened by the executor).
+    if (method === "turn/started") { stepToolCode = ""; void runningApps().then((a) => a && ledger.stepStarted(a)); }
+    if (method === "item/started" && params.item?.type === "mcpToolCall") stepToolCode += `\n${JSON.stringify(params.item.arguments ?? "")}`;
+    if (method === "turn/completed") {
+      const said = bridge.task?.turnId === params.turn?.id ? bridge.task?.finalText ?? "" : skydiveWarmText;
+      const code = stepToolCode;
+      void runningApps().then((a) => a && ledger.stepEnded(a, said, code));
+    }
     if (method === "item/completed" && params.item?.type === "agentMessage" && bridge.task?.turnId !== params.turnId) {
       skydiveWarmText += String(params.item.text ?? "");
     } else if (method === "turn/completed") {

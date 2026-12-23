@@ -300,4 +300,18 @@ describe("DelegationBridge", () => {
       expect(offered).toEqual(["再算一下一百二十三乘四十五，再减去六百七十八", "现在显示多少"]);
     });
   });
+
+  it("Skydive: a typed request is offered to the intercept as text; outside Skydive it goes straight to Codex", async () => {
+    const offered: [string, string][] = [];
+    let skydive = true;
+    const h = harness({ autoRoute: () => skydive, intercept: async (t, input) => { offered.push([t, input]); return true; } });
+    h.ev("s1", started("s1"));
+    await h.bridge.submitText("打开蓝牙设置");
+    expect(offered).toEqual([["打开蓝牙设置", "text"]]);
+    expect(h.turns).toHaveLength(0);
+    skydive = false;
+    await h.bridge.submitText("检查一下项目");
+    expect(offered).toHaveLength(1);
+    expect(h.turns).toHaveLength(1);
+  });
 });

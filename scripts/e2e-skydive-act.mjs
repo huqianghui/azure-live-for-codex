@@ -8,7 +8,8 @@
 // Checks come from the app's own log (skydive.route / skydive.act) and from Calculator's display.
 //   node scripts/e2e-skydive-act.mjs [app] [realtime-deployment]
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { snapshotDesktop } from "./lib/desktop.mjs";
 import os from "node:os";
 import path from "node:path";
 
@@ -70,6 +71,7 @@ const check = (name, ok, detail = "") => { checks.push(ok); console.log(`${ok ? 
 // ---- run --------------------------------------------------------------------------------------------
 osa('quit app "Azure Live for Codex"');
 await sleep(2500);
+const desktop = snapshotDesktop(); // everything launched from here on is closed at the end
 check("lease free before start", leaseStatus()?.busy === false, JSON.stringify(leaseStatus()));
 sh("open", ["-a", "Calculator"]);
 const logStart = existsSync(logFile) ? statSync(logFile).size : 0;
@@ -121,6 +123,10 @@ try {
   await evaluate(`window.azureLive.saveSettings(${JSON.stringify({ skydiveRoute: before.skydiveRoute, skydiveRealtimeModel: before.skydiveRealtimeModel, skydiveDirectClick: before.skydiveDirectClick, skydiveMouseTakeover: before.skydiveMouseTakeover })})`).catch(() => undefined);
   check("Skydive stopped, lease released", leaseStatus()?.busy === false, JSON.stringify(leaseStatus()));
   osa('quit app "Azure Live for Codex"');
+  await sleep(1500);
+  console.log("      test cleanup closed:", desktop.restore().join(", ") || "nothing");
+  for (const s of STEPS) for (const ext of ["aiff", "wav"]) rmSync(`/tmp/alc-act-${s.at}.${ext}`, { force: true });
+  rmSync(wav, { force: true });
 }
 console.log(`\n${checks.filter(Boolean).length}/${checks.length} checks passed`);
 process.exit(checks.every(Boolean) ? 0 : 1);
