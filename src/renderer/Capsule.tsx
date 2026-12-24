@@ -31,7 +31,7 @@ export function Capsule() {
         <div className="capsule-text ellipsis" title={line ?? ""}>{line ?? "Skydive"}</div>
         <button className="cap-btn" title="麦克风" onClick={() => void api.skydive("toggleMic")}><Icon name="mic" size={16} /></button>
         <button className="cap-btn" title="打开主窗口" onClick={() => void api.skydive("showMain")}><Icon name="window" size={16} /></button>
-        <button className="cap-btn stop" title="停止 Skydive（Control+Space 或 Esc）" onClick={() => void api.skydive("stop", "capsule-button")}><Icon name="stop" size={14} /></button>
+        <button className="cap-btn stop" title={`停止 Skydive（${s.settings.skydiveShortcut} 或 Esc）`} onClick={() => void api.skydive("stop", "capsule-button")}><Icon name="stop" size={14} /></button>
       </div>
       {approval && (
         <div className="capsule-approval">

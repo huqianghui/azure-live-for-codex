@@ -1,5 +1,5 @@
 // Layout follows the ChatGPT desktop app (sidebar · centred conversation · pill composer with a
-// voice orb above it). Controls borrowed from Skydive: Control+Space toggles voice, Esc twice stops.
+// voice orb above it). The Skydive shortcut (a setting, Control+Space by default) toggles Skydive; Esc twice stops.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { REALTIME_MODEL_CANDIDATES, VOICE_CANDIDATES, type AppState, type CaptureSource, type Settings, type ShareKind, type TaskView, type ThreadSummary } from "../shared/types";
 import { LiveClient } from "./live/LiveClient";
@@ -239,7 +239,7 @@ export function App() {
         </div>
 
         <div className="side-footer">
-          <button className={`skydive-entry ${s.skydive.active ? "on" : ""}`} title="Skydive：语音实时操作电脑（Control+Space）" onClick={() => void api.skydive(s.skydive.active ? "stop" : "start")}>
+          <button className={`skydive-entry ${s.skydive.active ? "on" : ""}`} title={`Skydive：语音实时操作电脑（${s.settings.skydiveShortcut}）`} onClick={() => void api.skydive(s.skydive.active ? "stop" : "start")}>
             <Icon name="cursor" size={16} />
             <span>Skydive</span>
             <kbd>⌃Space</kbd>
@@ -354,9 +354,9 @@ export function App() {
             {typed.trim() ? (
               <button className="round send" title="发送" onClick={submit}><Icon name="arrow-up" /></button>
             ) : inCall ? (
-              <button className="round end" title="结束语音（Control+Space）" onClick={() => void client.close("user")}><Icon name="x" /></button>
+              <button className="round end" title="结束语音" onClick={() => void client.close("user")}><Icon name="x" /></button>
             ) : (
-              <button className="round voice" title="开始语音（Control+Space）" disabled={busy} onClick={() => void startCall()}><Icon name="waveform" /></button>
+              <button className="round voice" title="开始语音" disabled={busy} onClick={() => void startCall()}><Icon name="waveform" /></button>
             )}
           </div>
         </footer>
@@ -477,6 +477,8 @@ export function App() {
             <label>开始 / 停止 Skydive 的快捷键
               <select value={s.settings.skydiveShortcut} onChange={(e) => save({ skydiveShortcut: e.target.value })}>
                 <option value="Control+Space">Control+Space（与 Codex 相同；也是 macOS 切换输入法的快捷键）</option>
+                <option value="Control+Option+Command+Space">Control+Option+Command+Space（不和系统默认快捷键冲突；左右修饰键都会触发）</option>
+                <option value="Command+Option+Space">Option+Command+Space（会占用访达搜索窗口的快捷键）</option>
                 <option value="Control+Option+Space">Control+Option+Space</option>
                 <option value="Command+Shift+Space">Command+Shift+Space</option>
               </select>
@@ -515,7 +517,7 @@ export function App() {
               );
             })()}
             <label className="check"><input type="checkbox" checked={s.settings.skydiveMouseTakeover} onChange={(e) => save({ skydiveMouseTakeover: e.target.checked })} />移动鼠标时暂停当前操作（实验性：目前分不清是你还是工具在移动指针，可能误停）</label>
-            <p className="hint">Control+Space 开始或停止 Skydive；停止键或 Esc 也能停止。电脑操作经由 Codex 自带的 computer use 完成，每步约 5 秒以上。</p>
+            <p className="hint">{s.settings.skydiveShortcut} 开始或停止 Skydive；停止键或 Esc 也能停止。电脑操作经由 Codex 自带的 computer use 完成，每步约 5 秒以上。</p>
           </div>
         </Modal>
       )}
