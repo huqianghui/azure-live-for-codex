@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.3.2 (2026-12-24)
+
+Microsoft Teams, verified in the owner's Teams (messages to the owner's own chat, each checked on a screenshot).
+
+### Fixed
+- Web apps (Teams) see no text or keys while in the background, and no accessibility writes even in front:
+  the app brings them forward for typing (owner's choice), checks they really are in front, and sends real keys to
+  that app's process only — never to whatever is in front (a Return once reached the terminal).
+- One way of typing per field: setting the value and typing again sent "hello worldhello world".
+- Opening a chat: press, focus + Return, or a real click (pointer put back), each checked by the window showing that
+  name; a chat that opened wrong stops everything before typing (it once opened another person's chat).
+- Finding a person by name: search → click the suggestion under the box (↓ + Return picked a filter chip) → check.
+- Chat messages are sent with Return (Teams' Send button ignores accessibility presses).
+- A confirmed step with no effect is reported as not done, not retried through Codex.
+- Sending without the word 发送 (给自己发…, 发一条…) also waits for confirmation.
+
+### Verified in Teams
+- A (row click): one "hello world (A)"; B (search + pick): one "hello world (B)", 3.0 s; full app flow
+  ("给自己发 hello world" → capsule confirmation → "确认"): one "hello world", 1.5 s.
+- `alc-fixture-web` (Teams-like page in WKWebView): self chat, wrong-chat trap, replace — 3/3; A/B 3/3 each.
+
 ## 0.2.3.1 (2026-12-24)
 
 From the owner's Teams attempt ("给自己发 hello world") and a read-only check of Outlook, Word, Excel, PowerPoint,
