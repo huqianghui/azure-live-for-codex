@@ -10,6 +10,9 @@ import os from "node:os";
 import path from "node:path";
 import { snapshotDesktop } from "./lib/desktop.mjs";
 import { buildNative, expect, fixtureBundle, runner, sleep } from "./lib/fixture.mjs";
+import { deleteTestThreadsOnExit } from "./lib/codex-threads.mjs";
+// Codex threads this run creates are deleted when it ends (owner: delete, not only archive).
+await deleteTestThreadsOnExit();
 
 const appPath = process.argv[2] ?? "/Applications/Azure Live for Codex.app";
 const PORT = 9334;

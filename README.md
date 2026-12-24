@@ -217,7 +217,7 @@ npm run make         # 打包 .app / .zip / .dmg（含 Swift 小助手）
 | `scripts/check-voices.mjs` | 逐个试听 30 个音色，必须真的出声才算通过 | 真实 Azure |
 | `scripts/timing-report.mjs` | 从日志按路径列出“说完话 → 路由 → 执行 → 核对 → 合计”的中位数和 p95 | 本机日志 |
 
-测试尽量只用测试应用 `alc-fixture`（从不激活自己、每个动作写进事件文件）；用到真实应用的测试开始前记下正在运行的应用，结束时关掉测试打开的应用、窗口、标签页，删掉临时文件（`scripts/lib/desktop.mjs`）。
+测试尽量只用测试应用 `alc-fixture`（从不激活自己、每个动作写进事件文件）；用到真实应用的测试开始前记下正在运行的应用，结束时关掉测试打开的应用、窗口、标签页，删掉临时文件（`scripts/lib/desktop.mjs`），并**删除**测试新建的 Codex 线程（不只是归档；`scripts/lib/codex-threads.mjs`，只删测试期间新建、且名字带“Azure Live：”或工作目录在 /tmp 测试目录下的线程）。
 最新结果见 [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md)，详细过程见 [`docs/VERIFICATION.md`](docs/VERIFICATION.md)。
 
 ## 已知限制

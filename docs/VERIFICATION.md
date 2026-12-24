@@ -7,6 +7,13 @@ Each check is marked by what it actually exercised:
 - **Codex** — the real `codex app-server` (codex-cli 0.179.0) on the Azure `gpt-6.3-astra` model.
 - **Human** — needs the owner at the Mac (permission prompts, real microphone, listening).
 
+## 2026-12-24 — test threads deleted after every run
+
+| Check | Result |
+|---|---|
+| Leftover test threads in the owner's Codex history (`/private/tmp/alc-testproj` ×10, `/tmp/alc-extra-ws` ×2, Skydive warm-ups and one probe in `/tmp` ×4) | **deleted** with `thread/delete` (stable method): 198 → 182 threads; none outside the test directories touched |
+| `deleteTestThreadsOnExit()`: a script makes a thread like the app does (test directory, "Azure Live：" name, one turn), then exits | the thread was listed during the run and **deleted at exit**; total back to 182 |
+
 ## 2026-12-24 — act modes, confirmations, instant commands, masks (installed app; test app only)
 
 None of the owner's apps were used: every case runs against `alc-fixture`, which never activates itself.

@@ -13,6 +13,9 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, 
 import { snapshotDesktop } from "./lib/desktop.mjs";
 import os from "node:os";
 import path from "node:path";
+import { deleteTestThreadsOnExit } from "./lib/codex-threads.mjs";
+// Codex threads this run creates are deleted when it ends (owner: delete, not only archive).
+await deleteTestThreadsOnExit();
 
 const ROUNDS = Number(process.argv[2] ?? 5);
 const GROUPS = (process.argv[3] ?? "calc,settings,finder,web,textedit,route").split(",");

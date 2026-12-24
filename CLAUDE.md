@@ -43,6 +43,9 @@ ship → `/ship`. Planning documents gstack writes to `~/.gstack/projects/…` a
 - `VERSION` (four parts, `0.x.y.z`) must equal the newest `CHANGELOG.md` heading — CI checks it.
 - Keep `docs/IMPLEMENTATION-STATUS.md` current. Mark each item as one of: unit-tested (mocked),
   verified against real Azure, verified with real Codex, or needs a human listening check.
+- Tests leave the machine as they found it: apps / windows they opened are closed (`scripts/lib/desktop.mjs`),
+  and the Codex threads they created are **deleted**, not archived (`scripts/lib/codex-threads.mjs`,
+  one `await deleteTestThreadsOnExit()` at the top of every app test).
 - Do not claim something works without running it. Spike logs live in `.scratch/` (git-ignored);
   write the conclusions into `docs/`.
 
