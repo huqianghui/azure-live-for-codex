@@ -40,6 +40,7 @@ var stopRequested = false      // set by the watcher, checked by axAct between s
 var lastUserInput: TimeInterval = 0
 var lastUserEvent: TimeInterval = 0
 var watching = false
+var watchTap: CFMachPort? = nil
 
 func mark(_ e: CGEvent?) { e?.setIntegerValueField(.eventSourceUserData, value: MARK) }
 
@@ -48,7 +49,8 @@ func startWatch() -> Bool {
   let mask: CGEventMask = [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .mouseMoved, .leftMouseDragged, .scrollWheel]
     .reduce(0) { $0 | (1 << $1.rawValue) }
   let cb: CGEventTapCallBack = { _, type, event, _ in
-    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { return Unmanaged.passUnretained(event) }
+    // The system disables a tap it thinks is slow: switch it straight back on, or the watcher goes deaf.
+    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { if let t = watchTap { CGEvent.tapEnable(tap: t, enable: true) }; return Unmanaged.passUnretained(event) }
     if event.getIntegerValueField(.eventSourceUserData) == MARK { return Unmanaged.passUnretained(event) }
     let now = Date().timeIntervalSince1970
     lastUserInput = now
@@ -59,6 +61,7 @@ func startWatch() -> Bool {
     return Unmanaged.passUnretained(event)
   }
   guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .listenOnly, eventsOfInterest: mask, callback: cb, userInfo: nil) else { return false }
+  watchTap = tap
   let src = CFMachPortCreateRunLoopSource(nil, tap, 0)
   let t = Thread {
     CFRunLoopAddSource(CFRunLoopGetCurrent(), src, .commonModes)
@@ -424,13 +427,24 @@ func fingerprint(_ pid: pid_t) -> String {
 
 /// verify false: skip the post-action change check (instant commands: a scroll or zoom changes nothing it sees,
 /// and waiting for it cost 1.5 s per command, timing log 2026-12-24).
+/// NSRunningApplication.activate() from this background helper is ignored on macOS 14+ (cooperative activation;
+/// fixture test 2026-12-24: the app never came forward). Accessibility can: AXFrontmost on the app, AXRaise its window.
+func bringToFront(_ app: NSRunningApplication) {
+  app.activate()
+  let el = AXUIElementCreateApplication(app.processIdentifier)
+  AXUIElementSetAttributeValue(el, "AXFrontmost" as CFString, kCFBooleanTrue)
+  if let w = attr(el, "AXMainWindow") ?? (attr(el, "AXWindows") as? [AXUIElement])?.first.map({ $0 as CFTypeRef }) {
+    AXUIElementPerformAction(w as! AXUIElement, "AXRaise" as CFString)
+  }
+}
+
 func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t, verify: Bool = true) -> [String: Any] {
   guard AXIsProcessTrusted() else { return ["ok": false, "error": "not trusted"] }
   guard cachePid != 0, let app = NSRunningApplication(processIdentifier: cachePid) else { return ["ok": false, "error": "no element list"] }
   // The steps were chosen for that app's list; a newer list of another app (same button names) must not get them.
   if pid != 0 && pid != cachePid { return ["ok": false, "done": 0, "error": "list is of another app", "refused": "changed"] }
   background = !activate
-  if activate { app.activate(); usleep(120_000) }
+  if activate { bringToFront(app); usleep(120_000) }
   let before = verify ? fingerprint(cachePid) : ""
   var done = 0
   stopRequested = false
@@ -621,9 +635,19 @@ func handle(_ op: String, _ cmd: [String: Any]) {
     reply(["ok": true, "rects": rects])
   case "watch":
     reply(["ok": true, "watching": startWatch()])
-  case "nudge":  // tests: an unmarked pointer event at the current position (looks like the user; moves nothing)
+  case "nudge":  // tests: unmarked pointer events (look like the user; the pointer ends where it was)
+    // A move to the same point is dropped by the window server: 1 px over and back (the pointer ends where it was).
     let p = CGEvent(source: nil)?.location ?? .zero
+    CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: p.x + 1, y: p.y), mouseButton: .left)?.post(tap: .cghidEventTap)
+    usleep(20_000)
     CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
+    reply(["ok": true])
+  case "userkey":  // tests: a real (unmarked) key press at the HID level — only while app `pid` is frontmost
+    // Checked by a freshly started helper (NSWorkspace is current at launch), so the key cannot land in a terminal.
+    guard let p = cmd["pid"] as? Int, let key = cmd["key"] as? String, let code = keyCodes[key] else { reply(["ok": false, "error": "pid/key required"]); return }
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid_t(p) else { reply(["ok": false, "error": "not frontmost", "refused": "front"]); return }
+    CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true)?.post(tap: .cghidEventTap)
+    CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false)?.post(tap: .cghidEventTap)
     reply(["ok": true])
   case "testesc":  // tests: an unmarked Esc sent to one app only (pid), as if the user pressed it there
     guard let p = cmd["pid"] as? Int else { reply(["ok": false, "error": "pid required"]); return }

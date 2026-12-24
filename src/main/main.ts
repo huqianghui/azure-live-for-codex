@@ -448,7 +448,8 @@ let lastScroll: LastScroll | null = null;
 /** An app opened in the background: the target of the next requests until the user switches apps. */
 let bgTarget: { pid: number; app: string; frontWas: number } | null = null;
 
-async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boolean> {
+/** null: not an instant command after all (e.g. "打开蓝牙设置" names no app) — route it as usual. */
+async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boolean | null> {
   const t0 = Date.now();
   prepared?.session.close();
   prepared = null;
@@ -465,7 +466,7 @@ async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boole
     const frontWas = axList?.pid ?? 0;
     const r = await executor.send({ op: "open", name: inst.name, activate: rules.activate }, 12000);
     log("skydive.instant.open", { ok: r.ok, app: r.app, error: r.error, ms: Date.now() - t0 });
-    if (!r.ok) return false; // an unknown or ambiguous name: the model / Codex can still find it
+    if (!r.ok) return null; // no app by that name ("打开蓝牙设置", "打开帮助中心"): silent acting / Codex as usual
     if (!rules.activate) bgTarget = { pid: Number(r.pid), app: String(r.app), frontWas };
     skydive.acting(`已打开「${r.app}」${rules.activate ? "" : "（在后台）"}`);
     bridge.instruct(`应用已经打开了「${r.app}」${rules.activate ? "" : "，放在后台，没有切到前台；接下来的操作都在它里面做，直到用户切换应用"}。只用一句很短的话确认。不要播报这条说明。`);
@@ -626,7 +627,10 @@ async function actSilently(text: string, input: "voice" | "text" = "voice"): Pro
     return true;
   }
   const inst = skydive.state.active && executorTrusted && state.settings.skydiveDirectClick ? parseInstant(text, lastScroll) : null;
-  if (inst) return runInstant(inst, input);
+  if (inst) {
+    const handled = await runInstant(inst, input);
+    if (handled !== null) return handled;
+  }
   if (input === "text") {
     // A typed request: nothing was prepared while speaking; read the list now so it is current.
     lastWordAt = Date.now(); // the log's "since" then counts from the request

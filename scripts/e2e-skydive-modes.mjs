@@ -76,6 +76,7 @@ try {
   await sleep(2000);
   // The app's own window came up for the test; the fixture must not take the front from whatever is there now.
   const frontStart = front();
+  const frontBundle = (/"([^"]+)"/.exec(sh("lsappinfo", ["info", "-only", "bundleid", frontStart])) ?? [])[1] ?? "com.apple.finder";
 
   await r.test("background · 打开 ALC Fixture: opened behind, not activated (instant, no model)", async () => {
     const m = statSync(logFile).size;
@@ -177,6 +178,36 @@ try {
     await sleep(1000);
     expect(!events().slice(n0).some((e) => e.ev === "press"), "pressed in guide mode");
   });
+  await r.test("Esc twice on the keyboard (test app in front): a pending 发送 is cancelled, nothing pressed", async () => {
+    await setMode("background");
+    const { Helper } = await import("./lib/fixture.mjs");
+    const pid = events().find((e) => e.ev === "ready")?.pid;
+    expect(pid, "fixture not running");
+    const n0 = events().length;
+    const m = statSync(logFile).size;
+    await type("点发送");
+    expect(await waitFor(async () => (await state()).skydive.confirm), "no confirmation shown");
+    // Bring the test app to the front so the keys reach it and nothing else, then give the front back.
+    const h = new Helper();
+    await h.send({ op: "axlist", pid });
+    await h.send({ op: "axact", steps: [{ press: "下一步" }], activate: true, pid });
+    h.close();
+    await sleep(400);
+    const keys = [];
+    for (let i = 0; i < 2; i++) {
+      const one = new Helper(); // fresh process: its idea of the frontmost app is current
+      keys.push(await one.send({ op: "userkey", key: "escape", pid }));
+      one.close();
+      await sleep(250);
+    }
+    osa(`tell application id "${frontBundle}" to activate`);
+    expect(keys.every((k) => k.ok), `keys not sent: ${JSON.stringify(keys)}`);
+    expect(await waitFor(() => logEvents(m, "skydive.emergencyStop")[0], 5000), "no emergency stop");
+    expect(await waitFor(async () => !(await state()).skydive.confirm, 3000), "confirmation still pending");
+    await sleep(800);
+    expect(!events().slice(n0).some((e) => e.ev === "press" && e.name === "发送"), "发送 was pressed");
+  });
+
   await r.test("password window masked: the test app (posing as one) goes out black, and the mask goes when it closes", async () => {
     // The only case that shows a window: a small floating test window for ~3 s (Stage Manager / full-screen safe).
     const { Fixture } = await import("./lib/fixture.mjs");

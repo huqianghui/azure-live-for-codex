@@ -202,9 +202,10 @@ try {
       await relist();
       const other = new Helper();
       const m = fx.mark();
-      const p = act(many(30), { activate: true });
-      await sleep(400);
-      await other.send({ op: "nudge" });
+      let finished = false;
+      const p = act(many(30), { activate: true }).then((x) => ((finished = true), x));
+      // Bringing the app forward takes ~1 s; input before the steps start does not count, so keep nudging.
+      while (!finished) { await sleep(300); await other.send({ op: "nudge" }); }
       const x = await p;
       other.close();
       expect(!x.ok && x.refused === "user", JSON.stringify(x));
@@ -217,7 +218,8 @@ try {
       const x = await act([{ press: "下一步" }], { activate: true });
       expect(x.ok, x.error);
       await sleep(300);
-      expect(fx.since(m).some((e) => e.ev === "activated"), "not activated");
+      // The takeover case may already have brought it forward: what counts is that it is in front now.
+      expect(fx.events().some((e) => e.ev === "activated") && front().asn !== front0.asn, "fixture not in front");
     });
   }
 } finally {

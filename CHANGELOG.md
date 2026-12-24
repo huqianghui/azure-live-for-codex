@@ -31,6 +31,10 @@ Features borrowed from the open-source freefall, checked against our own code fi
 - Return in a single-line field submits; it used to append a newline to the field.
 - Typed text is no longer written to the log (length only).
 - Instant commands skip the 1.5 s post-action change check they never used.
+- Drive mode never brought the app forward: `NSRunningApplication.activate()` from the background helper is
+  ignored on macOS 14+; the helper now uses accessibility (`AXFrontmost` + `AXRaise`).
+- "打开蓝牙设置" / "打开帮助中心" name no app: they now go to silent acting as before instead of straight to Codex.
+- The input watcher switches itself back on when macOS disables it.
 
 ## 0.2.2.2 (2026-12-24)
 
