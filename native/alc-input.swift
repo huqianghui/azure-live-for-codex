@@ -187,14 +187,32 @@ var cachePid: pid_t = 0
 /// The app the user is working in: the frontmost app, unless that is us (the main window was just clicked);
 /// then the top-most on-screen window that is not ours. Window order alone picked the wrong app when
 /// Stage Manager kept another app's window on top (verification test, 2026-12-23).
-/// How the last targetApp() chose: "frontmost" (NSWorkspace), "axfocus", "windows" (top-most window), or "none".
+/// The front app as LaunchServices knows it NOW. NSWorkspace.frontmostApplication goes stale in this long-running,
+/// window-less helper (it stayed at Firefox while Teams, Word, Excel and Outlook were brought forward — 2026-12-24),
+/// so ask `lsappinfo` each time (~10 ms).
+func frontPid() -> pid_t? {
+  func run(_ args: [String]) -> String {
+    let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/lsappinfo"); p.arguments = args
+    let pipe = Pipe(); p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
+    do { try p.run() } catch { return "" }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+    return String(data: data, encoding: .utf8) ?? ""
+  }
+  let asn = run(["front"]).trimmingCharacters(in: .whitespacesAndNewlines)
+  guard asn.hasPrefix("ASN:") else { return nil }
+  let info = run(["info", "-only", "pid", asn])
+  guard let r = info.range(of: #"=\s*(\d+)"#, options: .regularExpression) else { return nil }
+  return pid_t(info[r].filter { $0.isNumber })
+}
+
+/// How the last targetApp() chose: "frontmost" (LaunchServices now), "axfocus", "windows" (top-most window), or "none".
 var targetVia = "none"
 
 func targetApp(skip: pid_t) -> NSRunningApplication? {
   // 1. NSWorkspace's frontmost app: current now that the main thread runs a run loop (it used to stay at its first
   //    value). The AX question below returned nothing in the helper (2026-12-24), and the window-order guess then
   //    picked Firefox while the owner worked in Teams.
-  if let f = NSWorkspace.shared.frontmostApplication, f.processIdentifier != skip, f.processIdentifier != getpid(), f.activationPolicy == .regular {
+  if let p = frontPid(), p != skip, p != getpid(), let f = NSRunningApplication(processIdentifier: p), f.activationPolicy == .regular {
     targetVia = "frontmost"; return f
   }
   var pid: pid_t = 0
@@ -398,10 +416,10 @@ var lastError = ""
 /// the app forward for typing, check that it really is in front, and send the keys to that app's process only — a key
 /// must never land in another app (a Return once reached the terminal).
 func ensureFront() -> Bool {
-  if NSWorkspace.shared.frontmostApplication?.processIdentifier == cachePid { return true }
+  if frontPid() == cachePid { return true }
   guard let app = NSRunningApplication(processIdentifier: cachePid) else { return false }
   bringToFront(app)
-  for _ in 0..<15 { usleep(100_000); if NSWorkspace.shared.frontmostApplication?.processIdentifier == cachePid { usleep(150_000); return true } }
+  for _ in 0..<15 { usleep(100_000); if frontPid() == cachePid { usleep(150_000); return true } }
   return false
 }
 
