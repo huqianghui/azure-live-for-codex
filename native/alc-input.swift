@@ -340,8 +340,13 @@ func pressElement(_ el: AXUIElement, _ role: String) -> Bool {
     if hitClick(el) { return true }
   }
   if settable(el, "AXSelected") { return AXUIElementSetAttributeValue(el, "AXSelected" as CFString, kCFBooleanTrue) == .success }
-  // No declared action (web content in Teams): try AXPress anyway, then focus it and press the key a person would.
-  if AXUIElementPerformAction(el, "AXPress" as CFString) == .success { return true }
+  // No declared action (web content in Teams): try AXPress anyway — but Teams' Send button returns success and does
+  // nothing (2026-12-24), so only count it when the window changed; otherwise focus it and press the key a person would.
+  let before = fingerprint(cachePid)
+  if AXUIElementPerformAction(el, "AXPress" as CFString) == .success {
+    usleep(350_000)
+    if fingerprint(cachePid) != before { return true }
+  }
   if settable(el, "AXFocused"), AXUIElementSetAttributeValue(el, "AXFocused" as CFString, kCFBooleanTrue) == .success {
     usleep(80_000)
     let key = (role == "AXRow" || role == "AXCell" || role == "AXLink") ? "return" : "space"
@@ -353,12 +358,37 @@ func pressElement(_ el: AXUIElement, _ role: String) -> Bool {
 /// Text goes straight into the focused element (synthetic keystrokes were silently dropped in S11).
 var lastError = ""
 
+/// Real key presses with the text, to the target app only in background mode (marked as ours for the watcher).
+func typeKeys(_ text: String) {
+  let src = CGEventSource(stateID: .hidSystemState)
+  for scalar in text.unicodeScalars {
+    var u = Array(String(scalar).utf16)
+    let d = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: true); d?.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u); mark(d)
+    let up = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: false); up?.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u); mark(up)
+    if background { d?.postToPid(cachePid); up?.postToPid(cachePid) } else { d?.post(tap: .cghidEventTap); up?.post(tap: .cghidEventTap) }
+    usleep(12_000)
+  }
+}
+
 /// replace: the field's whole content becomes `text` (otherwise it is inserted at the caret / appended).
+/// Web editors (Teams' message box) ignore a value set through accessibility — the page never sees an input event,
+/// so nothing could be sent (2026-12-24). When the field does not show the text afterwards, real key presses type it.
 func insertText(_ text: String, replace: Bool = false) -> Bool {
   let root = AXUIElementCreateApplication(cachePid)
   guard let f = attr(root, "AXFocusedUIElement") else { lastError = "no focused element"; return false }
   let el = f as! AXUIElement
   if isSecure(el) { lastError = "secure field"; return false }
+  let ok = setText(el, text, replace: replace)
+  if text == "\n" { return ok }
+  usleep(120_000)
+  if str(el, "AXValue").contains(text) { return ok }
+  if replace { _ = sendKey("a", ["cmd"]); usleep(60_000) }
+  typeKeys(text)
+  usleep(150_000)
+  return str(el, "AXValue").contains(text) || str(el, "AXRole") == "AXTextArea"
+}
+
+func setText(_ el: AXUIElement, _ text: String, replace: Bool) -> Bool {
   if str(el, "AXRole") == "AXTextField" && settable(el, "AXValue") {  // web inputs ignore AXSelectedText
     let v = replace ? text : str(el, "AXValue") + text
     return AXUIElementSetAttributeValue(el, "AXValue" as CFString, v as CFString) == .success
@@ -371,17 +401,39 @@ func insertText(_ text: String, replace: Bool = false) -> Bool {
 /// Return in the focused element. A single-line field submits (AXConfirm, else the key); writing "\n" into its
 /// value only appended a newline (fixture test, 2026-12-24). A multi-line area takes the newline as text, as before
 /// (synthetic keystrokes were dropped there in S11).
+/// Inside a web page (Teams' message box is a web editor): accessibility values do not reach the page.
+func inWeb(_ e: AXUIElement) -> Bool {
+  var cur: AXUIElement? = e
+  for _ in 0..<40 {
+    guard let c = cur else { return false }
+    if str(c, "AXRole") == "AXWebArea" { return true }
+    cur = attr(c, "AXParent").map { $0 as! AXUIElement }
+  }
+  return false
+}
+
 func pressReturn() -> Bool {
   let root = AXUIElementCreateApplication(cachePid)
   if let f = attr(root, "AXFocusedUIElement") {
     let el = f as! AXUIElement
     let role = str(el, "AXRole")
+    // A web editor: a real Return key, to the target app only (Teams sends on Return, 2026-12-24).
+    if inWeb(el) { return sendKey("return", []) }
     if role == "AXTextField" || role == "AXComboBox" || str(el, "AXSubrole") == "AXSearchField" {
       if actions(el).contains("AXConfirm"), AXUIElementPerformAction(el, "AXConfirm" as CFString) == .success { return true }
       return sendKey("return", [])
     }
   }
   return insertText("\n") || sendKey("return", [])
+}
+
+/// The element called `name` (same role) in the target window as it is now, if exactly one matches.
+func refind(_ name: String, _ role: String) -> AXUIElement? {
+  let root = AXUIElementCreateApplication(cachePid)
+  guard let wv = attr(root, "AXFocusedWindow") ?? (attr(root, "AXWindows") as? [AXUIElement])?.first.map({ $0 as CFTypeRef }) else { return nil }
+  let base = name.replacingOccurrences(of: #" #\d+$"#, with: "", options: .regularExpression)
+  let items = collect(wv as! AXUIElement).items.filter { $0.1 == role && $0.0.replacingOccurrences(of: #" #\d+$"#, with: "", options: .regularExpression) == base }
+  return items.count == 1 ? items[0].2 : nil
 }
 
 /// The element is still the one the list named: it answers, and its role and name did not change.
@@ -482,7 +534,12 @@ func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t, verify: Bool = 
     if activate && lastUserInput > started { return ["ok": false, "done": done, "error": "user took over", "refused": "user"] }
     if let n = st["press"] as? String {
       guard let it = cache[n] else { return ["ok": false, "done": done, "error": "unknown element \(n)"] }
-      if !stillSame(n, it) { return ["ok": false, "done": done, "error": "element changed \(n)", "refused": "changed"] }
+      if !stillSame(n, it) {
+        // An earlier step re-drew the window (Teams: switching chats rebuilt the Send button). Look the element up
+        // again by the same name and role in the window as it is now; refuse only if it is gone or ambiguous.
+        guard let fresh = refind(n, it.role) else { return ["ok": false, "done": done, "error": "element changed \(n)", "refused": "changed"] }
+        cache[n] = (fresh, it.role)
+      }
     }
     lastError = ""
     func run() -> Bool {
@@ -507,8 +564,8 @@ func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t, verify: Bool = 
   if !verify { return ["ok": true, "done": done, "actMs": actMs, "verifyMs": 0] }
   usleep(300_000)
   var changed = fingerprint(cachePid) != before
-  if !changed { usleep(600_000); changed = fingerprint(cachePid) != before }  // slow UIs (a pane loading)
-  if !changed { usleep(600_000); changed = fingerprint(cachePid) != before }  // Finder once needed > 0.9 s to navigate
+  // Slow UIs: Finder once needed > 0.9 s to navigate, Teams ~2–3 s to switch to Calls (2026-12-24). Up to ~3.5 s.
+  for _ in 0..<5 where !changed { usleep(600_000); changed = fingerprint(cachePid) != before }
   return ["ok": true, "done": done, "changed": changed, "actMs": actMs, "verifyMs": Int((Date().timeIntervalSince1970 - started) * 1000) - actMs]
 }
 

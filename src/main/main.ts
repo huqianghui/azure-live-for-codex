@@ -562,6 +562,13 @@ async function performSteps(steps: Step[], list: AxList, t0: number, opts: { req
     skydive.acting(`静默操作没做完（${x.error}），交给后台处理`);
     return false;
   }
+  if (x.changed === false && opts.requireChange !== false && opts.path === "confirmed") {
+    // The user confirmed this exact action and it had no effect: say so, do not quietly retry it through Codex
+    // (Teams 2026-12-24: Send "succeeded" without sending, then Codex tried again on its own).
+    skydive.acting(`执行了，但「${list.app}」没有反应：${desc}没有生效`);
+    bridge.instruct(`应用按你确认的步骤做了，但「${list.app}」界面没有任何变化，所以这一步很可能没有生效（比如消息没有发出去）。如实告诉用户没有成功，问用户要不要换一种方式再试。不要说已经完成。不要播报这条说明。`);
+    return true;
+  }
   if (x.changed === false && opts.requireChange !== false) {
     // Every step "succeeded" but the window looks exactly the same: do not claim it was done.
     skydive.acting("操作执行了，但界面没有变化，交给后台处理");
