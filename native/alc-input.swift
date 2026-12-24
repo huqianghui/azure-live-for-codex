@@ -368,6 +368,9 @@ func pressElement(_ el: AXUIElement, _ role: String) -> Bool {
     if hitClick(el) { return true }
   }
   if settable(el, "AXSelected") { return AXUIElementSetAttributeValue(el, "AXSelected" as CFString, kCFBooleanTrue) == .success }
+  // A control in a web page that declares no action (Teams' Calls / Chat / Calendar): click it like a person. A press
+  // or a focused Space "changed" something (hover, focus ring) without navigating, so it looked done (2026-12-24).
+  if inWeb(el) && FOCUS_PRESS.contains(role) && role != "AXRow" && role != "AXCell" { return pointerClick(el) }
   // No declared action (web content in Teams): try AXPress anyway — but Teams' Send button returns success and does
   // nothing (2026-12-24), so only count it when the window changed; otherwise focus it and press the key a person would.
   let before = fingerprint(cachePid)
