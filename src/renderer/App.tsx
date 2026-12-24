@@ -1,7 +1,8 @@
 // Layout follows the ChatGPT desktop app (sidebar · centred conversation · pill composer with a
-// voice orb above it). The Skydive shortcut (a setting, Control+Space by default) toggles Skydive; Esc twice stops.
+// voice orb above it). The Skydive shortcut (a setting, Control+Space by default) toggles Skydive (shown from the setting); Esc twice stops.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatNotes, parseNotes } from "../shared/notes";
+import { shortcutSymbols } from "../shared/shortcut";
 import { REALTIME_MODEL_CANDIDATES, VOICE_CANDIDATES, type AppState, type CaptureSource, type Settings, type ShareKind, type TaskView, type ThreadSummary } from "../shared/types";
 import { LiveClient } from "./live/LiveClient";
 import { Icon } from "./components/Icon";
@@ -248,7 +249,7 @@ export function App() {
           <button className={`skydive-entry ${s.skydive.active ? "on" : ""}`} title={`Skydive：语音实时操作电脑（${s.settings.skydiveShortcut}）`} onClick={() => void api.skydive(s.skydive.active ? "stop" : "start")}>
             <Icon name="cursor" size={16} />
             <span>Skydive</span>
-            <kbd>⌃Space</kbd>
+            <kbd>{shortcutSymbols(s.settings.skydiveShortcut)}</kbd>
           </button>
           <div className="status-row" title={`${s.env.azureHost ?? ""} · Codex ${s.env.codexVersion ?? ""}`}>
             <span className={`dot ${s.codex.status === "ready" ? "ok" : s.codex.status === "error" ? "err" : "warn"}`} />

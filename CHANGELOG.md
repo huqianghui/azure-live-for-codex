@@ -35,6 +35,8 @@ Features borrowed from the open-source freefall, checked against our own code fi
   ignored on macOS 14+; the helper now uses accessibility (`AXFrontmost` + `AXRaise`).
 - "打开蓝牙设置" / "打开帮助中心" name no app: they now go to silent acting as before instead of straight to Codex.
 - The input watcher switches itself back on when macOS disables it.
+- The Skydive button in the sidebar showed ⌃Space whatever the setting was; it shows the configured shortcut
+  (⌃⌥⌘Space for Control+Option+Command+Space).
 
 ## 0.2.2.2 (2026-12-24)
 
