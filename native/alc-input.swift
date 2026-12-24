@@ -268,15 +268,15 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0) -> 
   let win = (attr(root, "AXFocusedWindow").map { $0 as! AXUIElement }) ?? ((attr(root, "AXWindows") as? [AXUIElement])?.first)
   guard let w = win else { return ["ok": true, "app": app.localizedName ?? "", "pid": app.processIdentifier, "window": "", "focusedEditable": false, "elements": [], "ms": 0] }
   var r = collect(w)
-  // Safari exposes page content only after a first accessibility request: read once more.
-  if r.emptyWeb { usleep(400_000); r = collect(w) }
+  // Web engines build their accessibility tree on the first request (Safari, WKWebView): read once more.
+  if r.emptyWeb || r.items.isEmpty { usleep(500_000); r = collect(w) }
   // A very long list (Outlook: 1290) slows the model down: keep what is on screen first, at most MAX_ITEMS.
   if r.items.count > MAX_ITEMS {
     let on = r.items.filter { onScreen(frame($0.2)) || EDITABLE.contains($0.1) }
     let off = r.items.filter { !(onScreen(frame($0.2)) || EDITABLE.contains($0.1)) }
     r.items = Array((on + off).prefix(MAX_ITEMS))
   }
-  cache = [:]; cachePid = app.processIdentifier
+  cache = [:]; cachePid = app.processIdentifier; lastEditable = nil
   for (n, role, e) in r.items { cache[n] = (e, role) }
   let elements: [[String: Any]] = r.items.map { (n, role, e) in
     let f = frame(e)
@@ -320,8 +320,13 @@ func hitClick(_ e: AXUIElement) -> Bool {
   return true
 }
 
+/// The text field / box the last step put the caret in: an app that is not in front has no "focused element", so
+/// typing goes here instead (web fixture, 2026-12-24: "no focused element" in background mode).
+var lastEditable: AXUIElement? = nil
+
 func pressElement(_ el: AXUIElement, _ role: String) -> Bool {
   let a = actions(el)
+  if EDITABLE.contains(role) { lastEditable = el }
   if EDITABLE.contains(role) && settable(el, "AXFocused") {  // "press" on a text field: put the caret there
     if AXUIElementSetAttributeValue(el, "AXFocused" as CFString, kCFBooleanTrue) == .success { return true }
     // A web field sometimes refuses focus while the page settles (1 in 5 in the app run): press, then click it.
@@ -349,6 +354,9 @@ func pressElement(_ el: AXUIElement, _ role: String) -> Bool {
   }
   if settable(el, "AXFocused"), AXUIElementSetAttributeValue(el, "AXFocused" as CFString, kCFBooleanTrue) == .success {
     usleep(80_000)
+    // Only press a key when the focus really is on this element: in Teams the focus stayed elsewhere and Return
+    // opened another person's chat (2026-12-24).
+    guard (attr(el, "AXFocused") as? Bool) == true else { lastError = "could not focus \(label(el, role))"; return hitClick(el) }
     let key = (role == "AXRow" || role == "AXCell" || role == "AXLink") ? "return" : "space"
     if sendKey(key, []) { return true }
   }
@@ -357,6 +365,35 @@ func pressElement(_ el: AXUIElement, _ role: String) -> Bool {
 
 /// Text goes straight into the focused element (synthetic keystrokes were silently dropped in S11).
 var lastError = ""
+
+/// Web editors (Teams) take text and Return only as real key presses while their app is in front (web fixture,
+/// 2026-12-24: in the background, and through accessibility writes, the page saw nothing). Owner's decision (A): bring
+/// the app forward for typing, check that it really is in front, and send the keys to that app's process only — a key
+/// must never land in another app (a Return once reached the terminal).
+func ensureFront() -> Bool {
+  if NSWorkspace.shared.frontmostApplication?.processIdentifier == cachePid { return true }
+  guard let app = NSRunningApplication(processIdentifier: cachePid) else { return false }
+  bringToFront(app)
+  for _ in 0..<15 { usleep(100_000); if NSWorkspace.shared.frontmostApplication?.processIdentifier == cachePid { usleep(150_000); return true } }
+  return false
+}
+
+func keyToApp(_ code: CGKeyCode, _ f: CGEventFlags = []) {
+  let src = CGEventSource(stateID: .hidSystemState)
+  let d = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: true); d?.flags = f; mark(d); d?.postToPid(cachePid)
+  let u = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: false); u?.flags = f; mark(u); u?.postToPid(cachePid)
+}
+
+/// Text as key presses, to the target app's process only.
+func typeToApp(_ text: String) {
+  let src = CGEventSource(stateID: .hidSystemState)
+  for scalar in text.unicodeScalars {
+    var u = Array(String(scalar).utf16)
+    let d = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: true); d?.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u); mark(d); d?.postToPid(cachePid)
+    let up = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: false); up?.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u); mark(up); up?.postToPid(cachePid)
+    usleep(12_000)
+  }
+}
 
 /// Real key presses with the text, to the target app only in background mode (marked as ours for the watcher).
 func typeKeys(_ text: String) {
@@ -375,17 +412,22 @@ func typeKeys(_ text: String) {
 /// so nothing could be sent (2026-12-24). When the field does not show the text afterwards, real key presses type it.
 func insertText(_ text: String, replace: Bool = false) -> Bool {
   let root = AXUIElementCreateApplication(cachePid)
-  guard let f = attr(root, "AXFocusedUIElement") else { lastError = "no focused element"; return false }
-  let el = f as! AXUIElement
+  guard var el = (attr(root, "AXFocusedUIElement").map { $0 as! AXUIElement }) ?? lastEditable else { lastError = "no focused element"; return false }
   if isSecure(el) { lastError = "secure field"; return false }
+  if inWeb(el) && text != "\n" {
+    let box = lastEditable ?? el
+    guard ensureFront() else { lastError = "the app did not come to the front"; return false }
+    _ = AXUIElementSetAttributeValue(box, "AXFocused" as CFString, kCFBooleanTrue)
+    usleep(120_000)
+    if let f = attr(root, "AXFocusedUIElement") { el = f as! AXUIElement }
+    if replace { keyToApp(0, .maskCommand); usleep(60_000); keyToApp(51); usleep(60_000) }  // ⌘A, Delete
+    typeToApp(text)
+    for _ in 0..<8 { usleep(100_000); if str(el, "AXValue").contains(text) { return true } }
+    lastError = "the box does not show the text"
+    return false
+  }
   // A web editor gets ONE way of typing — real key presses. Setting the value first and typing again when the
   // read-back lagged sent "hello worldhello world" in Teams (2026-12-24).
-  if inWeb(el) && text != "\n" {
-    if replace { _ = sendKey("a", ["cmd"]); usleep(80_000) }
-    typeKeys(text)
-    usleep(400_000)
-    return true
-  }
   return setText(el, text, replace: replace)
 }
 
@@ -415,11 +457,14 @@ func inWeb(_ e: AXUIElement) -> Bool {
 
 func pressReturn() -> Bool {
   let root = AXUIElementCreateApplication(cachePid)
-  if let f = attr(root, "AXFocusedUIElement") {
-    let el = f as! AXUIElement
+  if let el = (attr(root, "AXFocusedUIElement").map { $0 as! AXUIElement }) ?? lastEditable {
     let role = str(el, "AXRole")
-    // A web editor: a real Return key, to the target app only (Teams sends on Return, 2026-12-24).
-    if inWeb(el) { return sendKey("return", []) }
+    // A web editor: a real Return key, to the target app only, in front (Teams sends on Return, 2026-12-24).
+    if inWeb(el) {
+      guard ensureFront() else { lastError = "the app did not come to the front"; return false }
+      keyToApp(36)
+      return true
+    }
     if role == "AXTextField" || role == "AXComboBox" || str(el, "AXSubrole") == "AXSearchField" {
       if actions(el).contains("AXConfirm"), AXUIElementPerformAction(el, "AXConfirm" as CFString) == .success { return true }
       return sendKey("return", [])
@@ -435,6 +480,22 @@ func refind(_ name: String, _ role: String) -> AXUIElement? {
   let base = name.replacingOccurrences(of: #" #\d+$"#, with: "", options: .regularExpression)
   let items = collect(wv as! AXUIElement).items.filter { $0.1 == role && $0.0.replacingOccurrences(of: #" #\d+$"#, with: "", options: .regularExpression) == base }
   return items.count == 1 ? items[0].2 : nil
+}
+
+/// The target window's title or a heading names `text` (which chat / contact is open).
+func windowShows(_ text: String) -> Bool {
+  let root = AXUIElementCreateApplication(cachePid)
+  guard let wv = attr(root, "AXFocusedWindow") ?? (attr(root, "AXWindows") as? [AXUIElement])?.first.map({ $0 as CFTypeRef }) else { return false }
+  let win = wv as! AXUIElement
+  if str(win, "AXTitle").contains(text) { return true }
+  var found = false, visited = 0
+  func walk(_ e: AXUIElement, _ d: Int) {
+    visited += 1; if found || d > 30 || visited > 4000 { return }
+    if str(e, "AXRole") == "AXHeading" && (str(e, "AXTitle") + str(e, "AXDescription") + str(e, "AXValue")).contains(text) { found = true; return }
+    for c in kids(e) { walk(c, d + 1) }
+  }
+  walk(win, 0)
+  return found
 }
 
 /// The element is still the one the list named: it answers, and its role and name did not change.
@@ -557,7 +618,19 @@ func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t, verify: Bool = 
     var ok = run()
     if lastError == "secure field" { return ["ok": false, "done": done, "error": "secure field", "refused": "secure"] }
     if !ok { usleep(250_000); ok = run() }  // one retry: transient refusals while a UI settles
-    if !ok { return ["ok": false, "done": done, "error": "step \(done + 1) failed" + (lastError.isEmpty ? "" : ": \(lastError)")] }
+    if !ok {
+      var r: [String: Any] = ["ok": false, "done": done, "error": "step \(done + 1) failed" + (lastError.isEmpty ? "" : ": \(lastError)")]
+      if lastError.contains("front") { r["refused"] = "front" }
+      return r
+    }
+    // Opening a chat / contact row, with typing still to come: the window must now show that name, or nothing is typed.
+    if let n = st["press"] as? String, let it = cache[n], it.role == "AXRow" || it.role == "AXCell",
+       steps.dropFirst(done + 1).contains(where: { $0["type"] != nil || $0["key"] != nil }) {
+      let want = n.replacingOccurrences(of: #" #\d+$"#, with: "", options: .regularExpression).replacingOccurrences(of: #"^(Chat|聊天)\s+"#, with: "", options: .regularExpression)
+      var shown = false
+      for _ in 0..<15 where !shown { usleep(100_000); shown = windowShows(want) }
+      if !shown { return ["ok": false, "done": done + 1, "error": "opened something else than \(want)", "refused": "wrong-target"] }
+    }
     done += 1
     usleep(40_000)
   }

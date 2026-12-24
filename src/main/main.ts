@@ -553,6 +553,17 @@ async function performSteps(steps: Step[], list: AxList, t0: number, opts: { req
     bridge.instruct(`${why}，应用只做完了前 ${x.done ?? 0} 步，剩下的没有执行。用一句很短的话告诉用户。不要播报这条说明。`);
     return true;
   }
+  if (x.refused === "wrong-target") {
+    // A chat / contact row opened something else: nothing was typed or sent (Teams 2026-12-24 opened another chat).
+    skydive.acting(`打开的不是你要的那个，已停下：${x.error ?? ""}`);
+    bridge.instruct(`应用点了你要的联系人或聊天，但打开的不是它，所以停下了，没有输入也没有发送任何东西。如实告诉用户，请用户确认要找的是谁。不要播报这条说明。`);
+    return true;
+  }
+  if (x.refused === "front") {
+    skydive.acting(`「${list.app}」没能切到前台，没有输入`);
+    bridge.instruct(`「${list.app}」这类应用要在前台才能输入，但应用没能把它切到前台，所以没有输入也没有发送。如实告诉用户，请用户点一下「${list.app}」再说一遍。不要播报这条说明。`);
+    return true;
+  }
   if (x.refused === "changed") {
     skydive.acting("界面在操作前变了，没有执行");
     bridge.instruct("界面在操作前变了，应用没有执行。用一句话请用户再说一遍。不要播报这条说明。");
