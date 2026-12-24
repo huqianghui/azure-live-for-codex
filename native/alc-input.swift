@@ -378,14 +378,15 @@ func insertText(_ text: String, replace: Bool = false) -> Bool {
   guard let f = attr(root, "AXFocusedUIElement") else { lastError = "no focused element"; return false }
   let el = f as! AXUIElement
   if isSecure(el) { lastError = "secure field"; return false }
-  let ok = setText(el, text, replace: replace)
-  if text == "\n" { return ok }
-  usleep(120_000)
-  if str(el, "AXValue").contains(text) { return ok }
-  if replace { _ = sendKey("a", ["cmd"]); usleep(60_000) }
-  typeKeys(text)
-  usleep(150_000)
-  return str(el, "AXValue").contains(text) || str(el, "AXRole") == "AXTextArea"
+  // A web editor gets ONE way of typing — real key presses. Setting the value first and typing again when the
+  // read-back lagged sent "hello worldhello world" in Teams (2026-12-24).
+  if inWeb(el) && text != "\n" {
+    if replace { _ = sendKey("a", ["cmd"]); usleep(80_000) }
+    typeKeys(text)
+    usleep(400_000)
+    return true
+  }
+  return setText(el, text, replace: replace)
 }
 
 func setText(_ el: AXUIElement, _ text: String, replace: Bool) -> Bool {
