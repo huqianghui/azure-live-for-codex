@@ -506,6 +506,33 @@ func refind(_ name: String, _ role: String) -> AXUIElement? {
   return items.count == 1 ? items[0].2 : nil
 }
 
+/// A suggestion list under the box we just typed in (Teams' search): click the entry that names `want`. Only entries
+/// below the box and overlapping it horizontally count, so the chat list's row with the same name is never taken.
+/// ↓ + Return picked the "Messages" filter chip instead (2026-12-24).
+func pickSuggestion(_ want: String) -> Bool {
+  guard let box = lastEditable else { lastError = "no search box"; return false }
+  let bf = frame(box)
+  let root = AXUIElementCreateApplication(cachePid)
+  for _ in 0..<20 {
+    guard let wv = attr(root, "AXFocusedWindow") ?? (attr(root, "AXWindows") as? [AXUIElement])?.first.map({ $0 as CFTypeRef }) else { break }
+    var best: (AXUIElement, CGRect)? = nil, visited = 0
+    func walk(_ e: AXUIElement, _ d: Int) {
+      visited += 1; if visited > 8000 || d > 60 { return }
+      let f = frame(e)
+      if f.width > 0, f.height > 0, f.height < 120, f.minY >= bf.maxY - 2, f.midX >= bf.minX, f.midX <= bf.maxX, onScreen(f) {
+        let t = [str(e, "AXTitle"), str(e, "AXDescription"), str(e, "AXValue")].first { !$0.isEmpty } ?? ""
+        if t.contains(want), best == nil || f.minY < best!.1.minY || (f.minY == best!.1.minY && f.width > best!.1.width) { best = (e, f) }
+      }
+      for c in kids(e) { walk(c, d + 1) }
+    }
+    walk(wv as! AXUIElement, 0)
+    if let (el, _) = best { return pointerClick(el) }
+    usleep(150_000)
+  }
+  lastError = "no suggestion called \(want)"
+  return false
+}
+
 /// The target window's title or a heading names `text` (which chat / contact is open).
 func windowShows(_ text: String) -> Bool {
   let root = AXUIElementCreateApplication(cachePid)
@@ -654,6 +681,7 @@ func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t, verify: Bool = 
         return sendKey(k, mods)
       }
       if let d = st["scroll"] as? String { return scrollStep(d, (st["amount"] as? Double) ?? 0.15) }
+      if let want = st["pick"] as? String { return pickSuggestion(want) }
       if let want = st["expect"] as? String {  // a check, not an action: the window must now show `want`
         for _ in 0..<20 { if windowShows(want) { return true }; usleep(100_000) }
         lastError = "opened something else than \(want)"; return false

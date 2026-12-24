@@ -103,6 +103,10 @@ describe("S3: the model can ask for a replacement", () => {
     const d = decide(rt, { name: "act", arguments: JSON.stringify({ steps: [{ press: "搜索框" }, { type: "新", replace: true }] }) });
     expect(d).toEqual({ kind: "click", steps: [{ press: "搜索框" }, { type: "新", replace: true }] });
   });
+  it("a pick is always followed by a check of the opened chat", () => {
+    const d = decide(rt, { name: "act", arguments: JSON.stringify({ steps: [{ press: "Search" }, { type: "张三" }, { pick: "张三" }, { press: "Type a message" }, { type: "你好" }, { key: "return" }] }) });
+    expect(d).toEqual({ kind: "click", steps: [{ press: "Search" }, { type: "张三" }, { pick: "张三" }, { expect: "张三" }, { press: "Type a message" }, { type: "你好" }, { key: "return" }] });
+  });
   it("the model cannot send modifier keys or scrolls (only instant commands do)", () => {
     expect(decide(rt, { name: "act", arguments: JSON.stringify({ steps: [{ key: "q", mods: ["cmd"] }] }) }).kind).toBe("invalid");
   });

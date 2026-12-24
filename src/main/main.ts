@@ -398,6 +398,8 @@ function describeSteps(steps: Step[]): string {
       "press" in s ? `按下「${s.press}」`
       : "type" in s ? (s.replace ? `改成“${s.type}”` : `输入“${s.type}”`)
       : "scroll" in s ? `向${DIR_ZH[s.scroll] ?? s.scroll}滚动`
+      : "pick" in s ? `在搜索结果里选「${s.pick}」`
+      : "expect" in s ? `核对打开的是「${s.expect}」`
       : [...(s.mods ?? []), KEY_ZH[s.key] ?? s.key].join("+"),
     )
     .join("、");

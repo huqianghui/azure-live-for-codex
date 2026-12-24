@@ -43,7 +43,8 @@ export function actInstructions(list: AxList): string {
     `界面上能直接操作的元素：${list.elements.map((e) => `「${e.name}」(${e.secure ? "密码框" : e.role.replace(/^AX/, "")})`).join(" ")}。` +
     "根据用户的话调用一个工具：能用名单里的元素完整做完，就用 act 按顺序给出步骤（press 只填书名号「」里的文字，原样照抄，不带括号里的类型；输入文字用 type）；" +
     "名字里带“(You)”或“（你）”的是用户自己（“给自己发”就是它）；" +
-    "在聊天里发消息：先 press 那个人的聊天行，再 press 输入框、type 内容，最后用 key return 发送，不要 press Send 按钮（网页聊天应用不响应它）；" +
+    "要找的人不在名单里（以前没聊过）：press 搜索框、type 名字、pick 这个人的名字（在搜索建议里点他），再接着做；" +
+    "在聊天里发消息：先 press 那个人的聊天行（或用上面的搜索找到他），再 press 输入框、type 内容，最后用 key return 发送，不要 press Send 按钮（网页聊天应用不响应它）；" +
     "要在输入框里写字：先 press 这个输入框，再 type；要把输入框的内容改成别的（“改成”“换成”“填成”），type 时加 replace: true。只 press 输入框而不 type，不算做完；" +
     "名单里的元素只能做完一部分（例如要拖动滑块、但名单里没有滑块），不要只做一半；" +
     "用户要调节或修改某个值（亮度、音量、大小、时间等）、而名单里没有能直接改它的控件时，即使能先打开对应的页面，也不要用 act，用 handoff；" +

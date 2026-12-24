@@ -33,7 +33,7 @@ export function modeRules(mode: ActMode | undefined): ModeRules {
 
 // ---- S1: logs -----------------------------------------------------------------------------------
 
-export type LoggedStep = { press: string } | { type: string } | { key: string } | { scroll: string };
+export type LoggedStep = { press: string } | { type: string } | { key: string } | { scroll: string } | { pick: string } | { expect: string };
 
 /** Typed text becomes `[输入 N 字]`; names of pressed elements and keys stay (they are the UI, not the user's data). */
 export function redactSteps(steps: Step[]): LoggedStep[] {

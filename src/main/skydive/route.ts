@@ -112,6 +112,7 @@ const TOOL: Record<Exclude<RouteOption, "answer">, object> = {
               press: { type: "string", description: "要按下的元素名，必须取自名单" },
               type: { type: "string", description: "要输入的文字" },
               replace: { type: "boolean", description: "和 type 一起用：true 表示先清空输入框原有内容再输入（“改成”“换成”）" },
+              pick: { type: "string", description: "在刚输入的搜索框下方弹出的建议里，点名字是这个的一项（找名单里没有的人）" },
               key: { type: "string", enum: ["return", "tab", "escape"] },
             },
           },
@@ -149,7 +150,15 @@ export function realtimeTools(rt: Route): object[] {
 export type ScrollDir = "up" | "down" | "left" | "right";
 /** One step for the helper's axact. The model may only produce press / type / return-tab-escape; the
  *  instant commands (instant.ts) add keys with modifiers and scrolling. */
-export type Step = { press: string } | { type: string; replace?: boolean } | { key: string; mods?: string[] } | { scroll: ScrollDir; amount?: number };
+export type Step =
+  | { press: string }
+  | { type: string; replace?: boolean }
+  | { key: string; mods?: string[] }
+  | { scroll: ScrollDir; amount?: number }
+  /** Click the entry naming this in the suggestion list under the box just typed in (Teams' people search). */
+  | { pick: string }
+  /** A check, not an action: the window must now show this name (added by the app after every pick). */
+  | { expect: string };
 
 export type RealtimeDecision =
   | { kind: "click"; steps: Step[] }
@@ -176,6 +185,9 @@ export function decide(rt: Route, call: { name: string; arguments: string }): Re
       if (typeof x?.press === "string" && x.press) steps.push({ press: x.press });
       else if (typeof x?.type === "string" && x.type) steps.push(x.replace === true ? { type: x.type, replace: true } : { type: x.type });
       else if (x?.key === "return" || x?.key === "tab" || x?.key === "escape") steps.push({ key: x.key });
+      // A pick is always followed by a check that the window now shows that name: nothing is typed into a chat
+      // the app did not verify (Teams 2026-12-24).
+      else if (typeof x?.pick === "string" && x.pick) steps.push({ pick: x.pick }, { expect: x.pick });
       else return { kind: "invalid", why: "步骤格式不对" };
     }
     return steps.length ? { kind: "click", steps } : { kind: "invalid", why: "没有给出步骤" };
