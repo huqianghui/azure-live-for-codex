@@ -44,6 +44,16 @@ export interface Settings {
 
 export type SkydiveActMode = "background" | "drive" | "dryRun" | "guide";
 
+/** Guide mode: where to look, in points relative to the overlay's display (top-left origin). */
+export interface OverlayMark {
+  kind: "box" | "point";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  label: string;
+}
+
 export interface VoiceOption {
   id: string;
   label: string;
@@ -289,6 +299,8 @@ export interface RendererApi {
   /** Voice preview: a short audio-only session in `voice` that greets once. */
   createPreviewSession(req: { sdp: string; voice: string }): Promise<CreateSessionResult>;
   onUiCommand(cb: (cmd: UiCommand) => void): () => void;
+  /** Guide mode's on-screen marks (overlay window only). */
+  onOverlay(cb: (marks: OverlayMark[]) => void): () => void;
 }
 
 export type UiCommand = { type: "startVoice"; shareDesktop: boolean } | { type: "endVoice" } | { type: "toggleMic" } | { type: "interrupt" };
@@ -321,4 +333,5 @@ export const IPC = {
   skydive: "skydive:command",
   previewSession: "live:previewSession",
   uiCommand: "ui:command",
+  overlay: "overlay:marks",
 } as const;

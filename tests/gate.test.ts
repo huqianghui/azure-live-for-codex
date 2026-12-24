@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assessRisk, confirmAnswer, modeRules, redactSteps, redactText } from "../src/main/skydive/gate";
+import { assessRisk, confirmAnswer, modeRules, redactSteps, redactText, wantsPassword } from "../src/main/skydive/gate";
 import { decide, route, type RouteInput } from "../src/main/skydive/route";
 import { DelegationBridge, type BridgeDeps } from "../src/main/bridge/delegationBridge";
 
@@ -37,6 +37,11 @@ describe("S4: what cannot be undone waits for the user", () => {
 
   it("names the words that triggered it", () => {
     expect(assessRisk("回复他", [{ press: "发送" }]).reasons).toContain("发送");
+  });
+
+  it("password requests are caught before routing", () => {
+    for (const t of ["在密码框里输入 abc123", "帮我填一下密码", "type my password"]) expect(wantsPassword(t), t).toBe(true);
+    for (const t of ["密码在哪里改", "打开密码设置", "search for password managers"]) expect(wantsPassword(t), t).toBe(false);
   });
 
   it("reads spoken answers", () => {

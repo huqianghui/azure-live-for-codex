@@ -81,6 +81,11 @@ export function assessRisk(request: string, steps: Step[]): Risk {
   return reasons.size ? { level: "confirm", reasons: [...reasons] } : { level: "none", reasons: [] };
 }
 
+/** A request to enter a password or other credential: refused before any routing (Codex would act on it too). */
+export function wantsPassword(request: string): boolean {
+  return PASSWORD.test(request) && /输入|填|键入|打上|敲|type|enter|fill|put/i.test(request);
+}
+
 const YES = /^(确认|确定|执行|可以|好的?|是的?|对|行|没问题|发吧|删吧|继续|yes|ok|okay|go)[。！!.，, ]*$/i;
 const NO = /^(取消|不要|不用|算了|别|停|先别|不|no|cancel|stop)/i;
 

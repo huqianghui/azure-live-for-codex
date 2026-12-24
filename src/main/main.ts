@@ -20,9 +20,10 @@ import { resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
 import { ActSession, checkDeployment, nodeWs, realtimeUrl, type AxList } from "./skydive/realtimeAct";
 import { AppLedger, type RunningApp } from "./skydive/cleanup";
-import { assessRisk, confirmAnswer, modeRules, redactSteps } from "./skydive/gate";
+import { assessRisk, confirmAnswer, modeRules, redactSteps, wantsPassword } from "./skydive/gate";
 import { parseInstant, type Instant, type LastScroll } from "./skydive/instant";
-import { IPC, type UiCommand, type AppState, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
+import { guideMarks, guidePoint } from "./skydive/guide";
+import { IPC, type UiCommand, type AppState, type OverlayMark, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
 
 const DEFAULT_SETTINGS: Settings = {
   liveModel: "gpt-live-1.2",
@@ -449,6 +450,7 @@ async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boole
       bridge.instruct(`${rules.label}模式：应用没有执行。用一句很短的话告诉用户，如果执行会${inst.label}。不要播报这条说明。`);
       return true;
     }
+    if (!axList) await refreshAxList(true);
     const frontWas = axList?.pid ?? 0;
     const r = await executor.send({ op: "open", name: inst.name, activate: rules.activate }, 12000);
     log("skydive.instant.open", { ok: r.ok, app: r.app, error: r.error, ms: Date.now() - t0 });
@@ -515,16 +517,62 @@ async function performSteps(steps: Step[], list: AxList, t0: number, opts: { req
   return true;
 }
 
-/** Guide mode: mark a point GPT-Live named (overlay, M3). */
-function showGuidePoint(x: number, y: number, label: string): void {
-  log("skydive.guide", { point: { x, y }, label: label.slice(0, 40) });
+// ---- M3: guide overlay (click-through, never focused) -------------------------------------------
+
+let overlay: BrowserWindow | null = null;
+
+function overlayOn(display: Electron.Display): BrowserWindow {
+  if (!overlay || overlay.isDestroyed()) {
+    overlay = new BrowserWindow({
+      ...display.bounds,
+      frame: false,
+      transparent: true,
+      resizable: false,
+      movable: false,
+      focusable: false,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      hasShadow: false,
+      show: false,
+      fullscreenable: false,
+      webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
+    });
+    overlay.setIgnoreMouseEvents(true);
+    overlay.setAlwaysOnTop(true, "screen-saver");
+    overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    if (MAIN_WINDOW_VITE_DEV_SERVER_URL) void overlay.loadURL(`${MAIN_WINDOW_VITE_DEV_SERVER_URL}#overlay`);
+    else void overlay.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`), { hash: "overlay" });
+    overlay.on("closed", () => (overlay = null));
+  }
+  overlay.setBounds(display.bounds);
+  return overlay;
 }
 
-/** Guide mode: mark where the first pressed element is (overlay, M3). */
+function sendMarks(display: Electron.Display, marks: OverlayMark[]): void {
+  const w = overlayOn(display);
+  const send = () => { w.showInactive(); w.webContents.send(IPC.overlay, marks); };
+  if (w.webContents.isLoading()) w.webContents.once("did-finish-load", send);
+  else send();
+}
+
+function hideOverlay(): void {
+  if (overlay && !overlay.isDestroyed()) { overlay.webContents.send(IPC.overlay, []); overlay.hide(); }
+}
+
+/** Guide mode: mark a point GPT-Live named. */
+function showGuidePoint(x: number, y: number, label: string): void {
+  const display = screen.getDisplayNearestPoint({ x, y });
+  log("skydive.guide", { point: { x, y }, label: label.slice(0, 40) });
+  sendMarks(display, [guidePoint(x, y, display.bounds)]);
+}
+
+/** Guide mode: number the elements the steps would press. */
 function showGuide(steps: Step[], list: AxList): void {
-  const first = steps.find((s): s is { press: string } => "press" in s);
-  const el = first ? list.elements.find((e) => e.name === first.press) : undefined;
-  log("skydive.guide", { target: first?.press ?? null, rect: el && el.w ? { x: el.x, y: el.y, w: el.w, h: el.h } : null });
+  const first = list.elements.find((e) => steps.some((s) => "press" in s && s.press === e.name) && e.w);
+  const display = first?.x !== undefined ? screen.getDisplayNearestPoint({ x: first.x, y: first.y ?? 0 }) : screen.getPrimaryDisplay();
+  const marks = guideMarks(steps, list, display.bounds);
+  log("skydive.guide", { marks: marks.map((m) => ({ x: m.x, y: m.y, w: m.w, h: m.h, label: m.label })) });
+  if (marks.length) sendMarks(display, marks);
 }
 
 /** Bridge intercept: true = handled here (acted, or left to GPT-Live), false = send on to Codex. */
@@ -534,6 +582,12 @@ async function actSilently(text: string, input: "voice" | "text" = "voice"): Pro
     const ans = confirmAnswer(text);
     if (ans !== "other") return answerConfirm(ans === "yes", input);
     clearConfirm("new request");
+  }
+  if (wantsPassword(text)) {
+    log("skydive.act.refused", { risk: ["密码"], before: "routing" });
+    skydive.acting("应用不替你输入密码");
+    bridge.instruct("用户要应用输入密码。应用从不替用户输入密码或凭据，也不交给后台，请用户自己输入。用一句话告诉用户。不要播报这条说明。");
+    return true;
   }
   const inst = skydive.state.active && executorTrusted && state.settings.skydiveDirectClick ? parseInstant(text, lastScroll) : null;
   if (inst) return runInstant(inst, input);
@@ -739,6 +793,7 @@ async function stopSkydive(source = "unknown"): Promise<void> {
   // Who stopped it: an unexplained stop in an e2e run could not be traced (Control+Space is also the input-source switch).
   log("skydive.stop", { phase: skydive.state.phase, source });
   executor.post({ op: "stopnow" });
+  hideOverlay();
   stopTakeoverWatch();
   stopAxWatch();
   if (bridge.task && (bridge.task.status === "running" || bridge.task.status === "preparing") && bridge.task.threadId === skydive.state.threadId) await bridge.cancelTask().catch(() => undefined);

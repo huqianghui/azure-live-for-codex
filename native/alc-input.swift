@@ -498,7 +498,8 @@ func findApp(_ name: String) -> (url: URL?, error: String?) {
   let want = name.lowercased().trimmingCharacters(in: .whitespaces)
   if want.contains("."), let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: name) { return (u, nil) }
   let fm = FileManager.default
-  let dirs = ["/Applications", "/System/Applications", "/System/Applications/Utilities", "/Applications/Utilities", NSHomeDirectory() + "/Applications"]
+  var dirs = ["/Applications", "/System/Applications", "/System/Applications/Utilities", "/Applications/Utilities", NSHomeDirectory() + "/Applications"]
+  if let extra = ProcessInfo.processInfo.environment["ALC_E2E_APP_DIR"], !extra.isEmpty { dirs.append(extra) }  // tests: the fixture bundle
   var byFile: [URL] = [], byLocal: [URL] = []
   for d in dirs {
     guard let items = try? fm.contentsOfDirectory(atPath: d) else { continue }

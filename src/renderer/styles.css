@@ -248,3 +248,10 @@ html.capsule-window, html.capsule-window body, html.capsule-window #root { backg
 .skydive-entry { min-width: 0; box-sizing: border-box; }
 .row.nowrap { flex-wrap: nowrap; }
 .row.nowrap select { flex: 1; }
+
+/* Guide mode overlay: click-through marks over the desktop (Overlay.tsx). */
+.overlay-root { position: fixed; inset: 0; pointer-events: none; }
+.guide-mark { position: absolute; border: 3px solid #ffb340; border-radius: 10px; box-shadow: 0 0 0 4px rgba(255, 179, 64, 0.25), 0 0 24px rgba(255, 179, 64, 0.55); animation: guide-pulse 1.2s ease-in-out infinite; }
+.guide-mark.point { border-radius: 50%; }
+.guide-label { position: absolute; transform: translateY(-100%); margin-top: -8px; background: rgba(20, 24, 32, 0.92); color: #fff; font-size: 13px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+@keyframes guide-pulse { 50% { box-shadow: 0 0 0 8px rgba(255, 179, 64, 0.12), 0 0 30px rgba(255, 179, 64, 0.7); } }
