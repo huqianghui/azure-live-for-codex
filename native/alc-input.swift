@@ -323,6 +323,8 @@ func hitClick(_ e: AXUIElement) -> Bool {
 /// The text field / box the last step put the caret in: an app that is not in front has no "focused element", so
 /// typing goes here instead (web fixture, 2026-12-24: "no focused element" in background mode).
 var lastEditable: AXUIElement? = nil
+/// How the last row was opened (press / focus+return / pointer), reported with axact so the faster way can be chosen.
+var openedBy = ""
 
 func pressElement(_ el: AXUIElement, _ role: String) -> Bool {
   let a = actions(el)
@@ -356,11 +358,26 @@ func pressElement(_ el: AXUIElement, _ role: String) -> Bool {
     usleep(80_000)
     // Only press a key when the focus really is on this element: in Teams the focus stayed elsewhere and Return
     // opened another person's chat (2026-12-24).
-    guard (attr(el, "AXFocused") as? Bool) == true else { lastError = "could not focus \(label(el, role))"; return hitClick(el) }
+    guard (attr(el, "AXFocused") as? Bool) == true else { lastError = "could not focus \(label(el, role))"; return pointerClick(el) }
     let key = (role == "AXRow" || role == "AXCell" || role == "AXLink") ? "return" : "space"
     if sendKey(key, []) { return true }
   }
-  return hitClick(el)  // the real pointer: drive mode only (background returns false)
+  return pointerClick(el)
+}
+
+/// Rows in web apps that open only on a real pointer press (Teams' chat list). Owner's choice: bring the app to the
+/// front, click the element's centre (hit-tested: it must be that element), and put the pointer back where it was.
+func pointerClick(_ el: AXUIElement) -> Bool {
+  guard inWeb(el) || !background else { return false }
+  guard ensureFront() else { lastError = "the app did not come to the front"; return false }
+  let back = CGEvent(source: nil)?.location ?? .zero
+  let was = background
+  background = false
+  let ok = hitClick(el)
+  background = was
+  usleep(60_000)
+  let mv = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: back, mouseButton: .left); mark(mv); mv?.post(tap: .cghidEventTap)
+  return ok
 }
 
 /// Text goes straight into the focused element (synthetic keystrokes were silently dropped in S11).
@@ -589,6 +606,7 @@ func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t, verify: Bool = 
   let before = verify ? fingerprint(cachePid) : ""
   var done = 0
   stopRequested = false
+  openedBy = ""
   let started = Date().timeIntervalSince1970
   for st in steps {
     // Esc twice stops in every mode; in the foreground the user's own input also stops (they took over).
@@ -604,7 +622,23 @@ func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t, verify: Bool = 
       }
     }
     lastError = ""
+    // Opening a chat / contact row with typing still to come: "done" means the window shows that name — not that
+    // something changed (in Teams a press only moved the focus, 2026-12-24). Each way is checked before the next.
+    let opensForTyping: String? = {
+      guard let n = st["press"] as? String, let it = cache[n], it.role == "AXRow" || it.role == "AXCell",
+            steps.dropFirst(done + 1).contains(where: { $0["type"] != nil || $0["key"] != nil }) else { return nil }
+      return n.replacingOccurrences(of: #" #\d+$"#, with: "", options: .regularExpression).replacingOccurrences(of: #"^(Chat|聊天)\s+"#, with: "", options: .regularExpression)
+    }()
     func run() -> Bool {
+      if let want = opensForTyping, let n = st["press"] as? String, let it = cache[n] {
+        let shows = { () -> Bool in for _ in 0..<12 { if windowShows(want) { return true }; usleep(100_000) }; return false }
+        if AXUIElementPerformAction(it.el, "AXPress" as CFString) == .success, shows() { openedBy = "press"; return true }
+        if settable(it.el, "AXFocused"), AXUIElementSetAttributeValue(it.el, "AXFocused" as CFString, kCFBooleanTrue) == .success,
+           (attr(it.el, "AXFocused") as? Bool) == true, sendKey("return", []), shows() { openedBy = "focus+return"; return true }
+        if pointerClick(it.el), shows() { openedBy = "pointer"; return true }
+        lastError = "opened something else than \(want)"
+        return false
+      }
       if let n = st["press"] as? String, let it = cache[n] { return pressElement(it.el, it.role) }
       if let t = st["type"] as? String { return insertText(t, replace: (st["replace"] as? Bool) ?? false) }
       if let k = st["key"] as? String {
@@ -613,34 +647,33 @@ func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t, verify: Bool = 
         return sendKey(k, mods)
       }
       if let d = st["scroll"] as? String { return scrollStep(d, (st["amount"] as? Double) ?? 0.15) }
+      if let want = st["expect"] as? String {  // a check, not an action: the window must now show `want`
+        for _ in 0..<20 { if windowShows(want) { return true }; usleep(100_000) }
+        lastError = "opened something else than \(want)"; return false
+      }
       return false
     }
     var ok = run()
+    if !ok && lastError.hasPrefix("opened something else") { return ["ok": false, "done": done, "error": lastError, "refused": "wrong-target"] }
     if lastError == "secure field" { return ["ok": false, "done": done, "error": "secure field", "refused": "secure"] }
     if !ok { usleep(250_000); ok = run() }  // one retry: transient refusals while a UI settles
     if !ok {
       var r: [String: Any] = ["ok": false, "done": done, "error": "step \(done + 1) failed" + (lastError.isEmpty ? "" : ": \(lastError)")]
       if lastError.contains("front") { r["refused"] = "front" }
+      if lastError.hasPrefix("opened something else") { r["refused"] = "wrong-target" }
       return r
     }
-    // Opening a chat / contact row, with typing still to come: the window must now show that name, or nothing is typed.
-    if let n = st["press"] as? String, let it = cache[n], it.role == "AXRow" || it.role == "AXCell",
-       steps.dropFirst(done + 1).contains(where: { $0["type"] != nil || $0["key"] != nil }) {
-      let want = n.replacingOccurrences(of: #" #\d+$"#, with: "", options: .regularExpression).replacingOccurrences(of: #"^(Chat|聊天)\s+"#, with: "", options: .regularExpression)
-      var shown = false
-      for _ in 0..<15 where !shown { usleep(100_000); shown = windowShows(want) }
-      if !shown { return ["ok": false, "done": done + 1, "error": "opened something else than \(want)", "refused": "wrong-target"] }
-    }
+
     done += 1
     usleep(40_000)
   }
   let actMs = Int((Date().timeIntervalSince1970 - started) * 1000)
-  if !verify { return ["ok": true, "done": done, "actMs": actMs, "verifyMs": 0] }
+  if !verify { return ["ok": true, "done": done, "openedBy": openedBy, "actMs": actMs, "verifyMs": 0] }
   usleep(300_000)
   var changed = fingerprint(cachePid) != before
   // Slow UIs: Finder once needed > 0.9 s to navigate, Teams ~2–3 s to switch to Calls (2026-12-24). Up to ~3.5 s.
   for _ in 0..<5 where !changed { usleep(600_000); changed = fingerprint(cachePid) != before }
-  return ["ok": true, "done": done, "changed": changed, "actMs": actMs, "verifyMs": Int((Date().timeIntervalSince1970 - started) * 1000) - actMs]
+  return ["ok": true, "done": done, "changed": changed, "openedBy": openedBy, "actMs": actMs, "verifyMs": Int((Date().timeIntervalSince1970 - started) * 1000) - actMs]
 }
 
 // ---- I1: open an app by its name (file name, localized name, or bundle id) ------------------------

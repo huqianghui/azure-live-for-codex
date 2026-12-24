@@ -21,12 +21,12 @@ func emit(_ obj: [String: Any]) {
 let page = """
 <!doctype html><html><head><meta charset="utf-8"><title>Chat | Fixture</title><style>
 body{font:14px -apple-system;margin:0;display:flex;height:100vh}
-#list{width:180px;border-right:1px solid #ddd;padding:6px} .row{padding:8px;border-radius:6px;cursor:default}
+#side{width:180px;border-right:1px solid #ddd;padding:6px} #search{width:160px;margin-bottom:6px} .row{padding:8px;border-radius:6px;cursor:default}
 .row.sel{background:#e8e8f8} #main{flex:1;display:flex;flex-direction:column} h2{margin:8px 12px}
 #msgs{flex:1;padding:8px 12px;overflow:auto} .m{background:#e8e8f8;margin:4px 0;padding:6px 10px;border-radius:8px;width:fit-content}
 #bar{display:flex;border-top:1px solid #ddd} #box{flex:1;padding:10px;outline:none;min-height:20px}
 </style></head><body>
-<div id="list" role="grid" aria-label="Chats"></div>
+<div id="side"><input id="search" aria-label="Search" placeholder="Search"><div id="list" role="grid" aria-label="Chats"></div></div>
 <div id="main"><h2 id="head">Chat</h2><div id="msgs" aria-label="Messages"></div>
 <div id="bar"><div id="box" contenteditable="true" role="textbox" aria-label="Type a message"></div>
 <div id="send" role="button" aria-label="Send" tabindex="0">➤</div></div></div>
@@ -44,10 +44,17 @@ for (const p of people) {
   const open = () => { const q = opens[p] ?? p; cur = q; document.querySelectorAll(".row").forEach((x) => x.classList.toggle("sel", x === r));
     document.getElementById("head").textContent = q; document.title = "Chat | " + q + " | Fixture";
     document.getElementById("msgs").innerHTML = ""; box.textContent = ""; post({ ev: "open", chat: q }); };
-  r.addEventListener("click", open);
+  // Like Teams: only a real pointer press opens a chat — accessibility's press (a synthetic click) does nothing.
+  r.addEventListener("pointerdown", open);
   r.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
+  r.open = open;
   list.appendChild(r);
 }
+// Search: type a name, Return opens the first chat that matches.
+const search = document.getElementById("search");
+search.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; const q = search.value.trim().toLowerCase();
+  const r = [...document.querySelectorAll(".row")].find((x) => x.textContent.toLowerCase().includes(q)); post({ ev: "search", q: search.value });
+  if (r) { r.open(); search.value = ""; } });
 const send = () => { const t = box.textContent; if (!t.trim() || !cur) return; post({ ev: "send", chat: cur, text: t });
   const m = document.createElement("div"); m.className = "m"; m.textContent = t; document.getElementById("msgs").appendChild(m); box.textContent = ""; };
 box.addEventListener("input", () => post({ ev: "input", chat: cur, text: box.textContent }));
