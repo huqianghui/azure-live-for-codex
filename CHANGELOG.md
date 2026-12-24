@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.2.2 (2026-12-24)
+
+### Changed
+- Skydive shortcut options add `Control+Option+Command+Space` (no macOS default uses it) and
+  `Option+Command+Space` (takes over Finder's search-window shortcut); registration verified in the
+  installed app. macOS global shortcuts do not tell left from right modifiers.
+- Tooltips and hints show the configured shortcut; the voice buttons no longer claim a shortcut they never had.
+
 ## 0.2.2.1 (2026-12-24)
 
 ### Fixed
