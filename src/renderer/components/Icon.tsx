@@ -2,6 +2,8 @@
 // ChatGPT desktop UI. No third-party or OpenAI artwork.
 const PATHS: Record<string, string> = {
   plus: "M12 5v14M5 12h14",
+  back: "M19 12H5M11 6l-6 6 6 6",
+  search: "M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM20 20l-4.8-4.8",
   x: "M6 6l12 12M18 6L6 18",
   check: "M5 12.5l4.5 4.5L19 7.5",
   edit: "M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4",

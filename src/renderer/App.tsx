@@ -1,13 +1,13 @@
 // Layout follows the ChatGPT desktop app (sidebar · centred conversation · pill composer with a
 // voice orb above it). The Skydive shortcut (a setting, Control+Space by default) toggles Skydive (shown from the setting); Esc twice stops.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatNotes, parseNotes } from "../shared/notes";
 import { shortcutSymbols } from "../shared/shortcut";
-import { REALTIME_MODEL_CANDIDATES, VOICE_CANDIDATES, type AppState, type CaptureSource, type Settings, type ShareKind, type TaskView, type ThreadSummary } from "../shared/types";
+import { type AppState, type CaptureSource, type Settings, type ShareKind, type TaskView, type ThreadSummary } from "../shared/types";
 import { LiveClient } from "./live/LiveClient";
 import { Icon } from "./components/Icon";
 import { InlineMarkdown } from "./components/InlineMarkdown";
 import { previewVoice } from "./live/voicePreview";
+import { SettingsPage } from "./Settings";
 
 const api = window.azureLive;
 
@@ -24,8 +24,6 @@ type Share = { kind: ShareKind; label: string | null; track: MediaStreamTrack | 
 export function App() {
   const [s, setS] = useState<AppState | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [rtCheck, setRtCheck] = useState<string | null>(null);
-  const [rtCustom, setRtCustom] = useState(false);
   const [micOn, setMicOn] = useState(false);
   const [share, setShare] = useState<Share>({ kind: "none", label: null, track: null });
   const [picker, setPicker] = useState<{ kind: "window" | "screen"; sources: CaptureSource[] } | null>(null);
@@ -37,7 +35,6 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebar, setSidebar] = useState(true);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [previewing, setPreviewing] = useState<string | null>(null);
   const previewRef = useRef<HTMLVideoElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const orbRef = useRef<HTMLDivElement>(null);
@@ -194,6 +191,9 @@ export function App() {
   const problems = [...s.env.problems, ...(s.codex.error ? [`Codex：${s.codex.error}`] : [])];
 
   return (
+    <>
+    {/* Over the whole window, the app stays mounted underneath: a running call keeps its audio and video. */}
+    {settingsOpen && <SettingsPage s={s} save={save} model={model} skyModel={skyModel} inCall={inCall} onClose={() => setSettingsOpen(false)} onToast={setToast} />}
     <div className={`app ${sidebar ? "" : "no-sidebar"}`}>
       <aside className="sidebar">
         <div className="side-top">
@@ -413,144 +413,8 @@ export function App() {
         </Modal>
       )}
 
-      {settingsOpen && (
-        <Modal title="设置" onClose={() => setSettingsOpen(false)}>
-          <div className="form">
-            <div className="form-section">实时模型（Azure GPT-Live）</div>
-            <label>Live 部署<input value={s.settings.liveModel} disabled={inCall} onChange={(e) => save({ liveModel: e.target.value })} /></label>
-            <label>纯语音备用部署<input value={s.settings.fallbackLiveModel} disabled={inCall} onChange={(e) => save({ fallbackLiveModel: e.target.value })} /></label>
-            <label>音色
-              <div className="row nowrap">
-                <select value={s.settings.voice} disabled={inCall} onChange={(e) => save({ voice: e.target.value })}>
-                  {VOICE_CANDIDATES.map((v) => <option key={v.id} value={v.id}>{v.label}{v.note ? ` — ${v.note}` : ""}</option>)}
-                </select>
-                <button
-                  className="btn"
-                  disabled={inCall || previewing !== null}
-                  title="用这个音色说一句中文"
-                  onClick={async () => {
-                    setPreviewing(s.settings.voice);
-                    const r = await previewVoice(api, s.settings.voice);
-                    setPreviewing(null);
-                    if (!r.ok) setToast(`试听失败：${r.error}`);
-                  }}
-                >{previewing ? "播放中…" : "试听"}</button>
-              </div>
-            </label>
-            <p className="hint">共 {VOICE_CANDIDATES.length} 个音色，都已在你的 Azure 部署上验证可用；OpenAI 在 1.2 新增的普通话音色（tanyang、bailin）Azure 目前还不接受；列出的音色说中文各有口音，试听后选择。通话中不能更换（音色在开始通话时确定）。</p>
-            <p className="hint">Endpoint：{s.env.azureHost ?? "未配置"}（来自 ~/.codex/config.toml）· 密钥：{s.env.hasAzureKey ? `已从 ${s.env.azureKeyEnv} 读取` : `缺少 ${s.env.azureKeyEnv}`}</p>
-
-            <div className="form-section">后台推理（Codex）</div>
-            <label>推理模型
-              <select value={s.settings.codexModel} onChange={(e) => save({ codexModel: e.target.value, effort: "auto" })}>
-                <option value="">Codex 默认{s.codex.models.find((m) => m.isDefault) ? `（${s.codex.models.find((m) => m.isDefault)!.displayName}）` : ""}</option>
-                {s.codex.models.map((m) => <option key={m.id} value={m.model}>{m.displayName}</option>)}
-              </select>
-            </label>
-            <label>推理强度
-              <select value={s.settings.effort} onChange={(e) => save({ effort: e.target.value })}>
-                <option value="auto">Auto（按任务选择）</option>
-                {(model?.efforts ?? []).map((e) => <option key={e} value={e}>{e}</option>)}
-              </select>
-            </label>
-            <label>权限
-              <select value={s.settings.sandbox} onChange={(e) => save({ sandbox: e.target.value as Settings["sandbox"] })}>
-                <option value="readOnly">只读检查（不改文件）</option>
-                <option value="workspaceWrite">可修改工作目录</option>
-              </select>
-            </label>
-            <label className="check"><input type="checkbox" checked={s.settings.sendKeyframes} onChange={(e) => save({ sendKeyframes: e.target.checked })} />委派时附上当前画面截图</label>
-            <label className="check"><input type="checkbox" checked={s.settings.allowComputerUse} onChange={(e) => save({ allowComputerUse: e.target.checked })} />允许 Codex 操作电脑上的应用（computer use，每类操作都需你确认）</label>
-            <label>codex 路径（留空自动查找）<input value={s.settings.codexPath} placeholder={s.env.codexPath ?? ""} onChange={(e) => save({ codexPath: e.target.value })} /></label>
-            <div className="row">
-              <button className="btn" onClick={() => void api.restartCodex()}>重启 Codex</button>
-            </div>
-            <div className="form-section">Skydive（语音实时操作电脑）</div>
-            <label>执行模型（Codex）
-              {/* Same list as the normal-mode model: whatever this Codex offers (model/list). */}
-              <select value={skyModel?.model ?? model?.model ?? ""} onChange={(e) => save({ skydiveModel: e.target.value })}>
-                {s.codex.models.map((m) => <option key={m.id} value={m.model}>{m.displayName}</option>)}
-              </select>
-            </label>
-            {s.settings.skydiveModel && s.codex.models.length > 0 && !skyModel && (
-              <p className="hint">当前 Codex 没有 {s.settings.skydiveModel}，Skydive 会改用后台推理模型（{model?.displayName ?? "Codex 默认"}）。</p>
-            )}
-            <label>执行推理强度
-              <select value={s.settings.skydiveEffort} onChange={(e) => save({ skydiveEffort: e.target.value })}>
-                {((skyModel ?? model)?.efforts?.length ? (skyModel ?? model)!.efforts : ["low"]).map((e) => <option key={e} value={e}>{e}{e === "low" ? "（默认）" : ""}</option>)}
-              </select>
-            </label>
-            <label className="check"><input type="checkbox" checked={s.settings.skydiveDirectClick} onChange={(e) => save({ skydiveDirectClick: e.target.checked })} />快速操作（需要“辅助功能”权限）：应用直接点击和输入，不经过 Codex</label>
-            <label>开始 / 停止 Skydive 的快捷键
-              <select value={s.settings.skydiveShortcut} onChange={(e) => save({ skydiveShortcut: e.target.value })}>
-                <option value="Control+Space">Control+Space（与 Codex 相同；也是 macOS 切换输入法的快捷键）</option>
-                <option value="Control+Option+Command+Space">Control+Option+Command+Space（不和系统默认快捷键冲突；左右修饰键都会触发）</option>
-                <option value="Command+Option+Space">Option+Command+Space（会占用访达搜索窗口的快捷键）</option>
-                <option value="Control+Option+Space">Control+Option+Space</option>
-                <option value="Command+Shift+Space">Command+Shift+Space</option>
-              </select>
-            </label>
-            <label>操作方式
-              <select value={s.settings.skydiveActMode ?? "background"} onChange={(e) => save({ skydiveActMode: e.target.value as Settings["skydiveActMode"] })}>
-                <option value="background">后台（默认）：在你说的应用里操作，不把它切到前台，不动你的鼠标</option>
-                <option value="drive">前台：把应用切到前台，可以用真实的鼠标和键盘（Live 看画面点坐标只在这个模式下可用）</option>
-                <option value="dryRun">演练：只显示会做哪些步骤，什么都不执行，也不交给 Codex</option>
-                <option value="guide">引导：只在屏幕上标出要点的位置并讲解，从不替你点击或输入</option>
-              </select>
-            </label>
-            <details>
-              <summary>哪些内容会发给 Azure</summary>
-              <ul className="egress">
-                <li>GPT-Live（Azure）：通话时的麦克风声音；共享时的画面（整个桌面、一个窗口或摄像头），共享期间一直在发。</li>
-                <li>gpt-realtime（Azure，静默操作）：你的请求文字、当前应用的按钮和输入框名字（不含密码框内容）、该应用的备注。</li>
-                <li>Codex（用 Azure 上的模型）：交给后台的请求、开了关键帧时的一张画面截图，以及 Codex 自己读取的文件和界面。</li>
-                <li>留在本机：日志不记录输入的文字，只记长度；密码管理器的窗口在发出的画面里被涂黑（下面的选项）。</li>
-              </ul>
-            </details>
-            <label className="check"><input type="checkbox" checked={s.settings.maskPasswordApps ?? true} onChange={(e) => save({ maskPasswordApps: e.target.checked })} />共享整个桌面时，把密码管理器（1Password、Bitwarden、KeePassXC、钥匙串访问、“密码”等）和系统的密码对话框涂黑，不发给 Live 和 Codex</label>
-            <label>应用备注（每行一条，“应用名：备注”；只在操作这个应用时发给模型，不能取消确认）
-              <textarea rows={3} defaultValue={formatNotes(s.settings.skydiveAppNotes ?? {})} placeholder={"微信：回复要简短\nCalculator：用科学模式"} onBlur={(e) => save({ skydiveAppNotes: parseNotes(e.target.value) })} />
-            </label>
-            <p className="hint">发送、删除、付款、提交、退出、关闭这类做了撤不回的操作，执行前都会在胶囊上等你确认（30 秒内不确认就取消）；应用从不替你输入密码。</p>
-            <label>走哪条路
-              <select value={s.settings.skydiveRoute} onChange={(e) => save({ skydiveRoute: e.target.value as Settings["skydiveRoute"] })}>
-                <option value="auto">自动（推荐）：有辅助功能名单时静默操作，没有时 Live 看画面指点，复杂的交给 Codex</option>
-                <option value="live">总是由 Live 看画面说坐标</option>
-                <option value="codex">总是交给 Codex</option>
-              </select>
-            </label>
-            {(() => {
-              const cur = s.settings.skydiveRealtimeModel;
-              const known = REALTIME_MODEL_CANDIDATES.some((c) => c.id === cur);
-              const sel = !cur ? "" : known && !rtCustom ? cur : "__custom__";
-              return (
-                <>
-                  <label>静默操作模型（Azure 部署，gpt-realtime 系列）
-                    <select value={sel} onChange={(e) => { setRtCheck(null); const v = e.target.value; if (v === "__custom__") { setRtCustom(true); } else { setRtCustom(false); save({ skydiveRealtimeModel: v }); } }}>
-                      {REALTIME_MODEL_CANDIDATES.map((c) => <option key={c.id} value={c.id}>{c.id}（{c.note}）</option>)}
-                      <option value="__custom__">自定义部署名…</option>
-                      <option value="">关闭（不用静默操作）</option>
-                    </select>
-                  </label>
-                  {sel === "__custom__" && (
-                    <label>部署名<input value={cur} placeholder="例如 my-realtime" onChange={(e) => { setRtCheck(null); save({ skydiveRealtimeModel: e.target.value.trim() }); }} /></label>
-                  )}
-                  {cur && (
-                    <div className="row">
-                      <button className="btn" onClick={async () => { setRtCheck("正在连接…"); const r = await api.checkRealtime(cur); setRtCheck(r.ok ? `可用（${r.ms} ms 建立会话）` : `不可用：${r.error}`); }}>测试连接</button>
-                      {rtCheck && <span className="hint">{rtCheck}</span>}
-                    </div>
-                  )}
-                  <p className="hint">静默操作：读前台应用的辅助功能名单，由这个模型直接给出要按的元素和要输入的文字，用户听不到念坐标。实测见 docs/MODEL-CHOICE.md。</p>
-                </>
-              );
-            })()}
-            <label className="check"><input type="checkbox" checked={s.settings.skydiveMouseTakeover} onChange={(e) => save({ skydiveMouseTakeover: e.target.checked })} />移动鼠标时暂停当前操作（实验性：目前分不清是你还是工具在移动指针，可能误停）</label>
-            <p className="hint">{s.settings.skydiveShortcut} 开始或停止 Skydive；停止键或 Esc 也能停止。电脑操作经由 Codex 自带的 computer use 完成，每步约 5 秒以上。</p>
-          </div>
-        </Modal>
-      )}
     </div>
+    </>
   );
 }
 

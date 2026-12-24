@@ -8,6 +8,7 @@
 // - Append events take at most 500 tokens of plain text.
 // - `turn/steer` needs `expectedTurnId`; `turn/interrupt` ends the turn with status "interrupted".
 import type { ShareState, TaskStep, TaskView, TranscriptEntry } from "../../shared/types";
+import { sessionEndText } from "./text";
 import { buildTaskPrompt, shortCommand, toSpoken } from "./text";
 
 export interface StartTurnParams {
@@ -141,7 +142,7 @@ export class DelegationBridge {
   sessionEnded(sessionId: string, reason: string): void {
     if (sessionId !== this.sessionId) return;
     this.sessionId = null;
-    this.addSystem(`Live 会话已结束（${reason}）`);
+    this.addSystem(sessionEndText(reason));
     this.deps.onChange();
   }
 

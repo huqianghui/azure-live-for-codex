@@ -132,3 +132,12 @@ describe("createLiveSession", () => {
     expect(denied.error).toContain("拒绝了这个密钥");
   });
 });
+
+import { sessionEndText } from "../src/main/bridge/text";
+describe("session end line in plain words", () => {
+  it("known reasons, and the code for others", () => {
+    expect(sessionEndText("close_requested")).toBe("通话已结束");
+    expect(sessionEndText("expired")).toContain("自动结束");
+    expect(sessionEndText("weird_reason")).toBe("通话已结束（原因：weird_reason）");
+  });
+});
