@@ -363,7 +363,10 @@ func pressElement(_ el: AXUIElement, _ role: String) -> Bool {
     // opened another person's chat (2026-12-24).
     guard (attr(el, "AXFocused") as? Bool) == true else { lastError = "could not focus \(label(el, role))"; return pointerClick(el) }
     let key = (role == "AXRow" || role == "AXCell" || role == "AXLink") ? "return" : "space"
-    if sendKey(key, []) { return true }
+    // Count the key only when the window changed: Teams' Calls button took the focus and ignored Space (2026-12-24).
+    if sendKey(key, []) {
+      for _ in 0..<5 { usleep(120_000); if fingerprint(cachePid) != before { return true } }
+    }
   }
   return pointerClick(el)
 }
