@@ -23,6 +23,8 @@ import { AppLedger, type RunningApp } from "./skydive/cleanup";
 import { assessRisk, confirmAnswer, modeRules, redactSteps, wantsPassword } from "./skydive/gate";
 import { parseInstant, type Instant, type LastScroll } from "./skydive/instant";
 import { guideMarks, guidePoint } from "./skydive/guide";
+import { formatNotes, notesFor, notesLine, parseNotes } from "../shared/notes";
+import { maskFractions, PASSWORD_APP_BUNDLES, PASSWORD_PROCESS_NAMES, sameMasks, type MaskRect } from "../shared/masks";
 import { IPC, type UiCommand, type AppState, type OverlayMark, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
 
 const DEFAULT_SETTINGS: Settings = {
@@ -44,6 +46,8 @@ const DEFAULT_SETTINGS: Settings = {
   skydiveRealtimeModel: "gpt-realtime-2.1",
   skydiveShortcut: "Control+Space",
   skydiveActMode: "background",
+  skydiveAppNotes: {},
+  maskPasswordApps: true,
 };
 
 let win: BrowserWindow | null = null;
@@ -174,7 +178,12 @@ const bridge = new DelegationBridge({
   },
   captureKeyframe,
   resolveModelAndEffort,
-  promptOverride: (request) => (skydive.state.active && skydive.state.threadId ? skydive.stepPrompt(request) : null),
+  promptOverride: (request) => {
+    if (!skydive.state.active || !skydive.state.threadId) return null;
+    const app = bgTarget?.app ?? axList?.app ?? null;
+    const line = app ? notesLine(app, notesFor(state.settings.skydiveAppNotes, app)) : "";
+    return skydive.stepPrompt(request) + (line ? `\n${line}` : "");
+  },
   // Silent acting answers within ~1 s of the settled utterance; GPT-Live pointing needs ~2 s to speak.
   autoRouteDelayMs: () => (skydiveRoute("voice").chooser === "realtime" ? 0 : directClickOn() ? 3200 : 700),
   intercept: (text, input) => actSilently(text, input),
@@ -357,7 +366,9 @@ function stopAxWatch(): void {
 }
 
 function newActSession(list: AxList, rt: Route): ActSession {
-  return new ActSession(nodeWs(realtimeUrl(codexCfg!.baseUrl!, state.settings.skydiveRealtimeModel), apiKey!), list, realtimeTools(rt));
+  const notes = notesFor(state.settings.skydiveAppNotes, list.app);
+  if (notes.length) log("skydive.notes", { app: list.app, count: notes.length });
+  return new ActSession(nodeWs(realtimeUrl(codexCfg!.baseUrl!, state.settings.skydiveRealtimeModel), apiKey!), { ...list, notes }, realtimeTools(rt));
 }
 
 /** The user started speaking: open the realtime session now, so the connection is ready when they stop. */
@@ -428,7 +439,7 @@ async function answerConfirm(yes: boolean, source: string): Promise<boolean> {
     bridge.instruct("用户取消了这一步，应用没有执行。用一句很短的话确认已取消。不要播报这条说明。");
     return true;
   }
-  return performSteps(p.steps, p.list, Date.now());
+  return performSteps(p.steps, p.list, Date.now(), { path: "confirmed" });
 }
 
 // ---- I1: instant commands (no model) ------------------------------------------------------------
@@ -464,12 +475,12 @@ async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boole
   if (input === "text" || !axList) await refreshAxList(true);
   if (!axList) return false;
   if (inst.scroll) lastScroll = { ...inst.scroll, at: Date.now() };
-  return performSteps(inst.steps, axList, t0, { requireChange: false });
+  return performSteps(inst.steps, axList, t0, { requireChange: false, path: "instant" });
 }
 
 /** Do (or, in dry run / guide, only show) checked steps. true = handled here, false = hand to Codex.
  *  requireChange false: keys such as zoom change nothing the accessibility check can see. */
-async function performSteps(steps: Step[], list: AxList, t0: number, opts: { requireChange?: boolean } = {}): Promise<boolean> {
+async function performSteps(steps: Step[], list: AxList, t0: number, opts: { requireChange?: boolean; path?: string } = {}): Promise<boolean> {
   const mode = actMode();
   const rules = modeRules(mode);
   const desc = describeSteps(steps);
@@ -485,7 +496,10 @@ async function performSteps(steps: Step[], list: AxList, t0: number, opts: { req
     }
     return true;
   }
-  const x = await executor.send({ op: "axact", steps, activate: rules.activate, pid: list.pid }, 15000);
+  const tAct = Date.now();
+  const x = await executor.send({ op: "axact", steps, activate: rules.activate, pid: list.pid, verify: opts.requireChange !== false }, 15000);
+  // C1: where the time went (scripts/timing-report.mjs). speech→request is sinceLastWordMs − totalMs.
+  log("skydive.timing", { path: opts.path ?? "click", mode, routeMs: tAct - t0, actMs: x.actMs ?? null, verifyMs: x.verifyMs ?? null, totalMs: Date.now() - t0, sinceLastWordMs: Date.now() - lastWordAt, ok: Boolean(x.ok) });
   log("skydive.act", { mode, steps: redactSteps(steps), ok: x.ok, done: x.done, changed: x.changed, error: x.error, refused: x.refused, totalMs: Date.now() - t0, sinceLastWordMs: Date.now() - lastWordAt });
   if (x.refused === "secure") {
     skydive.acting("不往密码框里输入");
@@ -515,6 +529,28 @@ async function performSteps(steps: Step[], list: AxList, t0: number, opts: { req
   skydive.acting(`静默操作：${desc}`);
   bridge.instruct(`应用已经替用户完成了：${desc}（在「${list.app}」里）。只用一句很短的话确认，不要复述步骤，不要说坐标。不要播报这条说明。`);
   return true;
+}
+
+// ---- P2: password manager windows are blacked out of shared desktop frames -----------------------
+
+let sentMasks: MaskRect[] = [];
+let maskTimer: NodeJS.Timeout | null = null;
+const maskNames = [...PASSWORD_PROCESS_NAMES, ...(process.env.ALC_E2E_MASK_NAMES ?? "").split(",").filter(Boolean)];
+
+async function updateMasks(): Promise<void> {
+  let rects: MaskRect[] = [];
+  if (bridge.shareState.kind === "screen" && state.settings.maskPasswordApps && executor.available) {
+    const r = await executor.send({ op: "maskrects", bundles: PASSWORD_APP_BUNDLES, names: maskNames }, 3000).catch(() => null);
+    if (r?.ok && Array.isArray(r.rects)) rects = maskFractions(r.rects, screen.getPrimaryDisplay().bounds);
+  }
+  if (sameMasks(rects, sentMasks)) return;
+  sentMasks = rects;
+  log("share.masks", { count: rects.length });
+  uiCommand({ type: "masks", rects });
+}
+
+function startMaskWatch(): void {
+  if (!maskTimer) maskTimer = setInterval(() => void updateMasks(), 1000);
 }
 
 // ---- M3: guide overlay (click-through, never focused) -------------------------------------------
@@ -1200,10 +1236,12 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydiveShortcut", "skydiveActMode", "workspace"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "workspace"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];
+    // Notes come from the page: keep only well-formed ones, within the limits.
+    if ("skydiveAppNotes" in patch) next.skydiveAppNotes = parseNotes(formatNotes(typeof patch.skydiveAppNotes === "object" && patch.skydiveAppNotes ? Object.fromEntries(Object.entries(patch.skydiveAppNotes).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [String(k), (v as unknown[]).map(String)])) : {}));
     state.settings = next;
     saveSettings();
     if (next.sandbox !== prev.sandbox || next.workspace !== prev.workspace) state.codex.threadId = null; // chosen at thread start
@@ -1431,6 +1469,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     // As in Codex: Control+Space starts Skydive, and the same shortcut stops it (configurable).
     registerSkydiveShortcut();
+    startMaskWatch();
     createTray();
     await discoverEnvironment();
     await startCodex();

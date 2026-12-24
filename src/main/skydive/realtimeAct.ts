@@ -5,6 +5,8 @@
 // The session is opened as soon as the user starts speaking (prepare), so the connection time hides
 // behind the speech; the request is sent when the utterance has settled (ask).
 
+import { notesLine } from "../../shared/notes";
+
 export interface AxElement {
   name: string;
   role: string;
@@ -24,6 +26,8 @@ export interface AxList {
   focusedEditable: boolean;
   /** The focus is in a password field. */
   focusedSecure?: boolean;
+  /** The user's notes for this app (N1), added to the instructions. */
+  notes?: string[];
   elements: AxElement[];
 }
 
@@ -42,7 +46,8 @@ export function actInstructions(list: AxList): string {
     "名单里的元素只能做完一部分（例如要拖动滑块、但名单里没有滑块），不要只做一半；" +
     "用户要调节或修改某个值（亮度、音量、大小、时间等）、而名单里没有能直接改它的控件时，即使能先打开对应的页面，也不要用 act，用 handoff；" +
     "要操作的东西不在名单里、但看画面能找到，用 point_visually；需要读文件、跑命令、跨应用或要先判断再操作，用 handoff；" +
-    "不是操作请求（提问、闲聊），用 not_an_action。不要输出文字。"
+    "不是操作请求（提问、闲聊），用 not_an_action。不要输出文字。" +
+    (list.notes?.length ? notesLine(list.app, list.notes) : "")
   );
 }
 

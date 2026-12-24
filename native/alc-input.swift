@@ -422,14 +422,16 @@ func fingerprint(_ pid: pid_t) -> String {
   return parts.joined(separator: "\u{1}")
 }
 
-func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t) -> [String: Any] {
+/// verify false: skip the post-action change check (instant commands: a scroll or zoom changes nothing it sees,
+/// and waiting for it cost 1.5 s per command, timing log 2026-12-24).
+func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t, verify: Bool = true) -> [String: Any] {
   guard AXIsProcessTrusted() else { return ["ok": false, "error": "not trusted"] }
   guard cachePid != 0, let app = NSRunningApplication(processIdentifier: cachePid) else { return ["ok": false, "error": "no element list"] }
   // The steps were chosen for that app's list; a newer list of another app (same button names) must not get them.
   if pid != 0 && pid != cachePid { return ["ok": false, "done": 0, "error": "list is of another app", "refused": "changed"] }
   background = !activate
   if activate { app.activate(); usleep(120_000) }
-  let before = fingerprint(cachePid)
+  let before = verify ? fingerprint(cachePid) : ""
   var done = 0
   stopRequested = false
   let started = Date().timeIntervalSince1970
@@ -460,11 +462,13 @@ func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t) -> [String: Any
     done += 1
     usleep(40_000)
   }
+  let actMs = Int((Date().timeIntervalSince1970 - started) * 1000)
+  if !verify { return ["ok": true, "done": done, "actMs": actMs, "verifyMs": 0] }
   usleep(300_000)
   var changed = fingerprint(cachePid) != before
   if !changed { usleep(600_000); changed = fingerprint(cachePid) != before }  // slow UIs (a pane loading)
   if !changed { usleep(600_000); changed = fingerprint(cachePid) != before }  // Finder once needed > 0.9 s to navigate
-  return ["ok": true, "done": done, "changed": changed]
+  return ["ok": true, "done": done, "changed": changed, "actMs": actMs, "verifyMs": Int((Date().timeIntervalSince1970 - started) * 1000) - actMs]
 }
 
 // ---- I1: open an app by its name (file name, localized name, or bundle id) ------------------------
@@ -603,6 +607,18 @@ func handle(_ op: String, _ cmd: [String: Any]) {
   case "findapp":  // read-only, for tests: which app a name resolves to
     let f = findApp((cmd["name"] as? String) ?? "")
     reply(f.url != nil ? ["ok": true, "path": f.url!.path] : ["ok": false, "error": f.error ?? ""])
+  case "maskrects":  // P2: on-screen windows of the given apps (bundle ids or process names), in global points
+    let bundles = Set((cmd["bundles"] as? [String]) ?? []), names = Set((cmd["names"] as? [String]) ?? [])
+    let info = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
+    var rects: [[String: Int]] = []
+    for w in info {
+      guard let pid = w[kCGWindowOwnerPID as String] as? pid_t, let b = w[kCGWindowBounds as String] as? [String: Any],
+            let r = CGRect(dictionaryRepresentation: b as CFDictionary), r.width > 1, r.height > 1 else { continue }
+      let owner = (w[kCGWindowOwnerName as String] as? String) ?? ""
+      let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? ""
+      if bundles.contains(bundle) || names.contains(owner) { rects.append(["x": Int(r.minX), "y": Int(r.minY), "w": Int(r.width), "h": Int(r.height)]) }
+    }
+    reply(["ok": true, "rects": rects])
   case "watch":
     reply(["ok": true, "watching": startWatch()])
   case "nudge":  // tests: an unmarked pointer event at the current position (looks like the user; moves nothing)
@@ -615,7 +631,7 @@ func handle(_ op: String, _ cmd: [String: Any]) {
     d?.postToPid(pid_t(p)); u?.postToPid(pid_t(p))
     reply(["ok": true])
   case "axact":
-    reply(axAct((cmd["steps"] as? [[String: Any]]) ?? [], activate: (cmd["activate"] as? Bool) ?? true, pid: pid_t((cmd["pid"] as? Int) ?? 0)))
+    reply(axAct((cmd["steps"] as? [[String: Any]]) ?? [], activate: (cmd["activate"] as? Bool) ?? true, pid: pid_t((cmd["pid"] as? Int) ?? 0), verify: (cmd["verify"] as? Bool) ?? true))
   case "frontmost":  // read-only, for tests: which app has the focus now
     var p: pid_t = 0
     if let fa = attr(AXUIElementCreateSystemWide(), "AXFocusedApplication") { AXUIElementGetPid(fa as! AXUIElement, &p) }

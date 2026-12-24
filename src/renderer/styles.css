@@ -255,3 +255,6 @@ html.capsule-window, html.capsule-window body, html.capsule-window #root { backg
 .guide-mark.point { border-radius: 50%; }
 .guide-label { position: absolute; transform: translateY(-100%); margin-top: -8px; background: rgba(20, 24, 32, 0.92); color: #fff; font-size: 13px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
 @keyframes guide-pulse { 50% { box-shadow: 0 0 0 8px rgba(255, 179, 64, 0.12), 0 0 30px rgba(255, 179, 64, 0.7); } }
+.cap-tag { -webkit-app-region: no-drag; flex: none; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: rgba(242, 245, 248, 0.85); white-space: nowrap; }
+.cap-tag.mode { background: rgba(255, 179, 64, 0.18); color: #ffd28a; }
+.egress { margin: 4px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.6; }

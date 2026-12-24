@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.2.3.0 (2026-12-24)
+
+Features borrowed from the open-source freefall, checked against our own code first
+([plan](docs/planning/skydive-safety-and-modes.md)).
+
+### Added
+- **Act modes** (Settings → 操作方式): background (default: the app is not brought to the front, the real pointer
+  is never used, keys go to that app only), drive (the earlier behaviour), dry run (show the steps, do nothing, no
+  Codex), guide (numbered marks on a click-through overlay, never acts). The capsule shows the mode.
+- **Confirmation before what cannot be undone**: pressing 发送 / 删除 / 付款 / 提交 / 退出 / 关闭 … (or a request saying
+  so) waits on the capsule — 执行 / 取消, or a spoken 确认 / 取消; 30 s without an answer cancels, never runs.
+- **Esc twice** stops the running steps, a pending confirmation, GPT-Live's speech and the Codex task; in drive
+  mode the user's own mouse or keyboard input stops the steps (the helper marks its own events).
+- **Instant commands** without a model: scroll, tabs, zoom, refresh, back / forward, return / Esc / Tab,
+  "再来一点", and 打开 an app by its Chinese or English name (read from the app, also on an English system);
+  in background mode the app opens behind and stays the target until the user switches apps.
+- **Per-app notes**, sent only while that app is operated (silent acting and Codex steps).
+- **Password manager windows** (1Password, Bitwarden, KeePassXC, Keychain Access, Passwords, system password
+  prompts) are blacked out of shared desktop frames and keyframes.
+- Settings: what is sent to Azure; the capsule shows "屏幕 → Azure" while sharing.
+- `skydive.timing` log lines and `scripts/timing-report.mjs` (speech → request, route, act, verify, total).
+- **Test app** `alc-fixture` (never activates itself, logs every event) with `scripts/e2e-fixture.mjs` (helper level,
+  15 cases, no Azure) and `scripts/e2e-skydive-modes.mjs` (installed app, real GPT-Live + gpt-realtime, 11 cases).
+
+### Fixed
+- Typing into a password field is refused, and requests to enter a password are refused before routing.
+- Each element is checked again before it is pressed; a list of another app is refused.
+- "改成 X" replaces a field's content instead of appending (and gpt-realtime is told to type, not only press).
+- Return in a single-line field submits; it used to append a newline to the field.
+- Typed text is no longer written to the log (length only).
+- Instant commands skip the 1.5 s post-action change check they never used.
+
 ## 0.2.2.2 (2026-12-24)
 
 ### Changed

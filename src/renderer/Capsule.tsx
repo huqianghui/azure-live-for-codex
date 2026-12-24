@@ -50,6 +50,10 @@ export function Capsule() {
       <div className={`capsule ${sky.phase}`}>
         <div className={`mini-orb ${sky.phase}`} />
         <div className="capsule-text ellipsis" title={line ?? ""}>{line ?? "Skydive"}</div>
+        {s.share.kind !== "none" && (
+          <span className="cap-tag" title="正在发给 Azure 上的 GPT-Live（设置里有完整说明）">{s.share.kind === "camera" ? "摄像头" : "屏幕"} → Azure</span>
+        )}
+        <span className="cap-tag mode" title="操作方式（在设置里改）">{({ background: "后台", drive: "前台", dryRun: "演练", guide: "引导" } as const)[s.settings.skydiveActMode ?? "background"]}</span>
         <button className="cap-btn" title="麦克风" onClick={() => void api.skydive("toggleMic")}><Icon name="mic" size={16} /></button>
         <button className="cap-btn" title="打开主窗口" onClick={() => void api.skydive("showMain")}><Icon name="window" size={16} /></button>
         <button className="cap-btn stop" title={`停止 Skydive（${s.settings.skydiveShortcut} 或 Esc）`} onClick={() => void api.skydive("stop", "capsule-button")}><Icon name="stop" size={14} /></button>

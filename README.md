@@ -37,6 +37,11 @@ Skydive 模式怎样做得更快的实测——GPT-Live 自己看准按键但只
 | computer use | 复用 Codex 自带的 `@oai/sky`（Skydive 背后的服务）操作应用 |
 | 用完就关 | Codex 为完成任务临时打开的应用，Skydive 结束时关掉；用户要求打开的、需要确认或展示结果的保留 |
 | Skydive 模式 | `Control+Space` 开关；自动开语音 + 共享桌面；整个会话只登记一次桌面租约；预热专用执行线程（默认 `gpt-6.1-terra`，模型和推理强度可在设置里改，列表与 Codex 共用）；简单点击走快速通道 |
+| 操作方式 | 后台（默认：不把应用切到前台、不动你的鼠标）/ 前台 / 演练（只显示步骤）/ 引导（在屏幕上标出位置，从不替你操作） |
+| 撤不回的操作先确认 | 发送、删除、付款、提交、退出、关闭等在胶囊上等你说“确认”或点“执行”，30 秒不确认就取消；从不替你输入密码 |
+| 急停 | 一秒内连按两次 Esc：停下正在做的步骤、待确认、Live 的语音和后台任务 |
+| 即时指令 | “往下滚”“下一个标签”“放大”“打开计算器”“再来一点”等不经过模型，直接执行 |
+| 隐私 | 共享桌面时把密码管理器的窗口涂黑；日志不记录输入的文字；设置里写明哪些内容会发给 Azure |
 | 音色 | 30 个 GPT-Live 音色，每个都在 Azure 上实测出声（解码后的音频有音量、转写有内容），设置里可试听 |
 | 诊断 | `~/Library/Logs/Azure Live for Codex/main.log`（不含密钥）；Azure 400 / 401 / 429 用中文说明 |
 
@@ -66,6 +71,9 @@ Skydive 模式怎样做得更快的实测——GPT-Live 自己看准按键但只
 | Skydive：单个可见目标 | Live 说“点击 x, y”（1280×800 画面坐标）→ 换算回屏幕坐标（考虑黑边）→ `alc-input` 点击；同一句话不会再交给 Codex | `src/main/skydive/directClick.ts`、`native/alc-input.swift` |
 | Skydive：多步任务 / 目标不在画面里 | 交给预热好的临时执行线程（不进“最近”列表），每句话都由应用转交，不依赖 Live 是否委派 | `src/main/skydive/controller.ts` |
 | 桌面被其他代理占用 | 胶囊显示占用者，不开语音、不共享 | `src/main/skydive/lease.ts` |
+| Skydive：撤不回的操作 | 代码判断（按下的元素名和请求里的发送、删除、付款……），胶囊显示“执行 / 取消”，超时取消 | `src/main/skydive/gate.ts` |
+| Skydive：急停、用户接管 | helper 只监听不拦截，只报告“按了 Esc”和“用户有输入”；连按两次 Esc 的判断在 TypeScript 里 | `src/main/skydive/stopWatch.ts`、`native/alc-input.swift` |
+| 测试不占用你的应用 | 测试应用 `alc-fixture` 从不激活自己；`scripts/e2e-fixture.mjs`（helper）和 `scripts/e2e-skydive-modes.mjs`（已安装的应用）都只操作它 | `native/alc-fixture.swift` |
 | 视频协商失败 | 提示原因，可改用纯语音备用部署（`gpt-live-1`） | `src/renderer/App.tsx` |
 | 切换窗口 / 桌面 / 摄像头 | 同一条 1280×800 合成轨，只换画布上的内容；悄悄告诉 Live 画面变了 | `src/renderer/live/VideoMixer.ts` |
 | 共享画面是黑的 | 连续 3 秒黑屏 → 界面提示，并告诉 Live “看不到，不要猜” | 同上 |

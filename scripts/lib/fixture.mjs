@@ -69,7 +69,7 @@ export class Fixture {
     this.file = path.join(os.tmpdir(), `alc-fixture-${process.pid}-${Date.now()}.jsonl`);
   }
   async start() {
-    this.child = spawn(path.join(nativeDir, "alc-fixture"), [this.file], { stdio: "ignore" });
+    this.child = spawn(path.join(nativeDir, "alc-fixture"), [this.file, ...(this.args ?? [])], { stdio: "ignore" });
     for (let i = 0; i < 50; i++) {
       await sleep(100);
       const ready = this.events().find((e) => e.ev === "ready");

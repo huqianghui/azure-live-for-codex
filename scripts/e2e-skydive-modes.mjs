@@ -65,7 +65,7 @@ osa('quit app "Azure Live for Codex"');
 await sleep(2500);
 const desktop = snapshotDesktop();
 const front0 = front();
-spawn("open", ["-n", "--env", `ALC_E2E_APP_DIR=${APPDIR}`, appPath, "--args", `--remote-debugging-port=${PORT}`, `--alc-e2e-audio=${silent}`], { stdio: "ignore" });
+spawn("open", ["-n", "--env", `ALC_E2E_APP_DIR=${APPDIR}`, "--env", "ALC_E2E_MASK_NAMES=alc-fixture", appPath, "--args", `--remote-debugging-port=${PORT}`, `--alc-e2e-audio=${silent}`], { stdio: "ignore" });
 let st;
 for (let i = 0; i < 60; i++) { await sleep(500); try { st = await state(); if (st?.codex.status === "ready") break; } catch { /* starting */ } }
 const before = st.settings;
@@ -176,6 +176,29 @@ try {
     expect(shown >= 1, "overlay shows no mark");
     await sleep(1000);
     expect(!events().slice(n0).some((e) => e.ev === "press"), "pressed in guide mode");
+  });
+  await r.test("password window masked: the test app (posing as one) goes out black, and the mask goes when it closes", async () => {
+    // The only case that shows a window: a small floating test window for ~3 s (Stage Manager / full-screen safe).
+    const { Fixture } = await import("./lib/fixture.mjs");
+    const fx = new Fixture();
+    fx.args = ["--visible"];
+    await fx.start();
+    try {
+      const m = statSync(logFile).size;
+      const masked = await waitFor(() => logEvents(m, "share.masks").find((e) => e.count >= 1), 6000);
+      expect(masked, "no mask sent");
+      await sleep(400);
+      expect((await evaluate("window.__alcMaskCount()")) >= 1, "renderer has no mask");
+      const rects = await (async () => { const { Helper } = await import("./lib/fixture.mjs"); const h = new Helper(); const x = await h.send({ op: "maskrects", bundles: [], names: ["alc-fixture"] }); h.close(); return x.rects; })();
+      const d = JSON.parse(sh("osascript", ["-l", "JavaScript", "-e", "ObjC.import('AppKit'); const f = $.NSScreen.screens.objectAtIndex(0).frame; JSON.stringify({w: f.size.width, h: f.size.height})"]));
+      const c = rects[0];
+      const px = await evaluate(`window.__alcFramePixel(${(c.x + c.w / 2) / d.w}, ${(c.y + c.h / 2) / d.h})`);
+      expect(px && px[0] + px[1] + px[2] === 0, `centre of the window is not black: ${px}`);
+    } finally {
+      fx.stop();
+    }
+    const cleared = await waitFor(async () => (await evaluate("window.__alcMaskCount()")) === 0, 5000);
+    expect(cleared, "mask not removed after the window closed");
   });
 } finally {
   await evaluate("window.azureLive.skydive('stop')").catch(() => undefined);

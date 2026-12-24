@@ -9,10 +9,10 @@
 //   {"ev":"password","len":3}           the password field changed (length only)
 //   {"ev":"key","key":"..","mods":[..]} a key reached the window
 //   {"ev":"scroll","y":..}              the long text scrolled
-// Usage: alc-fixture <events-file>
+// Usage: alc-fixture [events-file] [--visible]
 import AppKit
 
-let logPath = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "/tmp/alc-fixture-events.jsonl"
+let logPath = CommandLine.arguments.dropFirst().first(where: { !$0.hasPrefix("--") && !$0.hasPrefix("-psn") }) ?? "/tmp/alc-fixture-events.jsonl"
 FileManager.default.createFile(atPath: logPath, contents: nil)
 let logHandle = FileHandle(forWritingAtPath: logPath)!
 
@@ -93,7 +93,13 @@ final class Delegate: NSObject, NSApplicationDelegate {
     // Shown without activating, behind the windows the user works with.
     // orderBack alone leaves a never-shown window off screen (no accessibility windows): show, then send back.
     window.orderFrontRegardless()
-    window.orderBack(nil)
+    // --visible: stay on screen (the mask test needs a real on-screen window); otherwise out of the way.
+    // (Stage Manager keeps an inactive app's normal windows off the stage: float it, like the app's capsule.)
+    if CommandLine.arguments.contains("--visible") {
+      window.level = .floating
+      window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
+      window.orderFrontRegardless()
+    } else { window.orderBack(nil) }
     watchValues()
     emit(["ev": "ready", "pid": Int(ProcessInfo.processInfo.processIdentifier)])
   }
@@ -121,7 +127,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
 }
 
 let app = NSApplication.shared
-app.setActivationPolicy(.regular)
+// --visible floats over a full-screen Space, which needs an accessory app (as Electron does for visibleOnFullScreen).
+app.setActivationPolicy(CommandLine.arguments.contains("--visible") ? .accessory : .regular)
 let delegate = Delegate()
 app.delegate = delegate
 signal(SIGTERM) { _ in exit(0) }

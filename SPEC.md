@@ -54,8 +54,9 @@ Renderer (React)                Main process (Node)                         Azur
 | R11 | Computer use: spoken requests to operate desktop apps are delegated to Codex, which uses its own computer-use tools (reused, not reimplemented); every tool class needs the user's approval, with an optional “allow for this session”; a setting disables it. |
 
 Next (owner wants the full scope): Live Chat / Live Reasoning modes (Responses delegation),
-camera + screen picture-in-picture, Skydive-style top-centre mini panel and on-screen overlay
-(point / circle / text), mouse-takeover pause, voice choice with the owner, Entra ID auth,
+camera + screen picture-in-picture, Skydive-style top-centre mini panel, circle / text ink on the
+overlay (numbered marks exist since 0.2.3.0, with act modes, confirmations and Esc-twice stop:
+[`docs/planning/skydive-safety-and-modes.md`](docs/planning/skydive-safety-and-modes.md)), voice choice with the owner, Entra ID auth,
 signing/notarisation.
 
 ## 5. Owner decisions

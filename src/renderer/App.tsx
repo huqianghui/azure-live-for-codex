@@ -1,6 +1,7 @@
 // Layout follows the ChatGPT desktop app (sidebar · centred conversation · pill composer with a
 // voice orb above it). The Skydive shortcut (a setting, Control+Space by default) toggles Skydive; Esc twice stops.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { formatNotes, parseNotes } from "../shared/notes";
 import { REALTIME_MODEL_CANDIDATES, VOICE_CANDIDATES, type AppState, type CaptureSource, type Settings, type ShareKind, type TaskView, type ThreadSummary } from "../shared/types";
 import { LiveClient } from "./live/LiveClient";
 import { Icon } from "./components/Icon";
@@ -66,6 +67,9 @@ export function App() {
     (window as unknown as { __alcStats: () => unknown }).__alcStats = () => client.outboundStats();
     (window as unknown as { __alcKeyframe: () => unknown }).__alcKeyframe = () => client.keyframe();
     (window as unknown as { __alcAsk: (t: string) => void }).__alcAsk = (t) => client.ask(t);
+    // P2 check: the colour of the outgoing frame at a point of the shared source (fractions), and the mask count.
+    (window as unknown as { __alcFramePixel: (fx: number, fy: number) => unknown }).__alcFramePixel = (fx, fy) => client.framePixel(fx, fy);
+    (window as unknown as { __alcMaskCount: () => number }).__alcMaskCount = () => client.maskCount;
     (window as unknown as { __alcPreviewVoice: (v: string, o?: object) => unknown }).__alcPreviewVoice = (v, o) => previewVoice(api, v, o);
     void api.getState().then(setS);
     const offs = [
@@ -121,6 +125,8 @@ export function App() {
       } else if (cmd.type === "endVoice") {
         await client.stopShare();
         await client.close("user");
+      } else if (cmd.type === "masks") {
+        client.setMasks(cmd.rects);
       } else if (cmd.type === "toggleMic") {
         await client.setMic(!client.micEnabled);
       } else if (cmd.type === "interrupt") {
@@ -490,6 +496,19 @@ export function App() {
                 <option value="dryRun">演练：只显示会做哪些步骤，什么都不执行，也不交给 Codex</option>
                 <option value="guide">引导：只在屏幕上标出要点的位置并讲解，从不替你点击或输入</option>
               </select>
+            </label>
+            <details>
+              <summary>哪些内容会发给 Azure</summary>
+              <ul className="egress">
+                <li>GPT-Live（Azure）：通话时的麦克风声音；共享时的画面（整个桌面、一个窗口或摄像头），共享期间一直在发。</li>
+                <li>gpt-realtime（Azure，静默操作）：你的请求文字、当前应用的按钮和输入框名字（不含密码框内容）、该应用的备注。</li>
+                <li>Codex（用 Azure 上的模型）：交给后台的请求、开了关键帧时的一张画面截图，以及 Codex 自己读取的文件和界面。</li>
+                <li>留在本机：日志不记录输入的文字，只记长度；密码管理器的窗口在发出的画面里被涂黑（下面的选项）。</li>
+              </ul>
+            </details>
+            <label className="check"><input type="checkbox" checked={s.settings.maskPasswordApps ?? true} onChange={(e) => save({ maskPasswordApps: e.target.checked })} />共享整个桌面时，把密码管理器（1Password、Bitwarden、KeePassXC、钥匙串访问、“密码”等）和系统的密码对话框涂黑，不发给 Live 和 Codex</label>
+            <label>应用备注（每行一条，“应用名：备注”；只在操作这个应用时发给模型，不能取消确认）
+              <textarea rows={3} defaultValue={formatNotes(s.settings.skydiveAppNotes ?? {})} placeholder={"微信：回复要简短\nCalculator：用科学模式"} onBlur={(e) => save({ skydiveAppNotes: parseNotes(e.target.value) })} />
             </label>
             <p className="hint">发送、删除、付款、提交、退出、关闭这类做了撤不回的操作，执行前都会在胶囊上等你确认（30 秒内不确认就取消）；应用从不替你输入密码。</p>
             <label>走哪条路

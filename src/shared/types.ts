@@ -40,6 +40,10 @@ export interface Settings {
   /** How Skydive acts: background (default: the app in use stays in front, the pointer is not used), drive (real
    *  pointer and keyboard, the app is brought to the front), dryRun (show the steps, do nothing), guide (point, never act). */
   skydiveActMode: SkydiveActMode;
+  /** Per-app notes (app name → up to 5 notes), sent only while that app is being operated (src/shared/notes.ts). */
+  skydiveAppNotes: Record<string, string[]>;
+  /** Black out password manager windows in shared desktop frames and keyframes. */
+  maskPasswordApps: boolean;
 }
 
 export type SkydiveActMode = "background" | "drive" | "dryRun" | "guide";
@@ -303,7 +307,13 @@ export interface RendererApi {
   onOverlay(cb: (marks: OverlayMark[]) => void): () => void;
 }
 
-export type UiCommand = { type: "startVoice"; shareDesktop: boolean } | { type: "endVoice" } | { type: "toggleMic" } | { type: "interrupt" };
+export type UiCommand =
+  | { type: "startVoice"; shareDesktop: boolean }
+  | { type: "endVoice" }
+  | { type: "toggleMic" }
+  | { type: "interrupt" }
+  /** P2: black boxes over password manager windows, as fractions of the shared frame. */
+  | { type: "masks"; rects: { x: number; y: number; w: number; h: number }[] };
 
 export const IPC = {
   getState: "app:getState",

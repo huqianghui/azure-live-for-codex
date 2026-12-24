@@ -7,6 +7,20 @@ Each check is marked by what it actually exercised:
 - **Codex** — the real `codex app-server` (codex-cli 0.179.0) on the Azure `gpt-6.3-astra` model.
 - **Human** — needs the owner at the Mac (permission prompts, real microphone, listening).
 
+## 2026-12-24 — act modes, confirmations, instant commands, masks (installed app; test app only)
+
+None of the owner's apps were used: every case runs against `alc-fixture`, which never activates itself.
+
+| Check | Kind | Result |
+|---|---|---|
+| `scripts/e2e-fixture.mjs` — helper against the test app: background press / type / replace / return / keys / scroll without activation or front change; password field refused; removed element refused; stop mid-action; user input ignored in background; Chinese app names on an English system; open in background; fast instant path | Mock-free, no Azure | **15/15** |
+| `scripts/e2e-skydive-modes.mjs` — installed, signed app; real GPT-Live + gpt-realtime-2.1; typed requests: 打开 ALC Fixture (instant, behind), 点一下下一步, 把搜索框改成 freefall, 点发送 → confirmation → 执行, 点删除 → 取消, 在密码框里输入 abc123 (refused, not logged), 往下滚 (instant), dry run (no press, Codex held), guide (overlay marks, no press), password window masked in the outgoing frame and unmasked after it closed | Azure | **11/11**; before the mask case was added, 10/10 in three earlier runs |
+| First run of the app test: 7/10 — gpt-realtime pressed the field for "改成" without typing (fixed in the instructions), and a Codex task left running by the test took the next two requests as follow-ups (the test now cancels before and after every case) | Azure | fixed, see above |
+| Esc twice with the real keyboard | Human | **not run** — posting Esc from a test would reach the terminal; the double-press rule and the stop sequence are unit-tested, the helper's stop path is tested with `stopnow` |
+| Drive-mode takeover (`e2e-fixture.mjs --drive`) | Human-adjacent | not run in this session (it brings the test app to the front) |
+| The 31-scenario run on real apps (`e2e-skydive-scenarios.mjs`) after the instruction change for "改成" | Azure | **not rerun** — it uses Calculator, System Settings, Finder, Safari and TextEdit |
+| Look of the capsule confirmation bar and guide marks | Human | needs a look |
+
 ## 2026-12-22 — packaged app, `scripts/e2e-live.mjs` (Azure + Codex)
 
 The packaged `Azure Live for Codex.app` was started with `open` (LaunchServices, so no terminal

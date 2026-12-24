@@ -120,6 +120,17 @@ try {
     expect(s && s.y > 0, JSON.stringify(fx.since(m)));
   });
 
+  await r.test("instant commands skip the change check (verify false): done in well under a second", async () => {
+    const m = fx.mark();
+    const t0 = Date.now();
+    const x = await act([{ scroll: "down", amount: 0.1 }], { verify: false });
+    const ms = Date.now() - t0;
+    expect(x.ok && x.changed === undefined, JSON.stringify(x));
+    expect(ms < 600, `${ms} ms`);
+    await sleep(200);
+    expect(fx.since(m).some((e) => e.ev === "scroll"), "did not scroll");
+  });
+
   await r.test("key with modifiers goes to the fixture only", async () => {
     const m = fx.mark();
     const x = await act([{ key: "escape" }]);
