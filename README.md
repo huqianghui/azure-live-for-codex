@@ -122,13 +122,13 @@ sequenceDiagram
 3. 首次使用的权限（各一次）：麦克风、摄像头、屏幕与系统录音（共享窗口 / 桌面）、辅助功能（Skydive 快速点击）。
    建议先运行一次 `scripts/setup-signing.sh`：用固定的本机签名打包，以后重新构建不会丢失这些授权。
 4. 左侧“项目”里点 **+** 选工作目录（在对话框里选中，macOS 才会授权访问“文稿 / 下载 / 桌面”里的目录）。
-5. 点右下角语音按钮开始通话；`+` 里共享摄像头 / 窗口 / 桌面；`Control+Space` 开关 Skydive；连按两次 Esc 停止。
+5. 点右下角语音按钮开始通话；`+` 里共享摄像头 / 窗口 / 桌面；`Control+Space` 开关 Skydive（它也是 macOS 切换输入法的快捷键，可在设置里换成别的）；连按两次 Esc 停止。
 
 ## 开发和测试
 
 ```bash
 npm install
-npm run check        # 类型检查 + 单元测试（101 个）
+npm run check        # 类型检查 + 单元测试（102 个）
 npm run dev          # 开发模式运行
 npm run make         # 打包 .app / .zip / .dmg（含 Swift 点击执行器）
 ```
@@ -142,7 +142,7 @@ npm run make         # 打包 .app / .zip / .dmg（含 Swift 点击执行器）
 | `scripts/e2e-computer-use.mjs` | 语音让 Codex 操作计算器，核对真的按了键 |
 | `scripts/e2e-skydive.mjs` | Skydive 三步语音操作计算器（经 Codex），租约登记与释放 |
 | `scripts/e2e-skydive-act.mjs` | Skydive 静默操作：一段录音里 4 句话，各走一条路（两道算式静默完成并核对显示屏、提问、交给 Codex） |
-| `scripts/e2e-skydive-scenarios.mjs` | S11 的 31 个场景在已安装的 app 里逐条打字发送，核对各应用自己的状态（5 轮 147/150） |
+| `scripts/e2e-skydive-scenarios.mjs` | S11 的 31 个场景在已安装的 app 里逐条打字发送，核对各应用自己的状态（最新 5 轮 150/150） |
 | `scripts/e2e-skydive-cleanup.mjs` | "用完就关"：只是中间用到的计算器结束后被关掉，用户要求打开的计算器保留 |
 
 所有桌面测试开始前记下正在运行的应用，结束时关掉测试打开的应用、窗口、标签页，删掉临时文件（`scripts/lib/desktop.mjs`）。

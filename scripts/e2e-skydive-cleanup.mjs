@@ -4,7 +4,7 @@
 //   B. "打开计算器"                              -> the user asked for it: kept (executor writes "保留：计算器")
 // Calculator must not be running before the test. The test itself restores the desktop at the end.
 //   node scripts/e2e-skydive-cleanup.mjs
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -33,9 +33,12 @@ const silent = "/tmp/alc-e2e-cleanup-silence.wav";
 
 if (calcRunning()) { console.log("Calculator is running; quit it first so the test can tell who opened it."); process.exit(2); }
 const desktop = snapshotDesktop();
+try { execFileSync("osascript", ["-e", 'quit app "Azure Live for Codex"']); } catch {}
+await sleep(2500); // a running instance would keep the debugging port
 spawn("open", ["-n", appPath, "--args", `--remote-debugging-port=${PORT}`, `--alc-e2e-audio=${silent}`], { stdio: "ignore" });
 let s;
-for (let i = 0; i < 60; i++) { await sleep(500); try { s = await state(); if (s.codex.status === "ready") break; } catch {} }
+for (let i = 0; i < 120; i++) { await sleep(500); try { s = await state(); if (s.codex.status === "ready") break; } catch {} }
+if (!s) { console.log("FAIL  app did not come up within 60 s"); desktop.restore(); process.exit(1); }
 const before = s.settings;
 await evaluate(`window.azureLive.saveSettings({ skydiveRoute: "codex", skydiveMouseTakeover: false })`);
 

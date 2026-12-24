@@ -228,7 +228,10 @@ func hitClick(_ e: AXUIElement) -> Bool {
 func pressElement(_ el: AXUIElement, _ role: String) -> Bool {
   let a = actions(el)
   if EDITABLE.contains(role) && settable(el, "AXFocused") {  // "press" on a text field: put the caret there
-    return AXUIElementSetAttributeValue(el, "AXFocused" as CFString, kCFBooleanTrue) == .success
+    if AXUIElementSetAttributeValue(el, "AXFocused" as CFString, kCFBooleanTrue) == .success { return true }
+    // A web field sometimes refuses focus while the page settles (1 in 5 in the app run): press, then click it.
+    if a.contains("AXPress"), AXUIElementPerformAction(el, "AXPress" as CFString) == .success { return true }
+    return hitClick(el)
   }
   for act in ["AXPress", "AXPick", "AXConfirm"] where a.contains(act) { return AXUIElementPerformAction(el, act as CFString) == .success }
   if role == "AXRow" {
@@ -292,15 +295,15 @@ func axAct(_ steps: [[String: Any]]) -> [String: Any] {
   let before = fingerprint(cachePid)
   var done = 0
   for st in steps {
-    var ok = false
-    if let n = st["press"] as? String {
-      guard let it = cache[n] else { return ["ok": false, "done": done, "error": "unknown element \(n)"] }
-      ok = pressElement(it.el, it.role)
-    } else if let t = st["type"] as? String {
-      ok = insertText(t)
-    } else if let k = st["key"] as? String {
-      ok = k == "return" && insertText("\n") ? true : pressKey(k, [])
+    if let n = st["press"] as? String, cache[n] == nil { return ["ok": false, "done": done, "error": "unknown element \(n)"] }
+    func run() -> Bool {
+      if let n = st["press"] as? String, let it = cache[n] { return pressElement(it.el, it.role) }
+      if let t = st["type"] as? String { return insertText(t) }
+      if let k = st["key"] as? String { return k == "return" && insertText("\n") ? true : pressKey(k, []) }
+      return false
     }
+    var ok = run()
+    if !ok { usleep(250_000); ok = run() }  // one retry: transient refusals while a UI settles
     if !ok { return ["ok": false, "done": done, "error": "step \(done + 1) failed"] }
     done += 1
     usleep(40_000)
@@ -308,6 +311,7 @@ func axAct(_ steps: [[String: Any]]) -> [String: Any] {
   usleep(300_000)
   var changed = fingerprint(cachePid) != before
   if !changed { usleep(600_000); changed = fingerprint(cachePid) != before }  // slow UIs (a pane loading)
+  if !changed { usleep(600_000); changed = fingerprint(cachePid) != before }  // Finder once needed > 0.9 s to navigate
   return ["ok": true, "done": done, "changed": changed]
 }
 

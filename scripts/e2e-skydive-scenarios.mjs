@@ -38,6 +38,13 @@ writeFileSync("/tmp/alc-s11/web/s11.html", `<!doctype html><html lang="zh"><head
 const silent = "/tmp/alc-e2e-silence.wav";
 { const n = 24000 * 4, h = Buffer.alloc(44); h.write("RIFF", 0); h.writeUInt32LE(36 + n * 2, 4); h.write("WAVE", 8); h.write("fmt ", 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(24000, 24); h.writeUInt32LE(48000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(n * 2, 40); writeFileSync(silent, Buffer.concat([h, Buffer.alloc(n * 2)])); }
 let web = null;
+// Finder windows that existed before the test belong to the user: never close them (by window id).
+const userFinderWindows = osa('tell application "Finder" to get id of every window').split(/,\s*/).filter(Boolean);
+// Close by id, one at a time: closing while iterating "every window" skipped windows.
+const closeTestFinderWindows = () => {
+  const ids = osa('tell application "Finder" to get id of every window').split(/,\s*/).filter(Boolean);
+  for (const id of ids) if (!userFinderWindows.includes(id)) osa(`tell application "Finder" to close (window id ${id})`);
+};
 // Closing our own Safari tab goes through the menu with the S11 accessibility tool (no AppleScript grant).
 const axTool = path.resolve(".scratch/ax");
 if (!existsSync(axTool)) { mkdirSync(path.dirname(axTool), { recursive: true }); sh("swiftc", ["-O", "-o", axTool, "spikes/s11-scenarios/ax.swift"]); }
@@ -59,7 +66,7 @@ const calc = () => osa('tell application "System Events" to tell process "Calcul
 const SETUP = {
   calc: async () => { sh("open", ["-a", "Calculator"]); await sleep(500); osa('tell application "Calculator" to activate', "delay 0.2", 'tell application "System Events" to key code 53', 'tell application "System Events" to key code 53'); await sleep(300); },
   settings: async () => { sh("open", ["x-apple.systempreferences:com.apple.systempreferences.GeneralSettings"]); await sleep(1500); osa('tell application "System Settings" to activate'); await sleep(400); },
-  finder: async () => { osa('tell application "Finder" to close every window', `tell application "Finder" to open (POSIX file "${FOLDER}" as alias)`, 'tell application "Finder" to activate', 'tell application "Finder" to set current view of front window to list view'); await sleep(900); },
+  finder: async () => { closeTestFinderWindows(); osa(`tell application "Finder" to open (POSIX file "${FOLDER}" as alias)`, 'tell application "Finder" to activate', 'tell application "Finder" to set current view of front window to list view'); await sleep(900); },
   web: async () => {
     if (!web) { web = spawn("python3", ["-I", "-m", "http.server", "8771", "--bind", "127.0.0.1", "-d", "/tmp/alc-s11/web"], { stdio: "ignore" }); await sleep(800); }
     sh("open", ["-a", "Safari", `http://127.0.0.1:8771/s11.html?r=${Date.now()}`]); await sleep(2000);
@@ -156,7 +163,7 @@ try {
   web?.kill();
   closeTestTab();
   osa('tell application "TextEdit" to close every document saving no');
-  for (const w of ["项目", "Desktop", "Documents"]) osa(`tell application "Finder" to if exists window "${w}" then close window "${w}"`); // "whose name is" fails on Finder (-10010)
+  closeTestFinderWindows(); // only windows the test opened; the user's own Finder windows stay
   await sleep(1500);
   console.log("test cleanup closed:", desktop.restore().join(", ") || "nothing");
   rmSync("/tmp/alc-s11", { recursive: true, force: true });

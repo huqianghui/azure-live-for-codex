@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.2.1 (2026-12-24)
+
+### Fixed
+- A request split at a pause was lost: the halves are judged together, and a GPT-Live delegation reclaims words
+  the app had left to GPT-Live (`skydive.route.reclaimed`).
+- Typed requests read a fresh accessibility list; every hand-off without routing is logged (`skydive.route.skip`).
+- "调节某个值" requests are handed to Codex instead of only opening the page; a third post-action recheck at 1.5 s.
+- Ending a call waits 8 s for the service's confirmation (3 s was too short once).
+- Each Skydive stop logs its source; the Skydive shortcut is a setting (Control+Space is also the input-source switch).
+- Tests keep the user's own Finder windows (by id) and remove their temp files.
+
 ## 0.2.2.0 (2026-12-23)
 
 ### Added

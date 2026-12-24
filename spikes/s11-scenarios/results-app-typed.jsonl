@@ -1,150 +1,150 @@
-{"id":"calc-1","round":1,"want":"click","got":"click","input":"text","decideMs":813,"actOk":true,"changed":true,"totalMs":2865,"steps":[{"press":"7"},{"press":"Multiply"},{"press":"8"},{"press":"Equals"}],"wallMs":4033,"ok":true}
-{"id":"calc-2","round":1,"want":"click","got":"click","input":"text","decideMs":915,"actOk":true,"changed":true,"totalMs":3094,"steps":[{"press":"1"},{"press":"2"},{"press":"Add"},{"press":"3"},{"press":"4"},{"press":"Equals"}],"wallMs":4274,"ok":true}
-{"id":"calc-3","round":1,"want":"click","got":"click","input":"text","decideMs":1162,"actOk":true,"changed":true,"totalMs":3618,"steps":[{"press":"All Clear"},{"press":"1"},{"press":"2"},{"press":"3"},{"press":"Multiply"},{"press":"4"},{"press":"5"},{"press":"Equals"},{"press":"Subtract"},{"press":"6"},{"press":"7"},{"press":"8"},{"press":"Equals"}],"wallMs":4753,"ok":true}
-{"id":"calc-4","round":1,"want":"click","got":"click","input":"text","decideMs":759,"actOk":true,"changed":true,"totalMs":2898,"steps":[{"press":"9"},{"press":"9"},{"press":"Divide"},{"press":"3"},{"press":"Equals"}],"wallMs":4050,"ok":true}
-{"id":"calc-5","round":1,"want":"click","got":"click","input":"text","decideMs":1000,"actOk":true,"changed":true,"totalMs":3333,"steps":[{"press":"2"},{"press":"5"},{"press":"Multiply"},{"press":"4"},{"press":"Equals"},{"press":"Subtract"},{"press":"1"},{"press":"0"},{"press":"Equals"}],"wallMs":4493,"ok":true}
-{"id":"set-1","round":1,"want":"click","got":"click","input":"text","decideMs":631,"actOk":true,"changed":true,"totalMs":2922,"steps":[{"press":"Bluetooth"}],"wallMs":4309,"ok":true}
-{"id":"set-2","round":1,"want":"click","got":"click","input":"text","decideMs":746,"actOk":true,"changed":true,"totalMs":2677,"steps":[{"press":"Displays"}],"wallMs":3956,"ok":true}
-{"id":"set-3","round":1,"want":"click","got":"click","input":"text","decideMs":710,"actOk":true,"changed":true,"totalMs":2611,"steps":[{"press":"Battery"}],"wallMs":3855,"ok":true}
-{"id":"set-4","round":1,"want":"click","got":"click","input":"text","decideMs":750,"actOk":true,"changed":true,"totalMs":2673,"steps":[{"press":"Keyboard"}],"wallMs":3865,"ok":true}
-{"id":"set-5","round":1,"want":"click","got":"click","input":"text","decideMs":555,"actOk":true,"changed":true,"totalMs":2559,"steps":[{"press":"Appearance"}],"wallMs":3780,"ok":true}
-{"id":"fnd-1","round":1,"want":"click","got":"click","input":"text","decideMs":763,"actOk":true,"changed":true,"totalMs":2914,"steps":[{"press":"预算.txt"}],"wallMs":4117,"ok":true}
-{"id":"fnd-2","round":1,"want":"click","got":"click","input":"text","decideMs":927,"actOk":true,"changed":true,"totalMs":3066,"steps":[{"press":"会议纪要.txt"}],"wallMs":4243,"ok":true}
-{"id":"fnd-3","round":1,"want":"click","got":"click","input":"text","decideMs":826,"actOk":true,"changed":true,"totalMs":2782,"steps":[{"press":"照片"}],"wallMs":3953,"ok":true}
-{"id":"fnd-4","round":1,"want":"click","got":"click","input":"text","decideMs":751,"actOk":true,"changed":true,"totalMs":3098,"steps":[{"press":"Desktop"}],"wallMs":4294,"ok":true}
-{"id":"fnd-5","round":1,"want":"click","got":"click","input":"text","decideMs":841,"actOk":true,"changed":true,"totalMs":2942,"steps":[{"press":"Documents"}],"wallMs":4126,"ok":true}
-{"id":"web-1","round":1,"want":"click","got":"click","input":"text","decideMs":606,"actOk":true,"changed":true,"totalMs":2581,"steps":[{"press":"提交订单"}],"wallMs":4383,"ok":true}
-{"id":"web-2","round":1,"want":"click","got":"click","input":"text","decideMs":571,"actOk":true,"changed":true,"totalMs":2492,"steps":[{"press":"取消"}],"wallMs":3624,"ok":true}
-{"id":"web-3","round":1,"want":"click","got":"click","input":"text","decideMs":759,"actOk":true,"changed":true,"totalMs":2633,"steps":[{"press":"帮助中心"}],"wallMs":3766,"ok":true}
-{"id":"web-4","round":1,"want":"click","got":"click","input":"text","decideMs":791,"actOk":true,"changed":true,"totalMs":2684,"steps":[{"press":"记住我"}],"wallMs":3829,"ok":true}
-{"id":"web-5","round":1,"want":"click","got":"click","input":"text","decideMs":858,"actOk":true,"changed":true,"totalMs":2899,"steps":[{"press":"搜索商品"},{"type":"蓝牙耳机"},{"press":"搜索"}],"wallMs":4024,"ok":true}
-{"id":"txt-1","round":1,"want":"click","got":"click","input":"text","decideMs":777,"actOk":true,"changed":true,"totalMs":2664,"steps":[{"press":"First Text View"},{"type":"你好世界"}],"wallMs":3801,"ok":true}
-{"id":"txt-2","round":1,"want":"click","got":"click","input":"text","decideMs":802,"actOk":true,"changed":true,"totalMs":2654,"steps":[{"press":"First Text View"},{"type":"明天上午十点开会"}],"wallMs":3797,"ok":true}
-{"id":"txt-3","round":1,"want":"click","got":"click","input":"text","decideMs":668,"actOk":true,"changed":true,"totalMs":2718,"steps":[{"press":"First Text View"},{"type":"测试通过"},{"key":"return"}],"wallMs":4056,"ok":true}
-{"id":"rte-1","round":1,"want":"answer","got":"codex","input":"text","decideMs":1127,"wallMs":3794,"ok":true}
-{"id":"rte-2","round":1,"want":"codex","got":"codex","input":"text","decideMs":1272,"wallMs":3602,"ok":true}
-{"id":"rte-3","round":1,"want":"liveCoords","got":"liveCoords","input":"text","decideMs":724,"wallMs":3002,"ok":true}
-{"id":"rte-4","round":1,"want":"answer","got":"answer","input":"text","decideMs":699,"wallMs":2932,"ok":true}
-{"id":"rte-5","round":1,"want":"liveCoords","got":"codex","input":"text","decideMs":1322,"wallMs":3649,"ok":true}
-{"id":"rte-6","round":1,"want":"codex","got":"codex","input":"text","decideMs":1100,"wallMs":3338,"ok":true}
-{"id":"rte-7","round":1,"want":"answer","got":"answer","input":"text","decideMs":813,"wallMs":3224,"ok":true}
-{"id":"calc-1","round":2,"want":"click","got":"click","input":"text","decideMs":634,"actOk":true,"changed":true,"totalMs":2635,"steps":[{"press":"7"},{"press":"Multiply"},{"press":"8"},{"press":"Equals"}],"wallMs":3804,"ok":true}
-{"id":"calc-2","round":2,"want":"click","got":"click","input":"text","decideMs":896,"actOk":true,"changed":true,"totalMs":3093,"steps":[{"press":"1"},{"press":"2"},{"press":"Add"},{"press":"3"},{"press":"4"},{"press":"Equals"}],"wallMs":4256,"ok":true}
-{"id":"calc-3","round":2,"want":"click","got":"click","input":"text","decideMs":1626,"actOk":true,"changed":true,"totalMs":4168,"steps":[{"press":"All Clear"},{"press":"1"},{"press":"2"},{"press":"3"},{"press":"Multiply"},{"press":"4"},{"press":"5"},{"press":"Equals"},{"press":"Subtract"},{"press":"6"},{"press":"7"},{"press":"8"},{"press":"Equals"}],"wallMs":5321,"ok":true}
-{"id":"calc-4","round":2,"want":"click","got":"click","input":"text","decideMs":839,"actOk":true,"changed":true,"totalMs":2967,"steps":[{"press":"9"},{"press":"9"},{"press":"Divide"},{"press":"3"},{"press":"Equals"}],"wallMs":4086,"ok":true}
-{"id":"calc-5","round":2,"want":"click","got":"click","input":"text","decideMs":1184,"actOk":true,"changed":true,"totalMs":3541,"steps":[{"press":"2"},{"press":"5"},{"press":"Multiply"},{"press":"4"},{"press":"Equals"},{"press":"Subtract"},{"press":"1"},{"press":"0"},{"press":"Equals"}],"wallMs":4688,"ok":true}
-{"id":"set-1","round":2,"want":"click","got":"click","input":"text","decideMs":764,"actOk":true,"changed":true,"totalMs":2904,"steps":[{"press":"Bluetooth"}],"wallMs":4149,"ok":true}
-{"id":"set-2","round":2,"want":"click","got":"click","input":"text","decideMs":900,"actOk":true,"changed":true,"totalMs":2822,"steps":[{"press":"Displays"}],"wallMs":4053,"ok":true}
-{"id":"set-3","round":2,"want":"click","got":"click","input":"text","decideMs":791,"actOk":true,"changed":true,"totalMs":2981,"steps":[{"press":"Battery"}],"wallMs":4205,"ok":true}
-{"id":"set-4","round":2,"want":"click","got":"click","input":"text","decideMs":589,"actOk":true,"changed":true,"totalMs":2526,"steps":[{"press":"Keyboard"}],"wallMs":3621,"ok":true}
-{"id":"set-5","round":2,"want":"click","got":"click","input":"text","decideMs":726,"actOk":true,"changed":true,"totalMs":2741,"steps":[{"press":"Appearance"}],"wallMs":3951,"ok":true}
-{"id":"fnd-1","round":2,"want":"click","got":"click","input":"text","decideMs":851,"actOk":true,"changed":true,"totalMs":2907,"steps":[{"press":"预算.txt"}],"wallMs":4141,"ok":true}
-{"id":"fnd-2","round":2,"want":"click","got":"click","input":"text","decideMs":768,"actOk":true,"changed":true,"totalMs":2906,"steps":[{"press":"会议纪要.txt"}],"wallMs":4084,"ok":true}
-{"id":"fnd-3","round":2,"want":"click","got":"click","input":"text","decideMs":801,"actOk":true,"changed":true,"totalMs":2824,"steps":[{"press":"照片"}],"wallMs":4035,"ok":true}
-{"id":"fnd-4","round":2,"want":"click","got":"click","input":"text","decideMs":752,"actOk":true,"changed":true,"totalMs":3240,"steps":[{"press":"Desktop"}],"wallMs":4400,"ok":true}
-{"id":"fnd-5","round":2,"want":"click","got":"click","input":"text","decideMs":681,"actOk":true,"changed":true,"totalMs":2755,"steps":[{"press":"Documents"}],"wallMs":3947,"ok":true}
-{"id":"web-1","round":2,"want":"click","got":"click","input":"text","decideMs":595,"actOk":true,"changed":true,"totalMs":2507,"steps":[{"press":"提交订单"}],"wallMs":3650,"ok":true}
-{"id":"web-2","round":2,"want":"click","got":"click","input":"text","decideMs":722,"actOk":true,"changed":true,"totalMs":2647,"steps":[{"press":"取消"}],"wallMs":3801,"ok":true}
-{"id":"web-3","round":2,"want":"click","got":"click","input":"text","decideMs":770,"actOk":true,"changed":true,"totalMs":2614,"steps":[{"press":"帮助中心"}],"wallMs":3756,"ok":true}
-{"id":"web-4","round":2,"want":"click","got":"click","input":"text","decideMs":583,"actOk":true,"changed":true,"totalMs":2467,"steps":[{"press":"记住我"}],"wallMs":3608,"ok":true}
-{"id":"web-5","round":2,"want":"click","got":"click","input":"text","decideMs":835,"actOk":true,"changed":true,"totalMs":2898,"steps":[{"press":"搜索商品"},{"type":"蓝牙耳机"},{"press":"搜索"}],"wallMs":4025,"ok":true}
-{"id":"txt-1","round":2,"want":"click","got":"click","input":"text","decideMs":622,"actOk":true,"changed":true,"totalMs":2616,"steps":[{"press":"First Text View"},{"type":"你好世界"}],"wallMs":3752,"ok":true}
-{"id":"txt-2","round":2,"want":"click","got":"click","input":"text","decideMs":646,"actOk":true,"changed":true,"totalMs":2620,"steps":[{"press":"First Text View"},{"type":"明天上午十点开会"}],"wallMs":3887,"ok":true}
-{"id":"txt-3","round":2,"want":"click","got":"click","input":"text","decideMs":661,"actOk":true,"changed":true,"totalMs":2615,"steps":[{"press":"First Text View"},{"type":"测试通过"},{"key":"return"}],"wallMs":4017,"ok":true}
-{"id":"rte-1","round":2,"want":"answer","got":"answer","input":"text","decideMs":677,"wallMs":2925,"ok":true}
-{"id":"rte-2","round":2,"want":"codex","got":"codex","input":"text","decideMs":1121,"wallMs":4235,"ok":true}
-{"id":"rte-3","round":2,"want":"liveCoords","got":"click","input":"text","decideMs":878,"actOk":true,"changed":false,"totalMs":3311,"steps":[{"press":"Equals"}],"wallMs":4219,"ok":true}
-{"id":"rte-4","round":2,"want":"answer","got":"answer","input":"text","decideMs":510,"wallMs":2738,"ok":true}
-{"id":"rte-5","round":2,"want":"liveCoords","got":"codex","input":"text","decideMs":1525,"wallMs":3936,"ok":true}
-{"id":"rte-6","round":2,"want":"codex","got":"codex","input":"text","decideMs":1300,"wallMs":3536,"ok":true}
-{"id":"rte-7","round":2,"want":"answer","got":"answer","input":"text","decideMs":507,"wallMs":2830,"ok":true}
-{"id":"calc-1","round":3,"want":"click","got":"click","input":"text","decideMs":808,"actOk":true,"changed":true,"totalMs":2927,"steps":[{"press":"7"},{"press":"Multiply"},{"press":"8"},{"press":"Equals"}],"wallMs":4086,"ok":true}
-{"id":"calc-2","round":3,"want":"click","got":"click","input":"text","decideMs":865,"actOk":true,"changed":true,"totalMs":2940,"steps":[{"press":"1"},{"press":"2"},{"press":"Add"},{"press":"3"},{"press":"4"},{"press":"Equals"}],"wallMs":4093,"ok":true}
-{"id":"calc-3","round":3,"want":"click","got":"click","input":"text","decideMs":1655,"actOk":true,"changed":true,"totalMs":4199,"steps":[{"press":"All Clear"},{"press":"1"},{"press":"2"},{"press":"3"},{"press":"Multiply"},{"press":"4"},{"press":"5"},{"press":"Equals"},{"press":"Subtract"},{"press":"6"},{"press":"7"},{"press":"8"},{"press":"Equals"}],"wallMs":5387,"ok":true}
-{"id":"calc-4","round":3,"want":"click","got":"click","input":"text","decideMs":1053,"actOk":true,"changed":true,"totalMs":3270,"steps":[{"press":"9"},{"press":"9"},{"press":"Divide"},{"press":"3"},{"press":"Equals"}],"wallMs":4408,"ok":true}
-{"id":"calc-5","round":3,"want":"click","got":"click","input":"text","decideMs":1351,"actOk":true,"changed":true,"totalMs":3626,"steps":[{"press":"2"},{"press":"5"},{"press":"Multiply"},{"press":"4"},{"press":"Equals"},{"press":"Subtract"},{"press":"1"},{"press":"0"},{"press":"Equals"}],"wallMs":4781,"ok":true}
-{"id":"set-1","round":3,"want":"click","got":"click","input":"text","decideMs":579,"actOk":true,"changed":true,"totalMs":2579,"steps":[{"press":"Bluetooth"}],"wallMs":3816,"ok":true}
-{"id":"set-2","round":3,"want":"click","got":"click","input":"text","decideMs":730,"actOk":true,"changed":true,"totalMs":2739,"steps":[{"press":"Displays"}],"wallMs":3951,"ok":true}
-{"id":"set-3","round":3,"want":"click","got":"click","input":"text","decideMs":742,"actOk":true,"changed":true,"totalMs":2835,"steps":[{"press":"Battery"}],"wallMs":3936,"ok":true}
-{"id":"set-4","round":3,"want":"click","got":"click","input":"text","decideMs":722,"actOk":true,"changed":true,"totalMs":2814,"steps":[{"press":"Keyboard"}],"wallMs":4015,"ok":true}
-{"id":"set-5","round":3,"want":"click","got":"click","input":"text","decideMs":557,"actOk":true,"changed":true,"totalMs":2532,"steps":[{"press":"Appearance"}],"wallMs":3781,"ok":true}
-{"id":"fnd-1","round":3,"want":"click","got":"click","input":"text","decideMs":583,"actOk":true,"changed":true,"totalMs":2618,"steps":[{"press":"预算.txt"}],"wallMs":3786,"ok":true}
-{"id":"fnd-2","round":3,"want":"click","got":"click","input":"text","decideMs":859,"actOk":true,"changed":true,"totalMs":2913,"steps":[{"press":"会议纪要.txt"}],"wallMs":4101,"ok":true}
-{"id":"fnd-3","round":3,"want":"click","got":"click","input":"text","decideMs":782,"actOk":true,"changed":true,"totalMs":2976,"steps":[{"press":"照片"}],"wallMs":4166,"ok":true}
-{"id":"fnd-4","round":3,"want":"click","got":"click","input":"text","decideMs":733,"actOk":true,"changed":true,"totalMs":3013,"steps":[{"press":"Desktop"}],"wallMs":4195,"ok":true}
-{"id":"fnd-5","round":3,"want":"click","got":"click","input":"text","decideMs":784,"actOk":true,"changed":true,"totalMs":2951,"steps":[{"press":"Documents"}],"wallMs":4127,"ok":true}
-{"id":"web-1","round":3,"want":"click","got":"click","input":"text","decideMs":729,"actOk":true,"changed":true,"totalMs":2625,"steps":[{"press":"提交订单"}],"wallMs":3782,"ok":true}
-{"id":"web-2","round":3,"want":"click","got":"click","input":"text","decideMs":587,"actOk":true,"changed":true,"totalMs":2508,"steps":[{"press":"取消"}],"wallMs":3653,"ok":true}
-{"id":"web-3","round":3,"want":"click","got":"click","input":"text","decideMs":585,"actOk":true,"changed":true,"totalMs":2503,"steps":[{"press":"帮助中心"}],"wallMs":3736,"ok":true}
-{"id":"web-4","round":3,"want":"click","got":"click","input":"text","decideMs":748,"actOk":true,"changed":true,"totalMs":2821,"steps":[{"press":"记住我"}],"wallMs":3954,"ok":true}
-{"id":"web-5","round":3,"want":"click","got":"click","input":"text","decideMs":666,"actOk":true,"changed":true,"totalMs":2666,"steps":[{"press":"搜索商品"},{"type":"蓝牙耳机"},{"press":"搜索"}],"wallMs":3794,"ok":true}
-{"id":"txt-1","round":3,"want":"click","got":"click","input":"text","decideMs":613,"actOk":true,"changed":true,"totalMs":2503,"steps":[{"press":"First Text View"},{"type":"你好世界"}],"wallMs":3617,"ok":true}
-{"id":"txt-2","round":3,"want":"click","got":"click","input":"text","decideMs":660,"actOk":true,"changed":true,"totalMs":2659,"steps":[{"press":"First Text View"},{"type":"明天上午十点开会"}],"wallMs":3800,"ok":true}
-{"id":"txt-3","round":3,"want":"click","got":"click","input":"text","decideMs":703,"actOk":true,"changed":true,"totalMs":2623,"steps":[{"press":"First Text View"},{"type":"测试通过"},{"key":"return"}],"wallMs":3951,"ok":true}
-{"id":"rte-1","round":3,"want":"answer","got":"answer","input":"text","decideMs":790,"wallMs":3083,"ok":true}
-{"id":"rte-2","round":3,"want":"codex","got":"codex","input":"text","decideMs":1118,"wallMs":3486,"ok":true}
-{"id":"rte-3","round":3,"want":"liveCoords","got":"liveCoords","input":"text","decideMs":969,"wallMs":3207,"ok":true}
-{"id":"rte-4","round":3,"want":"answer","got":"answer","input":"text","decideMs":542,"wallMs":2768,"ok":true}
-{"id":"rte-5","round":3,"want":"liveCoords","got":"codex","input":"text","decideMs":2750,"wallMs":5165,"ok":true}
-{"id":"rte-6","round":3,"want":"codex","got":"codex","input":"text","decideMs":1037,"wallMs":3367,"ok":true}
-{"id":"rte-7","round":3,"want":"answer","got":"answer","input":"text","decideMs":878,"wallMs":3243,"ok":true}
-{"id":"calc-1","round":4,"want":"click","got":"click","input":"text","decideMs":854,"actOk":true,"changed":true,"totalMs":2936,"steps":[{"press":"7"},{"press":"Multiply"},{"press":"8"},{"press":"Equals"}],"wallMs":4093,"ok":true}
-{"id":"calc-2","round":4,"want":"click","got":"click","input":"text","decideMs":911,"actOk":true,"changed":true,"totalMs":3027,"steps":[{"press":"1"},{"press":"2"},{"press":"Add"},{"press":"3"},{"press":"4"},{"press":"Equals"}],"wallMs":4175,"ok":true}
-{"id":"calc-3","round":4,"want":"click","got":"click","input":"text","decideMs":1268,"actOk":true,"changed":true,"totalMs":3722,"steps":[{"press":"All Clear"},{"press":"1"},{"press":"2"},{"press":"3"},{"press":"Multiply"},{"press":"4"},{"press":"5"},{"press":"Equals"},{"press":"Subtract"},{"press":"6"},{"press":"7"},{"press":"8"},{"press":"Equals"}],"wallMs":4871,"ok":true}
-{"id":"calc-4","round":4,"want":"click","got":"click","input":"text","decideMs":894,"actOk":true,"changed":true,"totalMs":3185,"steps":[{"press":"9"},{"press":"9"},{"press":"Divide"},{"press":"3"},{"press":"Equals"}],"wallMs":4337,"ok":true}
-{"id":"calc-5","round":4,"want":"click","got":"click","input":"text","decideMs":795,"actOk":true,"changed":true,"totalMs":3104,"steps":[{"press":"2"},{"press":"5"},{"press":"Multiply"},{"press":"4"},{"press":"Equals"},{"press":"Subtract"},{"press":"1"},{"press":"0"},{"press":"Equals"}],"wallMs":4254,"ok":true}
-{"id":"set-1","round":4,"want":"click","got":"click","input":"text","decideMs":768,"actOk":true,"changed":true,"totalMs":2719,"steps":[{"press":"Bluetooth"}],"wallMs":3950,"ok":true}
-{"id":"set-2","round":4,"want":"click","got":"click","input":"text","decideMs":744,"actOk":true,"changed":true,"totalMs":3114,"steps":[{"press":"Displays"}],"wallMs":4330,"ok":true}
-{"id":"set-3","round":4,"want":"click","got":"click","input":"text","decideMs":656,"actOk":true,"changed":true,"totalMs":2676,"steps":[{"press":"Battery"}],"wallMs":3903,"ok":true}
-{"id":"set-4","round":4,"want":"click","got":"click","input":"text","decideMs":753,"actOk":true,"changed":true,"totalMs":2736,"steps":[{"press":"Keyboard"}],"wallMs":3966,"ok":true}
-{"id":"set-5","round":4,"want":"click","got":"click","input":"text","decideMs":750,"actOk":true,"changed":true,"totalMs":2809,"steps":[{"press":"Appearance"}],"wallMs":4002,"ok":true}
-{"id":"fnd-1","round":4,"want":"click","got":"click","input":"text","decideMs":766,"actOk":true,"changed":true,"totalMs":2795,"steps":[{"press":"预算.txt"}],"wallMs":3988,"ok":true}
-{"id":"fnd-2","round":4,"want":"click","got":"click","input":"text","decideMs":573,"actOk":true,"changed":true,"totalMs":2556,"steps":[{"press":"会议纪要.txt"}],"wallMs":3756,"ok":true}
-{"id":"fnd-3","round":4,"want":"click","got":"click","input":"text","decideMs":695,"actOk":true,"changed":true,"totalMs":2774,"steps":[{"press":"照片"}],"wallMs":4371,"ok":true}
-{"id":"fnd-4","round":4,"want":"click","got":"click","input":"text","decideMs":750,"actOk":true,"changed":true,"totalMs":3040,"steps":[{"press":"Desktop"}],"wallMs":4278,"ok":true}
-{"id":"fnd-5","round":4,"want":"click","got":"click","input":"text","decideMs":946,"actOk":true,"changed":true,"totalMs":3005,"steps":[{"press":"Documents"}],"wallMs":4193,"ok":true}
-{"id":"web-1","round":4,"want":"click","got":"click","input":"text","decideMs":778,"actOk":true,"changed":true,"totalMs":2755,"steps":[{"press":"提交订单"}],"wallMs":3903,"ok":true}
-{"id":"web-2","round":4,"want":"click","got":"click","input":"text","decideMs":754,"actOk":true,"changed":true,"totalMs":2746,"steps":[{"press":"取消"}],"wallMs":3899,"ok":true}
-{"id":"web-3","round":4,"want":"click","got":"click","input":"text","decideMs":771,"actOk":true,"changed":true,"totalMs":2604,"steps":[{"press":"帮助中心"}],"wallMs":3748,"ok":true}
-{"id":"web-4","round":4,"want":"click","got":"click","input":"text","decideMs":674,"actOk":true,"changed":true,"totalMs":2505,"steps":[{"press":"记住我"}],"wallMs":3642,"ok":true}
-{"id":"web-5","round":4,"want":"click","got":"click","input":"text","decideMs":684,"actOk":true,"changed":true,"totalMs":2747,"steps":[{"press":"搜索商品"},{"type":"蓝牙耳机"},{"press":"搜索"}],"wallMs":3878,"ok":true}
-{"id":"txt-1","round":4,"want":"click","got":"click","input":"text","decideMs":786,"actOk":true,"changed":true,"totalMs":2698,"steps":[{"press":"First Text View"},{"type":"你好世界"}],"wallMs":3821,"ok":true}
-{"id":"txt-2","round":4,"want":"click","got":"click","input":"text","decideMs":648,"actOk":true,"changed":true,"totalMs":2512,"steps":[{"press":"First Text View"},{"type":"明天上午十点开会"}],"wallMs":3644,"ok":true}
-{"id":"txt-3","round":4,"want":"click","got":"click","input":"text","decideMs":808,"actOk":true,"changed":true,"totalMs":2855,"steps":[{"press":"First Text View"},{"type":"测试通过"},{"key":"return"}],"wallMs":4220,"ok":true}
-{"id":"rte-1","round":4,"want":"answer","got":"answer","input":"text","decideMs":865,"wallMs":3078,"ok":true}
-{"id":"rte-2","round":4,"want":"codex","got":"codex","input":"text","decideMs":1144,"wallMs":3470,"ok":true}
-{"id":"rte-3","round":4,"want":"liveCoords","got":"click","input":"text","decideMs":915,"actOk":true,"changed":false,"totalMs":3346,"steps":[{"press":"Equals"}],"wallMs":4266,"ok":true}
-{"id":"rte-4","round":4,"want":"answer","got":"answer","input":"text","decideMs":536,"wallMs":2821,"ok":true}
-{"id":"rte-5","round":4,"want":"liveCoords","got":"codex","input":"text","decideMs":1806,"wallMs":4206,"ok":true}
-{"id":"rte-6","round":4,"want":"codex","got":"codex","input":"text","decideMs":1016,"wallMs":3340,"ok":true}
-{"id":"rte-7","round":4,"want":"answer","got":"answer","input":"text","decideMs":532,"wallMs":2922,"ok":true}
-{"id":"calc-1","round":5,"want":"click","got":"click","input":"text","decideMs":845,"actOk":true,"changed":true,"totalMs":2979,"steps":[{"press":"All Clear"},{"press":"7"},{"press":"Multiply"},{"press":"8"},{"press":"Equals"}],"wallMs":4139,"ok":true}
-{"id":"calc-2","round":5,"want":"click","got":"click","input":"text","decideMs":777,"actOk":true,"changed":true,"totalMs":2994,"steps":[{"press":"1"},{"press":"2"},{"press":"Add"},{"press":"3"},{"press":"4"},{"press":"Equals"}],"wallMs":4156,"ok":true}
-{"id":"calc-3","round":5,"want":"click","got":"click","input":"text","decideMs":1339,"actOk":true,"changed":true,"totalMs":3826,"steps":[{"press":"All Clear"},{"press":"1"},{"press":"2"},{"press":"3"},{"press":"Multiply"},{"press":"4"},{"press":"5"},{"press":"Equals"},{"press":"Subtract"},{"press":"6"},{"press":"7"},{"press":"8"},{"press":"Equals"}],"wallMs":5003,"ok":true}
-{"id":"calc-4","round":5,"want":"click","got":"click","input":"text","decideMs":849,"actOk":true,"changed":true,"totalMs":2982,"steps":[{"press":"9"},{"press":"9"},{"press":"Divide"},{"press":"3"},{"press":"Equals"}],"wallMs":4155,"ok":true}
-{"id":"calc-5","round":5,"want":"click","got":"click","input":"text","decideMs":964,"actOk":true,"changed":true,"totalMs":3256,"steps":[{"press":"2"},{"press":"5"},{"press":"Multiply"},{"press":"4"},{"press":"Equals"},{"press":"Subtract"},{"press":"1"},{"press":"0"},{"press":"Equals"}],"wallMs":4406,"ok":true}
-{"id":"set-1","round":5,"want":"click","got":"click","input":"text","decideMs":741,"actOk":true,"changed":true,"totalMs":2742,"steps":[{"press":"Bluetooth"}],"wallMs":3964,"ok":true}
-{"id":"set-2","round":5,"want":"click","got":"click","input":"text","decideMs":746,"actOk":true,"changed":true,"totalMs":2756,"steps":[{"press":"Displays"}],"wallMs":4035,"ok":true}
-{"id":"set-3","round":5,"want":"click","got":"click","input":"text","decideMs":658,"actOk":true,"changed":true,"totalMs":2660,"steps":[{"press":"Battery"}],"wallMs":3865,"ok":true}
-{"id":"set-4","round":5,"want":"click","got":"click","input":"text","decideMs":562,"actOk":true,"changed":true,"totalMs":2479,"steps":[{"press":"Keyboard"}],"wallMs":3711,"ok":true}
-{"id":"set-5","round":5,"want":"click","got":"click","input":"text","decideMs":564,"actOk":true,"changed":true,"totalMs":2615,"steps":[{"press":"Appearance"}],"wallMs":3851,"ok":true}
-{"id":"fnd-1","round":5,"want":"click","got":"click","input":"text","decideMs":731,"actOk":true,"changed":true,"totalMs":2806,"steps":[{"press":"预算.txt"}],"wallMs":3968,"ok":true}
-{"id":"fnd-2","round":5,"want":"click","got":"liveCoords","input":"text","decideMs":1252,"wallMs":3500,"ok":false}
-{"id":"fnd-3","round":5,"want":"click","got":"codex","input":"text","decideMs":1746,"wallMs":4142,"ok":false}
-{"id":"fnd-4","round":5,"want":"click","got":"click","input":"text","decideMs":557,"actOk":true,"changed":true,"totalMs":2871,"steps":[{"press":"Desktop"}],"wallMs":4134,"ok":true}
-{"id":"fnd-5","round":5,"want":"click","got":"click","input":"text","decideMs":740,"actOk":true,"changed":true,"totalMs":2904,"steps":[{"press":"Documents"}],"wallMs":4097,"ok":true}
-{"id":"web-1","round":5,"want":"click","got":"click","input":"text","decideMs":756,"actOk":true,"changed":true,"totalMs":2770,"steps":[{"press":"提交订单"}],"wallMs":3904,"ok":true}
-{"id":"web-2","round":5,"want":"click","got":"click","input":"text","decideMs":776,"actOk":true,"changed":true,"totalMs":2636,"steps":[{"press":"取消"}],"wallMs":3772,"ok":true}
-{"id":"web-3","round":5,"want":"click","got":"click","input":"text","decideMs":760,"actOk":true,"changed":true,"totalMs":2585,"steps":[{"press":"帮助中心"}],"wallMs":3741,"ok":true}
-{"id":"web-4","round":5,"want":"click","got":"click","input":"text","decideMs":587,"actOk":true,"changed":true,"totalMs":2437,"steps":[{"press":"记住我"}],"wallMs":3573,"ok":true}
-{"id":"web-5","round":5,"want":"click","got":"click","input":"text","decideMs":1034,"actOk":true,"changed":true,"totalMs":5634,"steps":[{"press":"搜索商品"},{"type":"蓝牙耳机"},{"press":"搜索"}],"wallMs":6769,"ok":true}
-{"id":"txt-1","round":5,"want":"click","got":"click","input":"text","decideMs":796,"actOk":true,"changed":true,"totalMs":2807,"steps":[{"press":"First Text View"},{"type":"你好世界"}],"wallMs":3957,"ok":true}
-{"id":"txt-2","round":5,"want":"click","got":"click","input":"text","decideMs":675,"actOk":true,"changed":true,"totalMs":2593,"steps":[{"press":"First Text View"},{"type":"明天上午十点开会"}],"wallMs":3718,"ok":true}
-{"id":"txt-3","round":5,"want":"click","got":"click","input":"text","decideMs":640,"actOk":true,"changed":true,"totalMs":2526,"steps":[{"press":"First Text View"},{"type":"测试通过"},{"key":"return"}],"wallMs":3866,"ok":true}
-{"id":"rte-1","round":5,"want":"answer","got":"answer","input":"text","decideMs":676,"wallMs":3028,"ok":true}
-{"id":"rte-2","round":5,"want":"codex","got":"codex","input":"text","decideMs":1030,"wallMs":3389,"ok":true}
-{"id":"rte-3","round":5,"want":"liveCoords","got":"click","input":"text","decideMs":970,"actOk":true,"changed":false,"totalMs":3497,"steps":[{"press":"Equals"}],"wallMs":4411,"ok":true}
-{"id":"rte-4","round":5,"want":"answer","got":"answer","input":"text","decideMs":538,"wallMs":2773,"ok":true}
-{"id":"rte-5","round":5,"want":"liveCoords","got":"click","input":"text","decideMs":2328,"actOk":true,"changed":true,"totalMs":4364,"steps":[{"press":"Displays"}],"wallMs":5364,"ok":false}
-{"id":"rte-6","round":5,"want":"codex","got":"codex","input":"text","decideMs":1185,"wallMs":3730,"ok":true}
-{"id":"rte-7","round":5,"want":"answer","got":"answer","input":"text","decideMs":752,"wallMs":3154,"ok":true}
+{"id":"calc-1","round":1,"want":"click","got":"click","input":"text","decideMs":865,"actOk":true,"changed":true,"totalMs":2151,"steps":[{"press":"7"},{"press":"Multiply"},{"press":"8"},{"press":"Equals"}],"wallMs":3390,"ok":true}
+{"id":"calc-2","round":1,"want":"click","got":"click","input":"text","decideMs":807,"actOk":true,"changed":true,"totalMs":3004,"steps":[{"press":"1"},{"press":"2"},{"press":"Add"},{"press":"3"},{"press":"4"},{"press":"Equals"}],"wallMs":4164,"ok":true}
+{"id":"calc-3","round":1,"want":"click","got":"click","input":"text","decideMs":1363,"actOk":true,"changed":true,"totalMs":4128,"steps":[{"press":"All Clear"},{"press":"1"},{"press":"2"},{"press":"3"},{"press":"Multiply"},{"press":"4"},{"press":"5"},{"press":"Equals"},{"press":"Subtract"},{"press":"6"},{"press":"7"},{"press":"8"},{"press":"Equals"}],"wallMs":5308,"ok":true}
+{"id":"calc-4","round":1,"want":"click","got":"click","input":"text","decideMs":867,"actOk":true,"changed":true,"totalMs":2997,"steps":[{"press":"9"},{"press":"9"},{"press":"Divide"},{"press":"3"},{"press":"Equals"}],"wallMs":4193,"ok":true}
+{"id":"calc-5","round":1,"want":"click","got":"click","input":"text","decideMs":970,"actOk":true,"changed":true,"totalMs":3326,"steps":[{"press":"2"},{"press":"5"},{"press":"Multiply"},{"press":"4"},{"press":"Equals"},{"press":"Subtract"},{"press":"1"},{"press":"0"},{"press":"Equals"}],"wallMs":4477,"ok":true}
+{"id":"set-1","round":1,"want":"click","got":"click","input":"text","decideMs":741,"actOk":true,"changed":true,"totalMs":2961,"steps":[{"press":"Bluetooth"}],"wallMs":4241,"ok":true}
+{"id":"set-2","round":1,"want":"click","got":"click","input":"text","decideMs":715,"actOk":true,"changed":true,"totalMs":2624,"steps":[{"press":"Displays"}],"wallMs":3833,"ok":true}
+{"id":"set-3","round":1,"want":"click","got":"click","input":"text","decideMs":571,"actOk":true,"changed":true,"totalMs":2835,"steps":[{"press":"Battery"}],"wallMs":4058,"ok":true}
+{"id":"set-4","round":1,"want":"click","got":"click","input":"text","decideMs":780,"actOk":true,"changed":true,"totalMs":2737,"steps":[{"press":"Keyboard"}],"wallMs":3952,"ok":true}
+{"id":"set-5","round":1,"want":"click","got":"click","input":"text","decideMs":732,"actOk":true,"changed":true,"totalMs":2789,"steps":[{"press":"Appearance"}],"wallMs":4080,"ok":true}
+{"id":"fnd-1","round":1,"want":"click","got":"click","input":"text","decideMs":745,"actOk":true,"changed":true,"totalMs":2731,"steps":[{"press":"预算.txt"}],"wallMs":3948,"ok":true}
+{"id":"fnd-2","round":1,"want":"click","got":"click","input":"text","decideMs":607,"actOk":true,"changed":true,"totalMs":3023,"steps":[{"press":"会议纪要.txt"}],"wallMs":4184,"ok":true}
+{"id":"fnd-3","round":1,"want":"click","got":"click","input":"text","decideMs":724,"actOk":true,"changed":true,"totalMs":2781,"steps":[{"press":"照片"}],"wallMs":3990,"ok":true}
+{"id":"fnd-4","round":1,"want":"click","got":"click","input":"text","decideMs":723,"actOk":true,"changed":true,"totalMs":3131,"steps":[{"press":"Desktop"}],"wallMs":4326,"ok":true}
+{"id":"fnd-5","round":1,"want":"click","got":"click","input":"text","decideMs":732,"actOk":true,"changed":true,"totalMs":2982,"steps":[{"press":"Documents"}],"wallMs":4177,"ok":true}
+{"id":"web-1","round":1,"want":"click","got":"click","input":"text","decideMs":741,"actOk":true,"changed":true,"totalMs":2655,"steps":[{"press":"提交订单"}],"wallMs":4875,"ok":true}
+{"id":"web-2","round":1,"want":"click","got":"click","input":"text","decideMs":591,"actOk":true,"changed":true,"totalMs":2441,"steps":[{"press":"取消"}],"wallMs":3588,"ok":true}
+{"id":"web-3","round":1,"want":"click","got":"click","input":"text","decideMs":737,"actOk":true,"changed":true,"totalMs":2621,"steps":[{"press":"帮助中心"}],"wallMs":3724,"ok":true}
+{"id":"web-4","round":1,"want":"click","got":"click","input":"text","decideMs":759,"actOk":true,"changed":true,"totalMs":2648,"steps":[{"press":"记住我"}],"wallMs":3792,"ok":true}
+{"id":"web-5","round":1,"want":"click","got":"click","input":"text","decideMs":820,"actOk":true,"changed":true,"totalMs":2742,"steps":[{"press":"搜索商品"},{"type":"蓝牙耳机"},{"press":"搜索"}],"wallMs":3875,"ok":true}
+{"id":"txt-1","round":1,"want":"click","got":"click","input":"text","decideMs":848,"actOk":true,"changed":true,"totalMs":2835,"steps":[{"press":"First Text View"},{"type":"你好世界"}],"wallMs":3993,"ok":true}
+{"id":"txt-2","round":1,"want":"click","got":"click","input":"text","decideMs":824,"actOk":true,"changed":true,"totalMs":2706,"steps":[{"press":"First Text View"},{"type":"明天上午十点开会"}],"wallMs":3863,"ok":true}
+{"id":"txt-3","round":1,"want":"click","got":"click","input":"text","decideMs":837,"actOk":true,"changed":true,"totalMs":2808,"steps":[{"press":"First Text View"},{"type":"测试通过"},{"key":"return"}],"wallMs":4208,"ok":true}
+{"id":"rte-1","round":1,"want":"answer","got":"answer","input":"text","decideMs":886,"wallMs":3212,"ok":true}
+{"id":"rte-2","round":1,"want":"codex","got":"codex","input":"text","decideMs":1180,"wallMs":3636,"ok":true}
+{"id":"rte-3","round":1,"want":"liveCoords","got":"liveCoords","input":"text","decideMs":797,"wallMs":3037,"ok":true}
+{"id":"rte-4","round":1,"want":"answer","got":"answer","input":"text","decideMs":542,"wallMs":2856,"ok":true}
+{"id":"rte-5","round":1,"want":"liveCoords","got":"codex","input":"text","decideMs":1233,"wallMs":3753,"ok":true}
+{"id":"rte-6","round":1,"want":"codex","got":"codex","input":"text","decideMs":1091,"wallMs":3383,"ok":true}
+{"id":"rte-7","round":1,"want":"answer","got":"answer","input":"text","decideMs":862,"wallMs":3188,"ok":true}
+{"id":"calc-1","round":2,"want":"click","got":"click","input":"text","decideMs":842,"actOk":true,"changed":true,"totalMs":2927,"steps":[{"press":"7"},{"press":"Multiply"},{"press":"8"},{"press":"Equals"}],"wallMs":4052,"ok":true}
+{"id":"calc-2","round":2,"want":"click","got":"click","input":"text","decideMs":694,"actOk":true,"changed":true,"totalMs":2877,"steps":[{"press":"1"},{"press":"2"},{"press":"Add"},{"press":"3"},{"press":"4"},{"press":"Equals"}],"wallMs":4038,"ok":true}
+{"id":"calc-3","round":2,"want":"click","got":"click","input":"text","decideMs":1781,"actOk":true,"changed":true,"totalMs":4267,"steps":[{"press":"1"},{"press":"2"},{"press":"3"},{"press":"Multiply"},{"press":"4"},{"press":"5"},{"press":"Equals"},{"press":"Subtract"},{"press":"6"},{"press":"7"},{"press":"8"},{"press":"Equals"}],"wallMs":5422,"ok":true}
+{"id":"calc-4","round":2,"want":"click","got":"click","input":"text","decideMs":870,"actOk":true,"changed":true,"totalMs":2904,"steps":[{"press":"9"},{"press":"9"},{"press":"Divide"},{"press":"3"},{"press":"Equals"}],"wallMs":4055,"ok":true}
+{"id":"calc-5","round":2,"want":"click","got":"click","input":"text","decideMs":963,"actOk":true,"changed":true,"totalMs":3380,"steps":[{"press":"2"},{"press":"5"},{"press":"Multiply"},{"press":"4"},{"press":"Equals"},{"press":"Subtract"},{"press":"1"},{"press":"0"},{"press":"Equals"}],"wallMs":4535,"ok":true}
+{"id":"set-1","round":2,"want":"click","got":"click","input":"text","decideMs":767,"actOk":true,"changed":true,"totalMs":2760,"steps":[{"press":"Bluetooth"}],"wallMs":3998,"ok":true}
+{"id":"set-2","round":2,"want":"click","got":"click","input":"text","decideMs":738,"actOk":true,"changed":true,"totalMs":2742,"steps":[{"press":"Displays"}],"wallMs":4018,"ok":true}
+{"id":"set-3","round":2,"want":"click","got":"click","input":"text","decideMs":580,"actOk":true,"changed":true,"totalMs":2598,"steps":[{"press":"Battery"}],"wallMs":3833,"ok":true}
+{"id":"set-4","round":2,"want":"click","got":"click","input":"text","decideMs":583,"actOk":true,"changed":true,"totalMs":2622,"steps":[{"press":"Keyboard"}],"wallMs":3834,"ok":true}
+{"id":"set-5","round":2,"want":"click","got":"click","input":"text","decideMs":734,"actOk":true,"changed":true,"totalMs":2697,"steps":[{"press":"Appearance"}],"wallMs":3919,"ok":true}
+{"id":"fnd-1","round":2,"want":"click","got":"click","input":"text","decideMs":786,"actOk":true,"changed":true,"totalMs":3071,"steps":[{"press":"预算.txt"}],"wallMs":4239,"ok":true}
+{"id":"fnd-2","round":2,"want":"click","got":"click","input":"text","decideMs":1003,"actOk":true,"changed":true,"totalMs":3012,"steps":[{"press":"会议纪要.txt"}],"wallMs":4202,"ok":true}
+{"id":"fnd-3","round":2,"want":"click","got":"click","input":"text","decideMs":748,"actOk":true,"changed":true,"totalMs":2834,"steps":[{"press":"照片"}],"wallMs":4018,"ok":true}
+{"id":"fnd-4","round":2,"want":"click","got":"click","input":"text","decideMs":864,"actOk":true,"changed":true,"totalMs":3360,"steps":[{"press":"Desktop"}],"wallMs":4560,"ok":true}
+{"id":"fnd-5","round":2,"want":"click","got":"click","input":"text","decideMs":702,"actOk":true,"changed":true,"totalMs":2824,"steps":[{"press":"Documents"}],"wallMs":4029,"ok":true}
+{"id":"web-1","round":2,"want":"click","got":"click","input":"text","decideMs":741,"actOk":true,"changed":true,"totalMs":2656,"steps":[{"press":"提交订单"}],"wallMs":3783,"ok":true}
+{"id":"web-2","round":2,"want":"click","got":"click","input":"text","decideMs":762,"actOk":true,"changed":true,"totalMs":2956,"steps":[{"press":"取消"}],"wallMs":4104,"ok":true}
+{"id":"web-3","round":2,"want":"click","got":"click","input":"text","decideMs":786,"actOk":true,"changed":true,"totalMs":2735,"steps":[{"press":"帮助中心"}],"wallMs":3871,"ok":true}
+{"id":"web-4","round":2,"want":"click","got":"click","input":"text","decideMs":772,"actOk":true,"changed":true,"totalMs":2707,"steps":[{"press":"记住我"}],"wallMs":3855,"ok":true}
+{"id":"web-5","round":2,"want":"click","got":"click","input":"text","decideMs":812,"actOk":true,"changed":true,"totalMs":2766,"steps":[{"press":"搜索商品"},{"type":"蓝牙耳机"},{"press":"搜索"}],"wallMs":3921,"ok":true}
+{"id":"txt-1","round":2,"want":"click","got":"click","input":"text","decideMs":975,"actOk":true,"changed":true,"totalMs":2925,"steps":[{"press":"First Text View"},{"type":"你好世界"}],"wallMs":4096,"ok":true}
+{"id":"txt-2","round":2,"want":"click","got":"click","input":"text","decideMs":819,"actOk":true,"changed":true,"totalMs":2854,"steps":[{"press":"First Text View"},{"type":"明天上午十点开会"}],"wallMs":4013,"ok":true}
+{"id":"txt-3","round":2,"want":"click","got":"click","input":"text","decideMs":675,"actOk":true,"changed":true,"totalMs":2575,"steps":[{"press":"First Text View"},{"type":"测试通过"},{"key":"return"}],"wallMs":3946,"ok":true}
+{"id":"rte-1","round":2,"want":"answer","got":"answer","input":"text","decideMs":538,"wallMs":2817,"ok":true}
+{"id":"rte-2","round":2,"want":"codex","got":"codex","input":"text","decideMs":1379,"wallMs":3746,"ok":true}
+{"id":"rte-3","round":2,"want":"liveCoords","got":"liveCoords","input":"text","decideMs":909,"wallMs":3156,"ok":true}
+{"id":"rte-4","round":2,"want":"answer","got":"answer","input":"text","decideMs":706,"wallMs":2939,"ok":true}
+{"id":"rte-5","round":2,"want":"liveCoords","got":"codex","input":"text","decideMs":1491,"wallMs":3872,"ok":true}
+{"id":"rte-6","round":2,"want":"codex","got":"codex","input":"text","decideMs":1220,"wallMs":3585,"ok":true}
+{"id":"rte-7","round":2,"want":"answer","got":"answer","input":"text","decideMs":539,"wallMs":2909,"ok":true}
+{"id":"calc-1","round":3,"want":"click","got":"click","input":"text","decideMs":838,"actOk":true,"changed":true,"totalMs":2979,"steps":[{"press":"7"},{"press":"Multiply"},{"press":"8"},{"press":"Equals"}],"wallMs":4117,"ok":true}
+{"id":"calc-2","round":3,"want":"click","got":"click","input":"text","decideMs":710,"actOk":true,"changed":true,"totalMs":2811,"steps":[{"press":"1"},{"press":"2"},{"press":"Add"},{"press":"3"},{"press":"4"},{"press":"Equals"}],"wallMs":3972,"ok":true}
+{"id":"calc-3","round":3,"want":"click","got":"click","input":"text","decideMs":1657,"actOk":true,"changed":true,"totalMs":4102,"steps":[{"press":"1"},{"press":"2"},{"press":"3"},{"press":"Multiply"},{"press":"4"},{"press":"5"},{"press":"Equals"},{"press":"Subtract"},{"press":"6"},{"press":"7"},{"press":"8"},{"press":"Equals"}],"wallMs":5269,"ok":true}
+{"id":"calc-4","round":3,"want":"click","got":"click","input":"text","decideMs":835,"actOk":true,"changed":true,"totalMs":2969,"steps":[{"press":"9"},{"press":"9"},{"press":"Divide"},{"press":"3"},{"press":"Equals"}],"wallMs":4125,"ok":true}
+{"id":"calc-5","round":3,"want":"click","got":"click","input":"text","decideMs":810,"actOk":true,"changed":true,"totalMs":3091,"steps":[{"press":"2"},{"press":"5"},{"press":"Multiply"},{"press":"4"},{"press":"Equals"},{"press":"Subtract"},{"press":"1"},{"press":"0"},{"press":"Equals"}],"wallMs":4256,"ok":true}
+{"id":"set-1","round":3,"want":"click","got":"click","input":"text","decideMs":778,"actOk":true,"changed":true,"totalMs":2746,"steps":[{"press":"Bluetooth"}],"wallMs":3982,"ok":true}
+{"id":"set-2","round":3,"want":"click","got":"click","input":"text","decideMs":736,"actOk":true,"changed":true,"totalMs":2885,"steps":[{"press":"Displays"}],"wallMs":4130,"ok":true}
+{"id":"set-3","round":3,"want":"click","got":"click","input":"text","decideMs":572,"actOk":true,"changed":true,"totalMs":2515,"steps":[{"press":"Battery"}],"wallMs":3733,"ok":true}
+{"id":"set-4","round":3,"want":"click","got":"click","input":"text","decideMs":721,"actOk":true,"changed":true,"totalMs":2724,"steps":[{"press":"Keyboard"}],"wallMs":3950,"ok":true}
+{"id":"set-5","round":3,"want":"click","got":"click","input":"text","decideMs":725,"actOk":true,"changed":true,"totalMs":2738,"steps":[{"press":"Appearance"}],"wallMs":3938,"ok":true}
+{"id":"fnd-1","round":3,"want":"click","got":"click","input":"text","decideMs":716,"actOk":true,"changed":true,"totalMs":2727,"steps":[{"press":"预算.txt"}],"wallMs":3935,"ok":true}
+{"id":"fnd-2","round":3,"want":"click","got":"click","input":"text","decideMs":623,"actOk":true,"changed":true,"totalMs":2670,"steps":[{"press":"会议纪要.txt"}],"wallMs":3852,"ok":true}
+{"id":"fnd-3","round":3,"want":"click","got":"click","input":"text","decideMs":948,"actOk":true,"changed":true,"totalMs":3045,"steps":[{"press":"照片"}],"wallMs":4251,"ok":true}
+{"id":"fnd-4","round":3,"want":"click","got":"click","input":"text","decideMs":749,"actOk":true,"changed":true,"totalMs":3191,"steps":[{"press":"Desktop"}],"wallMs":4379,"ok":true}
+{"id":"fnd-5","round":3,"want":"click","got":"click","input":"text","decideMs":760,"actOk":true,"changed":true,"totalMs":2898,"steps":[{"press":"Documents"}],"wallMs":4110,"ok":true}
+{"id":"web-1","round":3,"want":"click","got":"click","input":"text","decideMs":738,"actOk":true,"changed":true,"totalMs":2720,"steps":[{"press":"提交订单"}],"wallMs":3876,"ok":true}
+{"id":"web-2","round":3,"want":"click","got":"click","input":"text","decideMs":593,"actOk":true,"changed":true,"totalMs":2456,"steps":[{"press":"取消"}],"wallMs":3586,"ok":true}
+{"id":"web-3","round":3,"want":"click","got":"click","input":"text","decideMs":1053,"actOk":true,"changed":true,"totalMs":2869,"steps":[{"press":"帮助中心"}],"wallMs":3991,"ok":true}
+{"id":"web-4","round":3,"want":"click","got":"click","input":"text","decideMs":601,"actOk":true,"changed":true,"totalMs":2541,"steps":[{"press":"记住我"}],"wallMs":3707,"ok":true}
+{"id":"web-5","round":3,"want":"click","got":"click","input":"text","decideMs":866,"actOk":true,"changed":true,"totalMs":2958,"steps":[{"press":"搜索商品"},{"type":"蓝牙耳机"},{"press":"搜索"}],"wallMs":4088,"ok":true}
+{"id":"txt-1","round":3,"want":"click","got":"click","input":"text","decideMs":639,"actOk":true,"changed":true,"totalMs":2560,"steps":[{"press":"First Text View"},{"type":"你好世界"}],"wallMs":3697,"ok":true}
+{"id":"txt-2","round":3,"want":"click","got":"click","input":"text","decideMs":823,"actOk":true,"changed":true,"totalMs":2696,"steps":[{"press":"First Text View"},{"type":"明天上午十点开会"}],"wallMs":3861,"ok":true}
+{"id":"txt-3","round":3,"want":"click","got":"click","input":"text","decideMs":834,"actOk":true,"changed":true,"totalMs":2841,"steps":[{"press":"First Text View"},{"type":"测试通过"},{"key":"return"}],"wallMs":4238,"ok":true}
+{"id":"rte-1","round":3,"want":"answer","got":"answer","input":"text","decideMs":2346,"wallMs":4621,"ok":true}
+{"id":"rte-2","round":3,"want":"codex","got":"codex","input":"text","decideMs":1248,"wallMs":3545,"ok":true}
+{"id":"rte-3","round":3,"want":"liveCoords","got":"liveCoords","input":"text","decideMs":917,"wallMs":3223,"ok":true}
+{"id":"rte-4","round":3,"want":"answer","got":"answer","input":"text","decideMs":681,"wallMs":2965,"ok":true}
+{"id":"rte-5","round":3,"want":"liveCoords","got":"codex","input":"text","decideMs":1216,"wallMs":3593,"ok":true}
+{"id":"rte-6","round":3,"want":"codex","got":"codex","input":"text","decideMs":1179,"wallMs":3459,"ok":true}
+{"id":"rte-7","round":3,"want":"answer","got":"answer","input":"text","decideMs":692,"wallMs":3091,"ok":true}
+{"id":"calc-1","round":4,"want":"click","got":"click","input":"text","decideMs":842,"actOk":true,"changed":true,"totalMs":2877,"steps":[{"press":"7"},{"press":"Multiply"},{"press":"8"},{"press":"Equals"}],"wallMs":4039,"ok":true}
+{"id":"calc-2","round":4,"want":"click","got":"click","input":"text","decideMs":954,"actOk":true,"changed":true,"totalMs":3227,"steps":[{"press":"1"},{"press":"2"},{"press":"Add"},{"press":"3"},{"press":"4"},{"press":"Equals"}],"wallMs":4399,"ok":true}
+{"id":"calc-3","round":4,"want":"click","got":"click","input":"text","decideMs":1133,"actOk":true,"changed":true,"totalMs":3652,"steps":[{"press":"All Clear"},{"press":"1"},{"press":"2"},{"press":"3"},{"press":"Multiply"},{"press":"4"},{"press":"5"},{"press":"Equals"},{"press":"Subtract"},{"press":"6"},{"press":"7"},{"press":"8"},{"press":"Equals"}],"wallMs":4817,"ok":true}
+{"id":"calc-4","round":4,"want":"click","got":"click","input":"text","decideMs":859,"actOk":true,"changed":true,"totalMs":3115,"steps":[{"press":"9"},{"press":"9"},{"press":"Divide"},{"press":"3"},{"press":"Equals"}],"wallMs":4252,"ok":true}
+{"id":"calc-5","round":4,"want":"click","got":"click","input":"text","decideMs":807,"actOk":true,"changed":true,"totalMs":3130,"steps":[{"press":"2"},{"press":"5"},{"press":"Multiply"},{"press":"4"},{"press":"Equals"},{"press":"Subtract"},{"press":"1"},{"press":"0"},{"press":"Equals"}],"wallMs":4254,"ok":true}
+{"id":"set-1","round":4,"want":"click","got":"click","input":"text","decideMs":746,"actOk":true,"changed":true,"totalMs":2713,"steps":[{"press":"Bluetooth"}],"wallMs":4002,"ok":true}
+{"id":"set-2","round":4,"want":"click","got":"click","input":"text","decideMs":738,"actOk":true,"changed":true,"totalMs":2764,"steps":[{"press":"Displays"}],"wallMs":4036,"ok":true}
+{"id":"set-3","round":4,"want":"click","got":"click","input":"text","decideMs":945,"actOk":true,"changed":true,"totalMs":2974,"steps":[{"press":"Battery"}],"wallMs":4285,"ok":true}
+{"id":"set-4","round":4,"want":"click","got":"click","input":"text","decideMs":760,"actOk":true,"changed":true,"totalMs":2770,"steps":[{"press":"Keyboard"}],"wallMs":3999,"ok":true}
+{"id":"set-5","round":4,"want":"click","got":"click","input":"text","decideMs":748,"actOk":true,"changed":true,"totalMs":2800,"steps":[{"press":"Appearance"}],"wallMs":4051,"ok":true}
+{"id":"fnd-1","round":4,"want":"click","got":"click","input":"text","decideMs":605,"actOk":true,"changed":true,"totalMs":2671,"steps":[{"press":"预算.txt"}],"wallMs":3883,"ok":true}
+{"id":"fnd-2","round":4,"want":"click","got":"click","input":"text","decideMs":809,"actOk":true,"changed":true,"totalMs":2951,"steps":[{"press":"会议纪要.txt"}],"wallMs":4165,"ok":true}
+{"id":"fnd-3","round":4,"want":"click","got":"click","input":"text","decideMs":819,"actOk":true,"changed":true,"totalMs":2826,"steps":[{"press":"照片"}],"wallMs":3988,"ok":true}
+{"id":"fnd-4","round":4,"want":"click","got":"click","input":"text","decideMs":756,"actOk":true,"changed":true,"totalMs":3179,"steps":[{"press":"Desktop"}],"wallMs":4377,"ok":true}
+{"id":"fnd-5","round":4,"want":"click","got":"click","input":"text","decideMs":881,"actOk":true,"changed":true,"totalMs":3065,"steps":[{"press":"Documents"}],"wallMs":4245,"ok":true}
+{"id":"web-1","round":4,"want":"click","got":"click","input":"text","decideMs":765,"actOk":true,"changed":true,"totalMs":2622,"steps":[{"press":"提交订单"}],"wallMs":3780,"ok":true}
+{"id":"web-2","round":4,"want":"click","got":"click","input":"text","decideMs":763,"actOk":true,"changed":true,"totalMs":2845,"steps":[{"press":"取消"}],"wallMs":3974,"ok":true}
+{"id":"web-3","round":4,"want":"click","got":"click","input":"text","decideMs":895,"actOk":true,"changed":true,"totalMs":2724,"steps":[{"press":"帮助中心"}],"wallMs":3886,"ok":true}
+{"id":"web-4","round":4,"want":"click","got":"click","input":"text","decideMs":782,"actOk":true,"changed":true,"totalMs":2642,"steps":[{"press":"记住我"}],"wallMs":3764,"ok":true}
+{"id":"web-5","round":4,"want":"click","got":"click","input":"text","decideMs":868,"actOk":true,"changed":true,"totalMs":2989,"steps":[{"press":"搜索商品"},{"type":"蓝牙耳机"},{"press":"搜索"}],"wallMs":4128,"ok":true}
+{"id":"txt-1","round":4,"want":"click","got":"click","input":"text","decideMs":636,"actOk":true,"changed":true,"totalMs":2539,"steps":[{"press":"First Text View"},{"type":"你好世界"}],"wallMs":3697,"ok":true}
+{"id":"txt-2","round":4,"want":"click","got":"click","input":"text","decideMs":833,"actOk":true,"changed":true,"totalMs":2676,"steps":[{"press":"First Text View"},{"type":"明天上午十点开会"}],"wallMs":3846,"ok":true}
+{"id":"txt-3","round":4,"want":"click","got":"click","input":"text","decideMs":996,"actOk":true,"changed":true,"totalMs":2981,"steps":[{"press":"First Text View"},{"type":"测试通过"},{"key":"return"}],"wallMs":4366,"ok":true}
+{"id":"rte-1","round":4,"want":"answer","got":"answer","input":"text","decideMs":907,"wallMs":3252,"ok":true}
+{"id":"rte-2","round":4,"want":"codex","got":"codex","input":"text","decideMs":995,"wallMs":3270,"ok":true}
+{"id":"rte-3","round":4,"want":"liveCoords","got":"liveCoords","input":"text","decideMs":921,"wallMs":3163,"ok":true}
+{"id":"rte-4","round":4,"want":"answer","got":"answer","input":"text","decideMs":525,"wallMs":2760,"ok":true}
+{"id":"rte-5","round":4,"want":"liveCoords","got":"codex","input":"text","decideMs":1086,"wallMs":3640,"ok":true}
+{"id":"rte-6","round":4,"want":"codex","got":"codex","input":"text","decideMs":1340,"wallMs":3630,"ok":true}
+{"id":"rte-7","round":4,"want":"answer","got":"answer","input":"text","decideMs":706,"wallMs":3058,"ok":true}
+{"id":"calc-1","round":5,"want":"click","got":"click","input":"text","decideMs":824,"actOk":true,"changed":true,"totalMs":2919,"steps":[{"press":"7"},{"press":"Multiply"},{"press":"8"},{"press":"Equals"}],"wallMs":4071,"ok":true}
+{"id":"calc-2","round":5,"want":"click","got":"click","input":"text","decideMs":877,"actOk":true,"changed":true,"totalMs":2971,"steps":[{"press":"1"},{"press":"2"},{"press":"Add"},{"press":"3"},{"press":"4"},{"press":"Equals"}],"wallMs":4127,"ok":true}
+{"id":"calc-3","round":5,"want":"click","got":"click","input":"text","decideMs":1260,"actOk":true,"changed":true,"totalMs":3736,"steps":[{"press":"1"},{"press":"2"},{"press":"3"},{"press":"Multiply"},{"press":"4"},{"press":"5"},{"press":"Equals"},{"press":"Subtract"},{"press":"6"},{"press":"7"},{"press":"8"},{"press":"Equals"}],"wallMs":4886,"ok":true}
+{"id":"calc-4","round":5,"want":"click","got":"click","input":"text","decideMs":861,"actOk":true,"changed":true,"totalMs":3005,"steps":[{"press":"9"},{"press":"9"},{"press":"Divide"},{"press":"3"},{"press":"Equals"}],"wallMs":4154,"ok":true}
+{"id":"calc-5","round":5,"want":"click","got":"click","input":"text","decideMs":1007,"actOk":true,"changed":true,"totalMs":3302,"steps":[{"press":"2"},{"press":"5"},{"press":"Multiply"},{"press":"4"},{"press":"Equals"},{"press":"Subtract"},{"press":"1"},{"press":"0"},{"press":"Equals"}],"wallMs":4439,"ok":true}
+{"id":"set-1","round":5,"want":"click","got":"click","input":"text","decideMs":737,"actOk":true,"changed":true,"totalMs":2693,"steps":[{"press":"Bluetooth"}],"wallMs":3935,"ok":true}
+{"id":"set-2","round":5,"want":"click","got":"click","input":"text","decideMs":772,"actOk":true,"changed":true,"totalMs":2813,"steps":[{"press":"Displays"}],"wallMs":4030,"ok":true}
+{"id":"set-3","round":5,"want":"click","got":"click","input":"text","decideMs":728,"actOk":true,"changed":true,"totalMs":2718,"steps":[{"press":"Battery"}],"wallMs":3936,"ok":true}
+{"id":"set-4","round":5,"want":"click","got":"click","input":"text","decideMs":593,"actOk":true,"changed":true,"totalMs":2608,"steps":[{"press":"Keyboard"}],"wallMs":3832,"ok":true}
+{"id":"set-5","round":5,"want":"click","got":"click","input":"text","decideMs":782,"actOk":true,"changed":true,"totalMs":2902,"steps":[{"press":"Appearance"}],"wallMs":4104,"ok":true}
+{"id":"fnd-1","round":5,"want":"click","got":"click","input":"text","decideMs":733,"actOk":true,"changed":true,"totalMs":2753,"steps":[{"press":"预算.txt"}],"wallMs":3953,"ok":true}
+{"id":"fnd-2","round":5,"want":"click","got":"click","input":"text","decideMs":719,"actOk":true,"changed":true,"totalMs":2740,"steps":[{"press":"会议纪要.txt"}],"wallMs":3951,"ok":true}
+{"id":"fnd-3","round":5,"want":"click","got":"click","input":"text","decideMs":720,"actOk":true,"changed":true,"totalMs":2797,"steps":[{"press":"照片"}],"wallMs":3981,"ok":true}
+{"id":"fnd-4","round":5,"want":"click","got":"click","input":"text","decideMs":860,"actOk":true,"changed":true,"totalMs":3423,"steps":[{"press":"Desktop"}],"wallMs":4641,"ok":true}
+{"id":"fnd-5","round":5,"want":"click","got":"click","input":"text","decideMs":759,"actOk":true,"changed":true,"totalMs":2899,"steps":[{"press":"Documents"}],"wallMs":4089,"ok":true}
+{"id":"web-1","round":5,"want":"click","got":"click","input":"text","decideMs":788,"actOk":true,"changed":true,"totalMs":2691,"steps":[{"press":"提交订单"}],"wallMs":3845,"ok":true}
+{"id":"web-2","round":5,"want":"click","got":"click","input":"text","decideMs":567,"actOk":true,"changed":true,"totalMs":2479,"steps":[{"press":"取消"}],"wallMs":3632,"ok":true}
+{"id":"web-3","round":5,"want":"click","got":"click","input":"text","decideMs":805,"actOk":true,"changed":true,"totalMs":2687,"steps":[{"press":"帮助中心"}],"wallMs":3848,"ok":true}
+{"id":"web-4","round":5,"want":"click","got":"click","input":"text","decideMs":765,"actOk":true,"changed":true,"totalMs":2670,"steps":[{"press":"记住我"}],"wallMs":3811,"ok":true}
+{"id":"web-5","round":5,"want":"click","got":"click","input":"text","decideMs":851,"actOk":true,"changed":true,"totalMs":2923,"steps":[{"press":"搜索商品"},{"type":"蓝牙耳机"},{"press":"搜索"}],"wallMs":4062,"ok":true}
+{"id":"txt-1","round":5,"want":"click","got":"click","input":"text","decideMs":798,"actOk":true,"changed":true,"totalMs":2713,"steps":[{"press":"First Text View"},{"type":"你好世界"}],"wallMs":3878,"ok":true}
+{"id":"txt-2","round":5,"want":"click","got":"click","input":"text","decideMs":652,"actOk":true,"changed":true,"totalMs":2563,"steps":[{"press":"First Text View"},{"type":"明天上午十点开会"}],"wallMs":3750,"ok":true}
+{"id":"txt-3","round":5,"want":"click","got":"click","input":"text","decideMs":864,"actOk":true,"changed":true,"totalMs":2926,"steps":[{"press":"First Text View"},{"type":"测试通过"},{"key":"return"}],"wallMs":4305,"ok":true}
+{"id":"rte-1","round":5,"want":"answer","got":"answer","input":"text","decideMs":709,"wallMs":2995,"ok":true}
+{"id":"rte-2","round":5,"want":"codex","got":"codex","input":"text","decideMs":1006,"wallMs":3255,"ok":true}
+{"id":"rte-3","round":5,"want":"liveCoords","got":"liveCoords","input":"text","decideMs":928,"wallMs":3251,"ok":true}
+{"id":"rte-4","round":5,"want":"answer","got":"answer","input":"text","decideMs":795,"wallMs":3090,"ok":true}
+{"id":"rte-5","round":5,"want":"liveCoords","got":"codex","input":"text","decideMs":1191,"wallMs":3759,"ok":true}
+{"id":"rte-6","round":5,"want":"codex","got":"codex","input":"text","decideMs":1030,"wallMs":3422,"ok":true}
+{"id":"rte-7","round":5,"want":"answer","got":"answer","input":"text","decideMs":710,"wallMs":3124,"ok":true}

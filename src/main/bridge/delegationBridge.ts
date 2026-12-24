@@ -44,6 +44,12 @@ export interface BridgeDeps {
   /** The user is speaking (every input-transcript delta); lets the app prepare ahead of the request. */
   onUserSpeech?(): void;
   /**
+   * Skydive: GPT-Live delegated, but its words were already routed. If the app had left them to GPT-Live to
+   * answer, GPT-Live's delegation says that was wrong: return those words so they become a Codex task (else
+   * a request was lost: GPT-Live waited for a backend nobody had started, e2e 2026-12-24).
+   */
+  reclaimAnswered?(): string | null;
+  /**
    * Auto-route only at the end of the user's turn: GPT-Live has started replying after the last words
    * (it is full duplex and replies when it judges the turn over), or the user has been quiet
    * `endOfTurnQuietMs`. Without this a pause at a comma splits one request in two (S11 e2e).
@@ -319,6 +325,11 @@ export class DelegationBridge {
         active.delegationIds.push(delegationId);
         this.send({ type: "session.thinking.append", delegation_id: delegationId, content: "这个请求已经在正在运行的后台任务里处理，等待结果。" });
       } else if (this.deps.autoRoute?.()) {
+        const reclaimed = this.deps.reclaimAnswered?.();
+        if (reclaimed) {
+          await this.startTask(reclaimed, delegationId);
+          return;
+        }
         // Already routed by the app; nothing to add.
         this.send({ type: "session.thinking.append", delegation_id: delegationId, content: "这个请求已经由应用交给后台处理过了。" });
       } else {

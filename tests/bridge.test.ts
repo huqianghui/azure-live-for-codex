@@ -314,4 +314,24 @@ describe("DelegationBridge", () => {
     expect(offered).toHaveLength(1);
     expect(h.turns).toHaveLength(1);
   });
+
+  it("Skydive: a GPT-Live delegation reclaims words the app had left to GPT-Live, so the request is not lost", async () => {
+    let now = 0;
+    let pending: string | null = "帮我查一下当前项目里有哪些文件";
+    const h = harness({ now: () => now, sleep: async (ms) => void (now += ms), autoRoute: () => true, intercept: async () => true,
+      reclaimAnswered: () => { const t = pending; pending = null; return t; } });
+    await withTimers(async (timers) => {
+      h.ev("s1", started("s1"));
+      h.bridge.handleLiveEvent("s1", { type: "session.input_transcript.delta", delta: "帮我查一下当前项目里有哪些文件", start_ms: 0, end_ms: 100 });
+      now += 2000; timers.splice(0).forEach((f) => f()); await h.flush();
+      expect(h.turns).toHaveLength(0); // the app left it to GPT-Live
+      h.ev("s1", delegation("d1"));      // GPT-Live disagrees: it needs the backend
+      await h.flush();
+      expect(h.turns).toHaveLength(1);
+      expect(h.turns[0]!.text).toContain("当前项目里有哪些文件");
+      h.ev("s1", delegation("d2"));      // nothing left to reclaim: no second task
+      await h.flush();
+      expect(h.turns).toHaveLength(1);
+    });
+  });
 });

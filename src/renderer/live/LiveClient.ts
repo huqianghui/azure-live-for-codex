@@ -317,7 +317,9 @@ export class LiveClient {
     this.closing = true;
     if (this.dc?.readyState === "open") {
       const closed = new Promise<void>((resolve) => {
-        const t = setTimeout(resolve, 3000);
+        // The service can take a few seconds to confirm while context is still being injected
+        // (it reported context_injection_incomplete); 3 s was too short once in e2e-live.
+        const t = setTimeout(resolve, 8000);
         this.dc!.addEventListener("message", (m) => {
           try {
             if (JSON.parse(String(m.data)).type === "session.closed") {
