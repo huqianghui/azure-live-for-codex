@@ -86,13 +86,25 @@ export function wantsPassword(request: string): boolean {
   return PASSWORD.test(request) && /输入|填|键入|打上|敲|type|enter|fill|put/i.test(request);
 }
 
-const YES = /^(确认|确定|执行|可以|好的?|是的?|对|行|没问题|发吧|删吧|继续|yes|ok|okay|go)[。！!.，, ]*$/i;
+// One or more yes-words, nothing else: "确认", "可以了，继续吧", "跟他发送", "发吧", "就是他，发送".
+const YES_WORD = "确认|确定|执行|可以了?|好的?|是的?|对|行|没问题|继续|发送|发出去|发了?|删吧|删除吧|就这样|就是他|就是这个|yes|ok|okay|go|send";
+const YES = new RegExp(`^(?:(?:${YES_WORD})(?:吧|了|啊|呀|呢)?)+$`, "i");
 const NO = /^(取消|不要|不用|算了|别|停|先别|不|no|cancel|stop)/i;
 
 /** The user's answer to a pending confirmation: yes, no, or something else (a new request; the pending one is dropped). */
 export function confirmAnswer(text: string): "yes" | "no" | "other" {
-  const t = text.trim().replace(/^(嗯|那|那就|请)/, "");
-  if (YES.test(t)) return "yes";
+  let t = text.trim().replace(/[\s。！!.，,、?？~～…]+/g, "");
+  for (let i = 0; i < 3; i++) t = t.replace(/^(嗯|那|那就|请|帮我|跟他|给他|给她|跟她|你)/, "");
+  if (!t) return "other";
   if (NO.test(t)) return "no";
+  if (YES.test(t)) return "yes";
   return "other";
 }
+
+/** Codex stopped and asked the user ("已输入，尚未发送", "请确认…"): its next yes goes back to Codex. */
+export function asksForConfirmation(codexText: string): boolean {
+  return /尚未发送|还没(有)?发送|未发送|请(你)?确认|需要你确认|等你确认|确认后|要不要|是否(要|需要)?(发送|执行|提交|删除|继续)|\?$|？$/.test(codexText.trim());
+}
+
+/** The words that tell Codex the app already asked: it must not stop to ask again. */
+export const CONFIRMED_NOTE = "（用户已经确认执行这一步，直接执行，不要再停下来确认。）";

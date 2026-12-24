@@ -165,32 +165,46 @@ func label(_ e: AXUIElement, _ role: String) -> String {
   return ""
 }
 
+/// Controls that web-based apps (Teams) expose with a name and focus but without declaring AXPress:
+/// they are pressed by focusing them and pressing Space / Return (AX probe of Teams, 2026-12-24: 0 → 201 elements).
+let FOCUS_PRESS: Set<String> = ["AXButton", "AXRadioButton", "AXCheckBox", "AXLink", "AXMenuButton", "AXPopUpButton", "AXTab", "AXRow", "AXCell", "AXSwitch", "AXMenuItem"]
+
 func actionable(_ e: AXUIElement, _ role: String) -> Bool {
   let a = actions(e)
   if a.contains("AXPress") || a.contains("AXPick") || a.contains("AXConfirm") { return true }
-  if role == "AXRow" || role == "AXCell" { return settable(e, "AXSelected") }
+  if (role == "AXRow" || role == "AXCell") && settable(e, "AXSelected") { return true }
   if EDITABLE.contains(role) { return settable(e, "AXFocused") }
-  return false
+  return FOCUS_PRESS.contains(role) && settable(e, "AXFocused")
 }
 
+let MAX_ITEMS = 400
 var cache: [String: (el: AXUIElement, role: String)] = [:]
 var cachePid: pid_t = 0
 
 /// The app the user is working in: the frontmost app, unless that is us (the main window was just clicked);
 /// then the top-most on-screen window that is not ours. Window order alone picked the wrong app when
 /// Stage Manager kept another app's window on top (verification test, 2026-12-23).
+/// How the last targetApp() chose: "frontmost" (NSWorkspace), "axfocus", "windows" (top-most window), or "none".
+var targetVia = "none"
+
 func targetApp(skip: pid_t) -> NSRunningApplication? {
-  // Ask accessibility, not NSWorkspace: this helper runs no run loop, so NSWorkspace.frontmostApplication
-  // stays at its first value (the 31-scenario run listed Calculator for every app).
+  // 1. NSWorkspace's frontmost app: current now that the main thread runs a run loop (it used to stay at its first
+  //    value). The AX question below returned nothing in the helper (2026-12-24), and the window-order guess then
+  //    picked Firefox while the owner worked in Teams.
+  if let f = NSWorkspace.shared.frontmostApplication, f.processIdentifier != skip, f.processIdentifier != getpid(), f.activationPolicy == .regular {
+    targetVia = "frontmost"; return f
+  }
   var pid: pid_t = 0
   if let fa = attr(AXUIElementCreateSystemWide(), "AXFocusedApplication") { AXUIElementGetPid(fa as! AXUIElement, &pid) }
-  if pid != 0, pid != skip, pid != getpid(), let f = NSRunningApplication(processIdentifier: pid), f.activationPolicy == .regular { return f }
+  if pid != 0, pid != skip, pid != getpid(), let f = NSRunningApplication(processIdentifier: pid), f.activationPolicy == .regular { targetVia = "axfocus"; return f }
+  // 3. The front app is this app (its window was just clicked): the top-most window of another app.
   let info = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
   for w in info where (w[kCGWindowLayer as String] as? Int) == 0 {
     guard let pid = w[kCGWindowOwnerPID as String] as? pid_t, pid != skip, pid != getpid(),
           let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular else { continue }
-    return app
+    targetVia = "windows"; return app
   }
+  targetVia = "none"
   return nil
 }
 
@@ -256,6 +270,12 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0) -> 
   var r = collect(w)
   // Safari exposes page content only after a first accessibility request: read once more.
   if r.emptyWeb { usleep(400_000); r = collect(w) }
+  // A very long list (Outlook: 1290) slows the model down: keep what is on screen first, at most MAX_ITEMS.
+  if r.items.count > MAX_ITEMS {
+    let on = r.items.filter { onScreen(frame($0.2)) || EDITABLE.contains($0.1) }
+    let off = r.items.filter { !(onScreen(frame($0.2)) || EDITABLE.contains($0.1)) }
+    r.items = Array((on + off).prefix(MAX_ITEMS))
+  }
   cache = [:]; cachePid = app.processIdentifier
   for (n, role, e) in r.items { cache[n] = (e, role) }
   let elements: [[String: Any]] = r.items.map { (n, role, e) in
@@ -264,7 +284,7 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0) -> 
     if isSecure(e) { o["secure"] = true }
     return o
   }
-  return ["ok": true, "app": app.localizedName ?? "", "pid": app.processIdentifier, "window": str(w, "AXTitle"),
+  return ["ok": true, "app": app.localizedName ?? "", "pid": app.processIdentifier, "window": str(w, "AXTitle"), "via": pid != 0 ? "pid" : targetVia,
           "focusedEditable": focusedEditable(root), "focusedSecure": focusedSecure(root), "elements": elements,
           "ms": Int(Date().timeIntervalSince(t0) * 1000)]
 }
@@ -320,7 +340,14 @@ func pressElement(_ el: AXUIElement, _ role: String) -> Bool {
     if hitClick(el) { return true }
   }
   if settable(el, "AXSelected") { return AXUIElementSetAttributeValue(el, "AXSelected" as CFString, kCFBooleanTrue) == .success }
-  return false
+  // No declared action (web content in Teams): try AXPress anyway, then focus it and press the key a person would.
+  if AXUIElementPerformAction(el, "AXPress" as CFString) == .success { return true }
+  if settable(el, "AXFocused"), AXUIElementSetAttributeValue(el, "AXFocused" as CFString, kCFBooleanTrue) == .success {
+    usleep(80_000)
+    let key = (role == "AXRow" || role == "AXCell" || role == "AXLink") ? "return" : "space"
+    if sendKey(key, []) { return true }
+  }
+  return hitClick(el)  // the real pointer: drive mode only (background returns false)
 }
 
 /// Text goes straight into the focused element (synthetic keystrokes were silently dropped in S11).
@@ -557,15 +584,21 @@ func openApp(_ name: String, activate: Bool, args: [String] = []) -> [String: An
 
 // Commands run one at a time on a worker queue, in order, one reply each. "stopnow" is the exception: it is
 // handled on the reading thread at once (no reply), so it reaches an axact that is still running.
+// Stdin is read on its own thread so the main thread can run a run loop: NSWorkspace (frontmost app) only stays
+// current with one. End of input ends the helper once the queued commands are done.
 let worker = DispatchQueue(label: "alc-input.worker")
-while let line = readLine() {
-  guard let data = line.data(using: .utf8), let cmd = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let op = cmd["op"] as? String else {
-    worker.async { reply(["ok": false, "error": "bad command"]) }; continue
+Thread {
+  while let line = readLine() {
+    guard let data = line.data(using: .utf8), let cmd = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let op = cmd["op"] as? String else {
+      worker.async { reply(["ok": false, "error": "bad command"]) }; continue
+    }
+    if op == "stopnow" { stopRequested = true; continue }
+    worker.async { handle(op, cmd) }
   }
-  if op == "stopnow" { stopRequested = true; continue }
-  worker.async { handle(op, cmd) }
-}
-worker.sync {}
+  worker.sync {}
+  exit(0)
+}.start()
+RunLoop.main.run()
 
 func handle(_ op: String, _ cmd: [String: Any]) {
   switch op {
@@ -630,7 +663,9 @@ func handle(_ op: String, _ cmd: [String: Any]) {
             let r = CGRect(dictionaryRepresentation: b as CFDictionary), r.width > 1, r.height > 1 else { continue }
       let owner = (w[kCGWindowOwnerName as String] as? String) ?? ""
       let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? ""
-      if bundles.contains(bundle) || names.contains(owner) { rects.append(["x": Int(r.minX), "y": Int(r.minY), "w": Int(r.width), "h": Int(r.height)]) }
+      let layer = (w[kCGWindowLayer as String] as? Int) ?? 0
+      let id = (w[kCGWindowNumber as String] as? Int) ?? 0
+      if bundles.contains(bundle) || names.contains(owner) { rects.append(["x": Int(r.minX), "y": Int(r.minY), "w": Int(r.width), "h": Int(r.height), "id": id, "layer": layer]) }
     }
     reply(["ok": true, "rects": rects])
   case "watch":

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.3.1 (2026-12-24)
+
+From the owner's Teams attempt ("给自己发 hello world") and a read-only check of Outlook, Word, Excel, PowerPoint,
+Teams, Chrome, Edge, Firefox and Obsidian.
+
+### Fixed
+- **One confirmation, asked by the app.** A request for Codex that cannot be undone is confirmed on the capsule
+  first and Codex is told the user already confirmed; when Codex itself stops to ask ("已输入，尚未发送"), the same
+  bar appears and the spoken yes ("确认", "可以了，继续吧", "跟他发送") goes back to Codex instead of to GPT-Live.
+- A fragment spoken while the previous request was still being routed ("…输入 hello world" | "，跟他发送")
+  joins the task that request started instead of being answered by GPT-Live.
+- **The app the user works in**: the helper asks NSWorkspace (it now runs a run loop) before the accessibility
+  focus and the window order; the window-order guess had picked Firefox while the owner used Teams.
+  `skydive.target` logs which app, how it was chosen, and the window title.
+- **Teams-like apps**: named controls that take focus but declare no action (Teams: Chat, Calls, New message,
+  Send, the chat list) are in the list; they are pressed by AXPress, else focus + Space / Return. Teams: 0 → 177.
+- Lists are capped at 400 elements, on-screen first (Outlook exposes 1290).
+- gpt-realtime is told that a name with "(You)" is the user ("给自己发").
+
 ## 0.2.3.0 (2026-12-24)
 
 Features borrowed from the open-source freefall, checked against our own code first

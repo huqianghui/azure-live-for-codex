@@ -20,7 +20,7 @@ import { resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
 import { ActSession, checkDeployment, nodeWs, realtimeUrl, type AxList } from "./skydive/realtimeAct";
 import { AppLedger, type RunningApp } from "./skydive/cleanup";
-import { assessRisk, confirmAnswer, modeRules, redactSteps, wantsPassword } from "./skydive/gate";
+import { asksForConfirmation, assessRisk, CONFIRMED_NOTE, confirmAnswer, modeRules, redactSteps, wantsPassword } from "./skydive/gate";
 import { parseInstant, type Instant, type LastScroll } from "./skydive/instant";
 import { guideMarks, guidePoint } from "./skydive/guide";
 import { formatNotes, notesFor, notesLine, parseNotes } from "../shared/notes";
@@ -336,6 +336,9 @@ async function refreshAxList(fresh = false): Promise<void> {
       const bg = bgTarget;
       const r = await executor.send({ op: "axlist", skipPid: process.pid, ...(bg ? { prefer: bg.pid, frontWas: bg.frontWas } : {}) }, 8000);
       if (bg && r.ok && Number(r.pid) !== bg.pid) bgTarget = null; // the user switched apps: the front app is the target again
+      // Which app Skydive thinks the user is in, and how it decided: written whenever it changes (a Teams request
+      // was once routed with Firefox's list and nothing showed why).
+      if (r.ok && (String(r.app) !== axList?.app || String(r.window ?? "") !== axList?.window)) log("skydive.target", { app: r.app, via: r.via, window: String(r.window ?? "").slice(0, 80), elements: Array.isArray(r.elements) ? r.elements.length : 0 });
       if (r.ok && (fresh || !axBusy)) axList = { app: String(r.app), pid: Number(r.pid), window: String(r.window ?? ""), focusedEditable: Boolean(r.focusedEditable), focusedSecure: Boolean(r.focusedSecure), elements: Array.isArray(r.elements) ? r.elements : [] };
     } finally {
       axInFlight = false;
@@ -403,7 +406,12 @@ function describeSteps(steps: Step[]): string {
 // ---- S4: steps that cannot be undone wait for the user's yes ------------------------------------
 
 const CONFIRM_MS = 30000;
-let pendingConfirm: { steps: Step[]; list: AxList; text: string; timer: NodeJS.Timeout } | null = null;
+/** One confirmation, always asked by the app: steps it will do itself, or a request it hands to Codex (which is then
+ *  told the user already confirmed), or Codex itself waiting ("已输入，尚未发送") — the yes goes back to Codex. */
+type Pending =
+  | { kind: "steps"; steps: Step[]; list: AxList; text: string; timer: NodeJS.Timeout }
+  | { kind: "codex"; request: string; text: string; timer: NodeJS.Timeout };
+let pendingConfirm: Pending | null = null;
 
 function clearConfirm(why?: string): void {
   if (!pendingConfirm) return;
@@ -421,7 +429,7 @@ function askConfirm(steps: Step[], list: AxList, text: string, reasons: string[]
     clearConfirm("timeout");
     skydive.acting("没有等到确认，已取消");
   }, CONFIRM_MS);
-  pendingConfirm = { steps, list, text, timer };
+  pendingConfirm = { kind: "steps", steps, list, text, timer };
   axBusy = true; // keep the list the steps refer to
   log("skydive.confirm.ask", { reasons, steps: redactSteps(steps), app: list.app });
   skydive.setConfirm({ text: desc, expiresAt: Date.now() + CONFIRM_MS });
@@ -430,16 +438,48 @@ function askConfirm(steps: Step[], list: AxList, text: string, reasons: string[]
 }
 
 /** The capsule's 执行 / 取消, or a spoken answer. */
-async function answerConfirm(yes: boolean, source: string): Promise<boolean> {
+async function answerConfirm(yes: boolean, source: string): Promise<boolean | string> {
   const p = pendingConfirm;
   if (!p) return false;
   clearConfirm(yes ? `yes (${source})` : `no (${source})`);
   if (!yes) {
     skydive.acting("已取消");
-    bridge.instruct("用户取消了这一步，应用没有执行。用一句很短的话确认已取消。不要播报这条说明。");
+    bridge.instruct("用户取消了这一步，没有执行。用一句很短的话确认已取消。不要播报这条说明。");
     return true;
   }
+  if (p.kind === "codex") {
+    skydive.acting("已确认，交给后台执行");
+    const text = confirmedRequest(p.request);
+    // Capsule button: start the task here. Spoken: hand the text back to the bridge (it starts the task).
+    if (source === "capsule") { void bridge.runTask(text); return true; }
+    return text;
+  }
   return performSteps(p.steps, p.list, Date.now(), { path: "confirmed" });
+}
+
+/** Ask once before Codex does something that cannot be undone, or when Codex itself stopped to ask. */
+function askConfirmCodex(request: string, shown: string, reasons: string[]): void {
+  clearConfirm("replaced");
+  const timer = setTimeout(() => { clearConfirm("timeout"); skydive.acting("没有等到确认，已取消"); }, CONFIRM_MS);
+  pendingConfirm = { kind: "codex", request, text: shown, timer };
+  log("skydive.confirm.ask", { reasons, codex: true });
+  skydive.setConfirm({ text: shown, expiresAt: Date.now() + CONFIRM_MS });
+  skydive.acting(`等你确认：${shown}`);
+  bridge.instruct(`这一步做了就撤不回：${shown}。用一句话问用户要不要执行（说“确认”就执行，说“取消”就放弃），用户确认前不要说已经完成。不要播报这条说明。`);
+}
+
+/** Codex's request after the user said yes: it must not stop to ask again. */
+function confirmedRequest(request: string): string {
+  return `${request}\n${CONFIRMED_NOTE}`;
+}
+
+/** A request for Codex: anything that cannot be undone is confirmed by the app first (once). */
+function handToCodex(text: string): boolean {
+  if (text.includes(CONFIRMED_NOTE) || !modeRules(actMode()).acts) return false;
+  const risk = assessRisk(text, []);
+  if (risk.level !== "confirm") return false;
+  askConfirmCodex(text, `交给后台：${text.slice(0, 60)}`, risk.reasons);
+  return true;
 }
 
 // ---- I1: instant commands (no model) ------------------------------------------------------------
@@ -613,7 +653,7 @@ function showGuide(steps: Step[], list: AxList): void {
 }
 
 /** Bridge intercept: true = handled here (acted, or left to GPT-Live), false = send on to Codex. */
-async function actSilently(text: string, input: "voice" | "text" = "voice"): Promise<boolean> {
+async function actSilently(text: string, input: "voice" | "text" = "voice"): Promise<boolean | string> {
   if (pendingConfirm) {
     // The answer to "要不要执行？" — or a new request, which drops the pending steps.
     const ans = confirmAnswer(text);
@@ -647,7 +687,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice"): Pro
   if (rt.chooser !== "realtime" || !axList) {
     // Not ours to act on: say why in the log (an unlogged hand-off once looked like a lost request).
     log("skydive.route.skip", { text, input, chooser: rt.chooser, reason: rt.reason, app: axList?.app, elements: axList?.elements.length ?? null });
-    prepared?.session.close(); prepared = null; axBusy = false; return false;
+    prepared?.session.close(); prepared = null; axBusy = false; return handToCodex(text);
   }
   const list = prepared?.list ?? axList;
   const session = prepared?.session ?? newActSession(list, rt);
@@ -676,6 +716,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice"): Pro
       return true;
     }
     if (d.kind !== "click") {
+      if (handToCodex(text)) return true;
       skydive.acting(d.kind === "codex" ? "交给后台处理" : `交给后台处理（${d.why}）`);
       return false;
     }
@@ -1110,7 +1151,14 @@ async function startCodex(): Promise<void> {
       skydiveWarmText += String(params.item.text ?? "");
     } else if (method === "turn/completed") {
       const isTask = bridge.task?.turnId === params.turn?.id;
-      if (isTask) skydive.turnCompleted(params.turn?.status === "completed", (bridge.task?.finalText || undefined)?.slice(0, 120));
+      if (isTask) {
+        const said = bridge.task?.finalText ?? "";
+        skydive.turnCompleted(params.turn?.status === "completed", (said || undefined)?.slice(0, 120));
+        // Codex stopped to ask ("已输入，尚未发送"): the same confirmation bar; the yes goes back to Codex.
+        if (params.turn?.status === "completed" && asksForConfirmation(said)) {
+          askConfirmCodex("用户确认：执行你刚才停下来等确认的那一步。", `后台在等你确认：${said.replace(/\s+/g, " ").slice(0, 60)}`, ["codex-asked"]);
+        }
+      }
       else {
         const ok = warmupSucceeded(params.turn?.status === "completed", skydiveWarmText);
         log("skydive.warmup", { ok, text: skydiveWarmText.slice(0, 200) });
