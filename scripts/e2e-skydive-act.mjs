@@ -115,7 +115,9 @@ try {
   check("Calculator shows 4,857", displays.second === "4,857", displays.second);
   // GPT-Live can read it from the shared screen; Codex can read the display: both are right, the log says which.
   check("'显示的是多少' → GPT-Live or Codex, not a key press", /"decision":"(answer|codex)"/.test(decided(/显示/)), (/"decision":"(\w+)"/.exec(decided(/显示/)) ?? [])[1] ?? "none");
-  check("'当前项目里有哪些文件' → Codex", /"decision":"codex"/.test(decided(/项目|文件/)) && [...tasks.values()].some((t) => /文件/.test(t.request)), "");
+  // Codex either directly, or reclaimed when GPT-Live delegated after the app had left it to GPT-Live.
+  const reclaimed = lines.some((l) => l.includes(" skydive.route.reclaimed ") && /文件/.test(l));
+  check("'当前项目里有哪些文件' → Codex", (/"decision":"codex"/.test(decided(/项目|文件/)) || reclaimed) && [...tasks.values()].some((t) => /文件/.test(t.request)), reclaimed ? "reclaimed from GPT-Live's delegation" : "routed to Codex");
   check("no Codex task for the calculations", ![...tasks.values()].some((t) => /七乘八|四十五/.test(t.request)), JSON.stringify([...tasks.values()].map((t) => t.request)));
 } finally {
   await evaluate("window.azureLive.skydive('stop')").catch(() => undefined);

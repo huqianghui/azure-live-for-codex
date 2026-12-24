@@ -16,6 +16,7 @@ describe("actInstructions (as measured in S11)", () => {
   it("asks to copy only the bracketed text and never do half", () => {
     expect(t).toContain("只填书名号「」里的文字");
     expect(t).toContain("不要只做一半");
+    expect(t).toContain("即使能先打开对应的页面，也不要用 act，用 handoff");
   });
   it("names the app and window", () => expect(t).toContain("「Calculator」（当前窗口：Calculator）"));
 });

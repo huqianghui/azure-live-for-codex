@@ -38,6 +38,7 @@ const DEFAULT_SETTINGS: Settings = {
   skydiveDirectClick: true,
   skydiveRoute: "auto",
   skydiveRealtimeModel: "gpt-realtime-2.1",
+  skydiveShortcut: "Control+Space",
 };
 
 let win: BrowserWindow | null = null;
@@ -172,6 +173,7 @@ const bridge = new DelegationBridge({
   // Silent acting answers within ~1 s of the settled utterance; GPT-Live pointing needs ~2 s to speak.
   autoRouteDelayMs: () => (skydiveRoute("voice").chooser === "realtime" ? 0 : directClickOn() ? 3200 : 700),
   intercept: (text, input) => actSilently(text, input),
+  reclaimAnswered: () => reclaimAnswered(),
   autoRouteAtTurnEnd: () => skydiveRoute("voice").chooser === "realtime",
   onUserSpeech: () => prepareAct(),
   // Silent acting needs no Codex thread: route as soon as Skydive is on (the warm-up takes ~10 s).
@@ -210,6 +212,20 @@ let prepared: { session: ActSession; list: AxList; rt: Route; at: number } | nul
 let liveCoordsArmed = false;
 /** When the last input-transcript words arrived (≈ end of speech + transcription), for the log. */
 let lastWordAt = 0;
+/** Spoken words recently left to GPT-Live to answer: a fragment that follows is judged together with them,
+ *  and a GPT-Live delegation reclaims them for Codex (a pause had split "查一下当前项目 | 里有哪些文件"). */
+let answered: { text: string; at: number }[] = [];
+const MERGE_MS = 4000, RECLAIM_MS = 15000;
+
+function reclaimAnswered(): string | null {
+  const recent = answered.filter((a) => Date.now() - a.at < RECLAIM_MS);
+  answered = [];
+  if (!recent.length) return null;
+  const text = recent.map((a) => a.text).join("");
+  log("skydive.route.reclaimed", { text });
+  skydive.acting("Live 判断需要后台：交给后台处理");
+  return text;
+}
 
 /** Apps the Codex executor opened during this Skydive session (closed at the end unless it kept them). */
 const ledger = new AppLedger();
@@ -250,15 +266,29 @@ function skydiveRoute(input: "voice" | "text"): Route {
   });
 }
 
-async function refreshAxList(): Promise<void> {
-  if (axBusy || axInFlight || !skydive.state.active || !executorTrusted) return;
-  axInFlight = true;
-  try {
-    const r = await executor.send({ op: "axlist", skipPid: process.pid }, 8000);
-    if (r.ok && !axBusy) axList = { app: String(r.app), pid: Number(r.pid), window: String(r.window ?? ""), focusedEditable: Boolean(r.focusedEditable), elements: Array.isArray(r.elements) ? r.elements : [] };
-  } finally {
-    axInFlight = false;
+let axRefreshing: Promise<void> | null = null;
+
+/**
+ * Read the accessibility list of the app in use. `fresh`: a typed request needs the list as it is now, so wait
+ * for a refresh already running and read again (skipping it once used a list taken while Finder had no window).
+ */
+async function refreshAxList(fresh = false): Promise<void> {
+  if (axRefreshing) {
+    await axRefreshing;
+    if (!fresh) return;
   }
+  if ((axBusy && !fresh) || !skydive.state.active || !executorTrusted) return;
+  axInFlight = true;
+  axRefreshing = (async () => {
+    try {
+      const r = await executor.send({ op: "axlist", skipPid: process.pid }, 8000);
+      if (r.ok && (fresh || !axBusy)) axList = { app: String(r.app), pid: Number(r.pid), window: String(r.window ?? ""), focusedEditable: Boolean(r.focusedEditable), elements: Array.isArray(r.elements) ? r.elements : [] };
+    } finally {
+      axInFlight = false;
+      axRefreshing = null;
+    }
+  })();
+  await axRefreshing;
 }
 
 function startAxWatch(): void {
@@ -268,6 +298,7 @@ function startAxWatch(): void {
 }
 
 function stopAxWatch(): void {
+  answered = [];
   if (axTimer) clearInterval(axTimer);
   axTimer = null;
   axList = null;
@@ -308,10 +339,19 @@ async function actSilently(text: string, input: "voice" | "text" = "voice"): Pro
     lastWordAt = Date.now(); // the log's "since" then counts from the request
     prepared?.session.close();
     prepared = null;
-    await refreshAxList();
+    await refreshAxList(true);
+  }
+  if (input === "voice") {
+    // A fragment right after words left to GPT-Live: judge the whole sentence (a pause split it).
+    const prev = answered.filter((a) => Date.now() - a.at < MERGE_MS);
+    if (prev.length) { text = prev.map((a) => a.text).join("") + text; answered = []; }
   }
   const rt = (input === "voice" ? prepared?.rt : null) ?? skydiveRoute(input);
-  if (rt.chooser !== "realtime" || !axList) { prepared?.session.close(); prepared = null; axBusy = false; return false; }
+  if (rt.chooser !== "realtime" || !axList) {
+    // Not ours to act on: say why in the log (an unlogged hand-off once looked like a lost request).
+    log("skydive.route.skip", { text, input, chooser: rt.chooser, reason: rt.reason, app: axList?.app, elements: axList?.elements.length ?? null });
+    prepared?.session.close(); prepared = null; axBusy = false; return false;
+  }
   const list = prepared?.list ?? axList;
   const session = prepared?.session ?? newActSession(list, rt);
   prepared = null;
@@ -322,6 +362,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice"): Pro
     const d = r.call ? decide(rt, r.call) : ({ kind: "invalid", why: r.error ?? "没有给出操作" } as const);
     log("skydive.route", { text, input, app: list.app, elements: list.elements.length, allowed: rt.allowed, decision: d.kind, decideMs: r.ms, sinceLastWordMs: Date.now() - lastWordAt, error: r.error });
     if (d.kind === "answer") {
+      if (input === "voice") answered.push({ text, at: Date.now() });
       // Spoken: GPT-Live heard it and answers. Typed: GPT-Live never heard it, so hand it the question.
       if (input === "text") {
         if (state.live.status !== "connected") return false;
@@ -428,6 +469,16 @@ const skydive = new SkydiveController(
   lease,
 );
 
+let shortcutRegistered: string | null = null;
+/** (Re)register the Skydive shortcut from settings; falls back to Control+Space if the new one is taken. */
+function registerSkydiveShortcut(): void {
+  if (shortcutRegistered) globalShortcut.unregister(shortcutRegistered);
+  const want = state.settings.skydiveShortcut || "Control+Space";
+  const ok = globalShortcut.register(want, () => void (skydive.state.active ? stopSkydive(`shortcut ${want}`) : startSkydive()));
+  shortcutRegistered = ok ? want : null;
+  log("skydive.shortcut", { want, ok });
+}
+
 function uiCommand(cmd: UiCommand): void {
   win?.webContents.send(IPC.uiCommand, cmd);
 }
@@ -473,8 +524,9 @@ async function enableFastActions(): Promise<void> {
   }
 }
 
-async function stopSkydive(): Promise<void> {
-  log("skydive.stop", { phase: skydive.state.phase });
+async function stopSkydive(source = "unknown"): Promise<void> {
+  // Who stopped it: an unexplained stop in an e2e run could not be traced (Control+Space is also the input-source switch).
+  log("skydive.stop", { phase: skydive.state.phase, source });
   stopTakeoverWatch();
   stopAxWatch();
   if (bridge.task && (bridge.task.status === "running" || bridge.task.status === "preparing") && bridge.task.threadId === skydive.state.threadId) await bridge.cancelTask().catch(() => undefined);
@@ -566,7 +618,7 @@ function updateTray(): void {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: sky.active ? `Skydive：${sky.message ?? sky.phase}` : "Skydive 未开启", enabled: false },
-      sky.active ? { label: "停止 Skydive（Control+Space）", click: () => void stopSkydive() } : { label: "开始 Skydive（Control+Space）", click: () => void startSkydive() },
+      sky.active ? { label: `停止 Skydive（${state.settings.skydiveShortcut}）`, click: () => void stopSkydive("tray") } : { label: `开始 Skydive（${state.settings.skydiveShortcut}）`, click: () => void startSkydive() },
       { type: "separator" },
       { label: "打开 Azure Live for Codex", click: () => { if (!win) createWindow(); win!.show(); win!.focus(); } },
       { label: "退出", role: "quit" },
@@ -881,13 +933,14 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "workspace"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydiveShortcut", "workspace"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];
     state.settings = next;
     saveSettings();
     if (next.sandbox !== prev.sandbox || next.workspace !== prev.workspace) state.codex.threadId = null; // chosen at thread start
+    if (next.skydiveShortcut !== prev.skydiveShortcut) registerSkydiveShortcut();
     if (next.codexPath !== prev.codexPath) {
       await discoverEnvironment();
       await startCodex();
@@ -1078,10 +1131,10 @@ function registerIpc(): void {
     return new Uint8Array(readFileSync(file));
   });
 
-  ipcMain.handle(IPC.skydive, async (e, cmd: string) => {
+  ipcMain.handle(IPC.skydive, async (e, cmd: string, source?: string) => {
     if (e.sender !== win?.webContents && e.sender !== capsule?.webContents) return;
     if (cmd === "start") await startSkydive();
-    else if (cmd === "stop") await stopSkydive();
+    else if (cmd === "stop") await stopSkydive(String(source ?? "ipc").slice(0, 40));
     else if (cmd === "toggleMic") uiCommand({ type: "toggleMic" });
     else if (cmd === "showMain") { if (!win) createWindow(); win!.show(); win!.focus(); }
   });
@@ -1108,8 +1161,8 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     installMediaHandlers();
     createWindow();
-    // As in Codex: Control+Space starts Skydive, and the same shortcut stops it.
-    globalShortcut.register("Control+Space", () => void (skydive.state.active ? stopSkydive() : startSkydive()));
+    // As in Codex: Control+Space starts Skydive, and the same shortcut stops it (configurable).
+    registerSkydiveShortcut();
     createTray();
     await discoverEnvironment();
     await startCodex();

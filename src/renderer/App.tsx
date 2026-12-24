@@ -136,7 +136,7 @@ export function App() {
         lastEsc.current = 0;
         if (client.sessionId) client.interruptSpeech();
         void api.cancelTask();
-        if (s?.skydive.active) void api.skydive("stop");
+        if (s?.skydive.active) void api.skydive("stop", "main-double-esc");
         setToast("已停止：打断播报并取消后台任务（已执行的操作不会回滚）");
       } else lastEsc.current = now;
       setMenu(null);
@@ -474,6 +474,13 @@ export function App() {
               </select>
             </label>
             <label className="check"><input type="checkbox" checked={s.settings.skydiveDirectClick} onChange={(e) => save({ skydiveDirectClick: e.target.checked })} />快速操作（需要“辅助功能”权限）：应用直接点击和输入，不经过 Codex</label>
+            <label>开始 / 停止 Skydive 的快捷键
+              <select value={s.settings.skydiveShortcut} onChange={(e) => save({ skydiveShortcut: e.target.value })}>
+                <option value="Control+Space">Control+Space（与 Codex 相同；也是 macOS 切换输入法的快捷键）</option>
+                <option value="Control+Option+Space">Control+Option+Space</option>
+                <option value="Command+Shift+Space">Command+Shift+Space</option>
+              </select>
+            </label>
             <label>走哪条路
               <select value={s.settings.skydiveRoute} onChange={(e) => save({ skydiveRoute: e.target.value as Settings["skydiveRoute"] })}>
                 <option value="auto">自动（推荐）：有辅助功能名单时静默操作，没有时 Live 看画面指点，复杂的交给 Codex</option>

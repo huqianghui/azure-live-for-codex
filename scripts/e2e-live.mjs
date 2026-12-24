@@ -7,7 +7,7 @@
 // Prerequisites: the app's settings.json points `workspace` at a readable test project (outside
 // ~/Documents, ~/Downloads, ~/Desktop unless the app has been granted access), e.g. /tmp/alc-testproj.
 import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -128,10 +128,10 @@ check("no frames after stop sharing", a.videoTrack === null && b.framesSent === 
 check("audio still flowing after stop sharing", b.audioBytes > a.audioBytes, `audio bytes ${a.audioBytes} -> ${b.audioBytes}`);
 
 await click("结束语音");
-await sleep(3500);
-s = await state();
+for (let i = 0; i < 20; i++) { await sleep(500); s = await state(); if (s.live.status === "idle" && s.transcript.some((e) => /close_requested/.test(e.text))) break; }
 check("graceful close", s.live.status === "idle" && s.transcript.some((e) => /close_requested/.test(e.text)), `usage ${s.live.usageSeconds} s`);
 execFileSync("osascript", ["-e", 'quit app "Azure Live for Codex"']);
 const failed = checks.filter((c) => !c.ok).length;
 console.log(`\n${checks.length - failed}/${checks.length} checks passed`);
+rmSync(wav, { force: true }); // the copied recording is the test's own temp file
 process.exit(failed ? 1 : 0);

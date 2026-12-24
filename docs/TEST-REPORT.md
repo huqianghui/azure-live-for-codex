@@ -67,3 +67,14 @@ Details and the decision: [`MODEL-CHOICE.md`](MODEL-CHOICE.md).
 | `scripts/e2e-live.mjs` | 14/14 |
 | Desktop after the whole run | same apps running as before, no Finder windows, temp files removed |
 | Direct clicks only into the app in use | unit-tested only; real-machine check pending |
+
+## Final round (0.2.2.1) — 2026-12-24, installed app
+
+| Script | Result |
+|---|---|
+| `scripts/e2e-skydive-scenarios.mjs 5` | **150/150** |
+| `scripts/e2e-skydive-act.mjs` (twice) | **10/10, 10/10** (a split request is merged or reclaimed, not lost) |
+| `scripts/e2e-skydive-cleanup.mjs` | **5/5** (Calculator used as a means closed by the executor itself; Calculator the user asked for kept) |
+| click guard (route group × 5) | **35/35**; 4 points on desktop widgets refused ("not on Calculator") |
+| `scripts/e2e-live.mjs` | **14/14** |
+| Desktop after each run | same apps, the user's own Finder window kept (by id), temp files removed |

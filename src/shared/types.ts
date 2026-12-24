@@ -31,6 +31,8 @@ export interface Settings {
   skydiveMouseTakeover: boolean;
   /** Skydive fast channel: GPT-Live says where to click and the app clicks (needs Accessibility). */
   skydiveDirectClick: boolean;
+  /** Global shortcut that starts and stops Skydive (Control+Space as in Codex; it is also macOS's input-source switch). */
+  skydiveShortcut: string;
   /** Skydive routing: auto (code decides, docs/MODEL-CHOICE.md §5), always GPT-Live pointing, or always Codex. */
   skydiveRoute: "auto" | "live" | "codex";
   /** Azure deployment for silent acting (gpt-realtime family, text output); empty = off. */
@@ -275,7 +277,8 @@ export interface RendererApi {
   /** Global shortcut (Control+Space): the renderer toggles voice. */
   onShortcut(cb: (name: "toggleVoice") => void): () => void;
   /** Skydive: enter / leave; the main window renderer also receives UI commands from the capsule. */
-  skydive(cmd: "start" | "stop" | "toggleMic" | "showMain"): Promise<void>;
+  /** `source` says who asked (logged), e.g. "capsule-esc"; a stop with no source came from a script or IPC. */
+  skydive(cmd: "start" | "stop" | "toggleMic" | "showMain", source?: string): Promise<void>;
   /** Voice preview: a short audio-only session in `voice` that greets once. */
   createPreviewSession(req: { sdp: string; voice: string }): Promise<CreateSessionResult>;
   onUiCommand(cb: (cmd: UiCommand) => void): () => void;
