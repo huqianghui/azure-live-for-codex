@@ -55,6 +55,8 @@ export interface BridgeDeps {
    * `endOfTurnQuietMs`. Without this a pause at a comma splits one request in two (S11 e2e).
    */
   autoRouteAtTurnEnd?(): boolean;
+  /** Non-null: do not start a Codex task for this request; the text is told to GPT-Live instead (Skydive dry run / guide). */
+  holdTask?(request: string): string | null;
   readOnly(): boolean;
   /** Codex may operate desktop apps with its computer-use tools (behind approvals). */
   computerUse?(): boolean;
@@ -378,6 +380,13 @@ export class DelegationBridge {
   }
 
   private async startTask(request: string, delegationId: string | null): Promise<void> {
+    const hold = this.deps.holdTask?.(request) ?? null;
+    if (hold) {
+      if (delegationId) this.send({ type: "session.commentary.append", delegation_id: delegationId, content: hold });
+      else this.instruct(`用一句话告诉用户：${hold}不要播报这条说明。`);
+      this.deps.onChange();
+      return;
+    }
     const { model, effort } = this.deps.resolveModelAndEffort(request);
     const task: Task = {
       id: this.deps.newId(),

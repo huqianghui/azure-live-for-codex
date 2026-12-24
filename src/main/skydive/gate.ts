@@ -1,0 +1,93 @@
+// Safety gate and act modes for Skydive, decided in code (docs/planning/skydive-safety-and-modes.md):
+//   S1  logs keep the length of typed text, never the text
+//   S4  steps or requests that cannot be undone (send, delete, pay, submit, quit, close …) wait for the user
+//   M0  what each act mode may do: background (default), drive, dry run, guide
+import type { SkydiveActMode } from "../../shared/types";
+import type { Step } from "./route";
+
+export type ActMode = SkydiveActMode;
+
+export interface ModeRules {
+  /** Steps are performed (dry run and guide only show them). */
+  acts: boolean;
+  /** The target app is brought to the front and the real pointer / keyboard may be used. */
+  activate: boolean;
+  /** Requests may be handed to Codex (which acts on the desktop by itself). */
+  codex: boolean;
+  /** GPT-Live may say coordinates for the app to click (needs the real pointer). */
+  liveCoords: boolean;
+  /** Short Chinese label for the capsule and settings. */
+  label: string;
+}
+
+export const MODE_RULES: Record<ActMode, ModeRules> = {
+  background: { acts: true, activate: false, codex: true, liveCoords: false, label: "后台" },
+  drive: { acts: true, activate: true, codex: true, liveCoords: true, label: "前台" },
+  dryRun: { acts: false, activate: false, codex: false, liveCoords: true, label: "演练" },
+  guide: { acts: false, activate: false, codex: false, liveCoords: true, label: "引导" },
+};
+
+export function modeRules(mode: ActMode | undefined): ModeRules {
+  return MODE_RULES[mode ?? "background"] ?? MODE_RULES.background;
+}
+
+// ---- S1: logs -----------------------------------------------------------------------------------
+
+export type LoggedStep = { press: string } | { type: string } | { key: string } | { scroll: string };
+
+/** Typed text becomes `[输入 N 字]`; names of pressed elements and keys stay (they are the UI, not the user's data). */
+export function redactSteps(steps: Step[]): LoggedStep[] {
+  return steps.map((s) => ("type" in s ? { type: `[输入 ${[...s.type].length} 字]` } : s));
+}
+
+/** Messages for the log: typed text in 输入“…” / 改成“…” becomes its length. */
+export function redactText(msg: string): string {
+  return msg.replace(/(输入|改成)“([^”]*)”/g, (_m, verb: string, t: string) => `${verb}[${[...t].length} 字]`);
+}
+
+// ---- S4: what cannot be undone ------------------------------------------------------------------
+
+const RISK_ZH = [
+  "发送", "发出", "发给", "寄出", "回复全部", "提交", "删除", "删掉", "移除", "清空", "抹掉", "废纸篓", "付款", "支付", "付钱",
+  "购买", "买下", "下单", "结账", "转账", "退款", "订阅", "退订", "退出", "注销", "登出", "关闭", "关掉", "卸载", "格式化", "重置",
+  "发布", "公开", "覆盖",
+];
+const RISK_EN = /\b(send|submit|delete|remove|erase|trash|pay|purchase|buy|checkout|place order|transfer|refund|subscribe|unsubscribe|quit|log ?out|sign ?out|close|uninstall|format|reset|publish|post|reply all|overwrite)\b/i;
+const PASSWORD = /密码|口令|password|passcode|\bpin\b/i;
+
+export interface Risk {
+  /** none: go ahead; confirm: ask the user first; refuse: never done by the app. */
+  level: "none" | "confirm" | "refuse";
+  /** The words that triggered it, for the capsule and the log. */
+  reasons: string[];
+}
+
+function riskWords(text: string): string[] {
+  const out = RISK_ZH.filter((w) => text.includes(w));
+  const en = RISK_EN.exec(text);
+  if (en?.[1]) out.push(en[1].toLowerCase());
+  return out;
+}
+
+/**
+ * The request text and every pressed element are checked; typed text is not (it is the user's content,
+ * "回复他我明天发送" must not need a confirmation to be typed — pressing 发送 afterwards does).
+ * Typing a password is refused outright: the app never enters credentials.
+ */
+export function assessRisk(request: string, steps: Step[]): Risk {
+  if (steps.some((s) => "type" in s) && PASSWORD.test(request)) return { level: "refuse", reasons: ["密码"] };
+  const reasons = new Set<string>(riskWords(request));
+  for (const s of steps) if ("press" in s) for (const w of riskWords(s.press)) reasons.add(w);
+  return reasons.size ? { level: "confirm", reasons: [...reasons] } : { level: "none", reasons: [] };
+}
+
+const YES = /^(确认|确定|执行|可以|好的?|是的?|对|行|没问题|发吧|删吧|继续|yes|ok|okay|go)[。！!.，, ]*$/i;
+const NO = /^(取消|不要|不用|算了|别|停|先别|不|no|cancel|stop)/i;
+
+/** The user's answer to a pending confirmation: yes, no, or something else (a new request; the pending one is dropped). */
+export function confirmAnswer(text: string): "yes" | "no" | "other" {
+  const t = text.trim().replace(/^(嗯|那|那就|请)/, "");
+  if (YES.test(t)) return "yes";
+  if (NO.test(t)) return "no";
+  return "other";
+}

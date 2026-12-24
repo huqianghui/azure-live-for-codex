@@ -483,6 +483,15 @@ export function App() {
                 <option value="Command+Shift+Space">Command+Shift+Space</option>
               </select>
             </label>
+            <label>操作方式
+              <select value={s.settings.skydiveActMode ?? "background"} onChange={(e) => save({ skydiveActMode: e.target.value as Settings["skydiveActMode"] })}>
+                <option value="background">后台（默认）：在你说的应用里操作，不把它切到前台，不动你的鼠标</option>
+                <option value="drive">前台：把应用切到前台，可以用真实的鼠标和键盘（Live 看画面点坐标只在这个模式下可用）</option>
+                <option value="dryRun">演练：只显示会做哪些步骤，什么都不执行，也不交给 Codex</option>
+                <option value="guide">引导：只在屏幕上标出要点的位置并讲解，从不替你点击或输入</option>
+              </select>
+            </label>
+            <p className="hint">发送、删除、付款、提交、退出、关闭这类做了撤不回的操作，执行前都会在胶囊上等你确认（30 秒内不确认就取消）；应用从不替你输入密码。</p>
             <label>走哪条路
               <select value={s.settings.skydiveRoute} onChange={(e) => save({ skydiveRoute: e.target.value as Settings["skydiveRoute"] })}>
                 <option value="auto">自动（推荐）：有辅助功能名单时静默操作，没有时 Live 看画面指点，复杂的交给 Codex</option>

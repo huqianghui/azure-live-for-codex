@@ -3,6 +3,7 @@
 // thread with sky already loaded, a short per-step prompt, low effort, one desktop lease for the whole
 // session, and session-wide approvals. Measured floor: ~5 s per Codex turn (2026-12-22).
 import type { SkydiveState } from "../../shared/types";
+import { redactText } from "./gate";
 import { DesktopLease } from "./lease";
 
 export interface SkydiveDeps {
@@ -51,7 +52,7 @@ export class SkydiveController {
   }
 
   private set(patch: Partial<SkydiveState>): void {
-    if (patch.phase && patch.phase !== this.st.phase) this.deps.log?.("skydive.phase", { phase: patch.phase, message: patch.message ?? this.st.message });
+    if (patch.phase && patch.phase !== this.st.phase) this.deps.log?.("skydive.phase", { phase: patch.phase, message: redactText(patch.message ?? this.st.message ?? "") });
     this.st = { ...this.st, ...patch };
     this.deps.onChange();
   }
@@ -93,6 +94,10 @@ export class SkydiveController {
     this.set({ directClick: v });
   }
 
+  setConfirm(confirm: SkydiveState["confirm"]): void {
+    if (this.st.active || !confirm) this.set({ confirm });
+  }
+
   acting(message: string): void {
     if (this.st.active) this.set({ phase: "acting", message });
   }
@@ -106,6 +111,6 @@ export class SkydiveController {
     if (!this.st.active) return;
     await this.lease.release();
     this.warm = null;
-    this.set({ active: false, phase: "idle", message: null, threadId: null, leaseHolder: null });
+    this.set({ active: false, phase: "idle", message: null, threadId: null, leaseHolder: null, confirm: null });
   }
 }

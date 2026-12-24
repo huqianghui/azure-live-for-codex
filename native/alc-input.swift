@@ -5,8 +5,13 @@
 //   {"op":"type","text":"hello"}
 //   {"op":"key","key":"return","mods":["cmd"]}
 //   {"op":"cursor"}                                -> {"ok":true,"x":..,"y":..}
-//   {"op":"axlist","skipPid":123}                  -> {"ok":true,"app":..,"pid":..,"window":..,"focusedEditable":..,"elements":[{"name","role"}],"ms":..}
-//   {"op":"axact","steps":[{"press":"7"},{"type":"hi"},{"key":"return"}]}  -> {"ok":true,"done":3,"changed":true}
+//   {"op":"axlist","skipPid":123,"pid":456}        -> {"ok":true,"app":..,"pid":..,"window":..,"focusedEditable":..,"focusedSecure":..,
+//                                                      "elements":[{"name","role","secure"?,"x","y","w","h"}],"ms":..}
+//                                                     (pid: list that app instead of the one the user works in; tests use it)
+//   {"op":"axact","steps":[{"press":"7"},{"type":"hi","replace":true},{"key":"return","mods":[]},{"scroll":"down"}],
+//    "activate":false}                              -> {"ok":true,"done":4,"changed":true}
+//     activate false = background: the app is not brought to the front, the real pointer is never used, keys go to
+//     that app only. A step on an element that changed since the list, or typing into a password field, is refused.
 //   {"op":"apps"}                                  -> {"ok":true,"apps":[{"pid","name","bundle"}]}  (regular GUI apps)
 //   {"op":"quit","pid":123}                        -> {"ok":true}  (a normal quit: the app may ask to save)
 // axlist/axact act on accessibility elements, never on screen points (S10c/S11 in docs/MODEL-CHOICE.md);
@@ -26,6 +31,7 @@ let keyCodes: [String: CGKeyCode] = [
   "return": 36, "enter": 36, "tab": 48, "space": 49, "delete": 51, "backspace": 51, "escape": 53, "esc": 53,
   "left": 123, "right": 124, "down": 125, "up": 126, "home": 115, "end": 119, "pageup": 116, "pagedown": 121,
   "a": 0, "c": 8, "v": 9, "x": 7, "z": 6, "s": 1, "f": 3, "w": 13, "q": 12, "n": 45, "t": 17, "l": 37, "r": 15,
+  "=": 24, "plus": 24, "-": 27, "minus": 27, "0": 29, "[": 33, "]": 30,
 ]
 
 func flags(_ mods: [String]) -> CGEventFlags {
@@ -108,7 +114,7 @@ func label(_ e: AXUIElement, _ role: String) -> String {
   if role == "AXRow" || role == "AXCell" {
     for c in kids(e) { for g in [c] + kids(c) { for k in ["AXTitle", "AXDescription", "AXValue"] { let s = str(g, k); if !s.isEmpty && s.count <= 60 { return s } } } }
   }
-  if !EDITABLE.contains(role) { let v = str(e, "AXValue"); if !v.isEmpty && v.count <= 40 { return v } }
+  if !EDITABLE.contains(role) && !isSecure(e) { let v = str(e, "AXValue"); if !v.isEmpty && v.count <= 40 { return v } }
   let id = str(e, "AXIdentifier"); if !id.isEmpty && !id.hasPrefix("_NS:") { return id }
   return ""
 }
@@ -166,6 +172,14 @@ func collect(_ win: AXUIElement) -> (items: [(String, String, AXUIElement)], emp
   return (out, sawWeb && webItems == 0)
 }
 
+/// A password field: its value is never read, and nothing is typed into it.
+func isSecure(_ e: AXUIElement) -> Bool { str(e, "AXSubrole") == "AXSecureTextField" || str(e, "AXRole") == "AXSecureTextField" }
+
+func focusedSecure(_ root: AXUIElement) -> Bool {
+  guard let f = attr(root, "AXFocusedUIElement") else { return false }
+  return isSecure(f as! AXUIElement)
+}
+
 func focusedEditable(_ root: AXUIElement) -> Bool {
   guard let f = attr(root, "AXFocusedUIElement") else { return false }
   let e = f as! AXUIElement
@@ -181,10 +195,10 @@ func ownerPid(_ x: Double, _ y: Double) -> Int? {
   return Int(p)
 }
 
-func axList(skip: pid_t) -> [String: Any] {
+func axList(skip: pid_t, pid: pid_t) -> [String: Any] {
   guard AXIsProcessTrusted() else { return ["ok": false, "error": "not trusted"] }
   let t0 = Date()
-  guard let app = targetApp(skip: skip) else { return ["ok": false, "error": "no target app"] }
+  guard let app = pid != 0 ? NSRunningApplication(processIdentifier: pid) : targetApp(skip: skip) else { return ["ok": false, "error": "no target app"] }
   let root = AXUIElementCreateApplication(app.processIdentifier)
   let win = (attr(root, "AXFocusedWindow").map { $0 as! AXUIElement }) ?? ((attr(root, "AXWindows") as? [AXUIElement])?.first)
   guard let w = win else { return ["ok": true, "app": app.localizedName ?? "", "pid": app.processIdentifier, "window": "", "focusedEditable": false, "elements": [], "ms": 0] }
@@ -193,8 +207,14 @@ func axList(skip: pid_t) -> [String: Any] {
   if r.emptyWeb { usleep(400_000); r = collect(w) }
   cache = [:]; cachePid = app.processIdentifier
   for (n, role, e) in r.items { cache[n] = (e, role) }
+  let elements: [[String: Any]] = r.items.map { (n, role, e) in
+    let f = frame(e)
+    var o: [String: Any] = ["name": n, "role": role, "x": Int(f.minX), "y": Int(f.minY), "w": Int(f.width), "h": Int(f.height)]
+    if isSecure(e) { o["secure"] = true }
+    return o
+  }
   return ["ok": true, "app": app.localizedName ?? "", "pid": app.processIdentifier, "window": str(w, "AXTitle"),
-          "focusedEditable": focusedEditable(root), "elements": r.items.map { ["name": $0.0, "role": $0.1] },
+          "focusedEditable": focusedEditable(root), "focusedSecure": focusedSecure(root), "elements": elements,
           "ms": Int(Date().timeIntervalSince(t0) * 1000)]
 }
 
@@ -213,7 +233,11 @@ func scrollIntoView(_ e: AXUIElement) {
 }
 
 /// Click a row's centre only if a hit-test shows the point belongs to it (a covered or moved window gets nothing).
+/// Background mode: never move the real pointer or post input to the frontmost app.
+var background = false
+
 func hitClick(_ e: AXUIElement) -> Bool {
+  if background { return false }
   let f = frame(e)
   guard onScreen(f) else { return false }
   var hit: AXUIElement?
@@ -249,15 +273,77 @@ func pressElement(_ el: AXUIElement, _ role: String) -> Bool {
 }
 
 /// Text goes straight into the focused element (synthetic keystrokes were silently dropped in S11).
-func insertText(_ text: String) -> Bool {
+var lastError = ""
+
+/// replace: the field's whole content becomes `text` (otherwise it is inserted at the caret / appended).
+func insertText(_ text: String, replace: Bool = false) -> Bool {
   let root = AXUIElementCreateApplication(cachePid)
-  guard let f = attr(root, "AXFocusedUIElement") else { return false }
+  guard let f = attr(root, "AXFocusedUIElement") else { lastError = "no focused element"; return false }
   let el = f as! AXUIElement
+  if isSecure(el) { lastError = "secure field"; return false }
   if str(el, "AXRole") == "AXTextField" && settable(el, "AXValue") {  // web inputs ignore AXSelectedText
-    return AXUIElementSetAttributeValue(el, "AXValue" as CFString, (str(el, "AXValue") + text) as CFString) == .success
+    let v = replace ? text : str(el, "AXValue") + text
+    return AXUIElementSetAttributeValue(el, "AXValue" as CFString, v as CFString) == .success
   }
+  if replace, settable(el, "AXValue") { return AXUIElementSetAttributeValue(el, "AXValue" as CFString, text as CFString) == .success }
   if settable(el, "AXSelectedText") { return AXUIElementSetAttributeValue(el, "AXSelectedText" as CFString, text as CFString) == .success }
   return false
+}
+
+/// Return in the focused element. A single-line field submits (AXConfirm, else the key); writing "\n" into its
+/// value only appended a newline (fixture test, 2026-12-24). A multi-line area takes the newline as text, as before
+/// (synthetic keystrokes were dropped there in S11).
+func pressReturn() -> Bool {
+  let root = AXUIElementCreateApplication(cachePid)
+  if let f = attr(root, "AXFocusedUIElement") {
+    let el = f as! AXUIElement
+    let role = str(el, "AXRole")
+    if role == "AXTextField" || role == "AXComboBox" || str(el, "AXSubrole") == "AXSearchField" {
+      if actions(el).contains("AXConfirm"), AXUIElementPerformAction(el, "AXConfirm" as CFString) == .success { return true }
+      return sendKey("return", [])
+    }
+  }
+  return insertText("\n") || sendKey("return", [])
+}
+
+/// The element is still the one the list named: it answers, and its role and name did not change.
+func stillSame(_ name: String, _ it: (el: AXUIElement, role: String)) -> Bool {
+  let role = str(it.el, "AXRole")
+  guard role == it.role else { return false }
+  let base = name.replacingOccurrences(of: #" #\d+$"#, with: "", options: .regularExpression)
+  return label(it.el, role) == base
+}
+
+/// Keys go to the target app only in background mode (the frontmost app may be another one).
+func sendKey(_ key: String, _ mods: [String]) -> Bool {
+  guard let code = keyCodes[key.lowercased()] else { return false }
+  if !background { return pressKey(key, mods) }
+  let src = CGEventSource(stateID: .hidSystemState)
+  let f = flags(mods)
+  let d = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: true); d?.flags = f; d?.postToPid(cachePid)
+  let u = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: false); u?.flags = f; u?.postToPid(cachePid)
+  return true
+}
+
+/// Scroll the largest scroll area of the window through its scroll bar (no pointer, works in background).
+func scrollStep(_ dir: String, _ amount: Double) -> Bool {
+  let root = AXUIElementCreateApplication(cachePid)
+  guard let wv = attr(root, "AXFocusedWindow") ?? (attr(root, "AXWindows") as? [AXUIElement])?.first.map({ $0 as CFTypeRef }) else { lastError = "no window"; return false }
+  var best: (AXUIElement, CGFloat)? = nil, visited = 0
+  func walk(_ e: AXUIElement, _ d: Int) {
+    visited += 1
+    if d > 30 || visited > 3000 { return }
+    if str(e, "AXRole") == "AXScrollArea" { let f = frame(e); if f.width * f.height > (best?.1 ?? 0) { best = (e, f.width * f.height) } }
+    for c in kids(e) { walk(c, d + 1) }
+  }
+  walk(wv as! AXUIElement, 0)
+  guard let area = best?.0 else { lastError = "no scroll area"; return false }
+  let horizontal = dir == "left" || dir == "right"
+  let bar = attr(area, horizontal ? "AXHorizontalScrollBar" : "AXVerticalScrollBar").map { $0 as! AXUIElement }
+  guard let b = bar, let cur = attr(b, "AXValue") as? Double else { lastError = "no scroll bar"; return false }
+  let sign: Double = (dir == "down" || dir == "right") ? 1 : -1
+  let v = min(1, max(0, cur + sign * amount))
+  return AXUIElementSetAttributeValue(b, "AXValue" as CFString, NSNumber(value: v)) == .success
 }
 
 /// What a person would notice changing in the window: title, texts, values, checked and selected states.
@@ -274,7 +360,8 @@ func fingerprint(_ pid: pid_t) -> String {
     let role = str(e, "AXRole")
     switch role {
     case "AXStaticText", "AXTextField", "AXTextArea", "AXComboBox", "AXHeading":
-      if let v = attr(e, "AXValue") as? String { parts.append(String(v.prefix(400))) }
+      if isSecure(e) { parts.append("secure") }
+      else if let v = attr(e, "AXValue") as? String { parts.append(String(v.prefix(400))) }
     case "AXCheckBox", "AXSwitch", "AXRadioButton", "AXSlider":
       if let v = attr(e, "AXValue") { parts.append("\(role)=\(v)") }
     case "AXRow", "AXCell", "AXTab":
@@ -287,24 +374,36 @@ func fingerprint(_ pid: pid_t) -> String {
   return parts.joined(separator: "\u{1}")
 }
 
-func axAct(_ steps: [[String: Any]]) -> [String: Any] {
+func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t) -> [String: Any] {
   guard AXIsProcessTrusted() else { return ["ok": false, "error": "not trusted"] }
   guard cachePid != 0, let app = NSRunningApplication(processIdentifier: cachePid) else { return ["ok": false, "error": "no element list"] }
-  app.activate()
-  usleep(120_000)
+  // The steps were chosen for that app's list; a newer list of another app (same button names) must not get them.
+  if pid != 0 && pid != cachePid { return ["ok": false, "done": 0, "error": "list is of another app", "refused": "changed"] }
+  background = !activate
+  if activate { app.activate(); usleep(120_000) }
   let before = fingerprint(cachePid)
   var done = 0
   for st in steps {
-    if let n = st["press"] as? String, cache[n] == nil { return ["ok": false, "done": done, "error": "unknown element \(n)"] }
+    if let n = st["press"] as? String {
+      guard let it = cache[n] else { return ["ok": false, "done": done, "error": "unknown element \(n)"] }
+      if !stillSame(n, it) { return ["ok": false, "done": done, "error": "element changed \(n)", "refused": "changed"] }
+    }
+    lastError = ""
     func run() -> Bool {
       if let n = st["press"] as? String, let it = cache[n] { return pressElement(it.el, it.role) }
-      if let t = st["type"] as? String { return insertText(t) }
-      if let k = st["key"] as? String { return k == "return" && insertText("\n") ? true : pressKey(k, []) }
+      if let t = st["type"] as? String { return insertText(t, replace: (st["replace"] as? Bool) ?? false) }
+      if let k = st["key"] as? String {
+        let mods = (st["mods"] as? [String]) ?? []
+        if mods.isEmpty && k == "return" { return pressReturn() }
+        return sendKey(k, mods)
+      }
+      if let d = st["scroll"] as? String { return scrollStep(d, (st["amount"] as? Double) ?? 0.15) }
       return false
     }
     var ok = run()
+    if lastError == "secure field" { return ["ok": false, "done": done, "error": "secure field", "refused": "secure"] }
     if !ok { usleep(250_000); ok = run() }  // one retry: transient refusals while a UI settles
-    if !ok { return ["ok": false, "done": done, "error": "step \(done + 1) failed"] }
+    if !ok { return ["ok": false, "done": done, "error": "step \(done + 1) failed" + (lastError.isEmpty ? "" : ": \(lastError)")] }
     done += 1
     usleep(40_000)
   }
@@ -365,9 +464,13 @@ while let line = readLine() {
     guard let x = cmd["x"] as? Double, let y = cmd["y"] as? Double else { reply(["ok": false, "error": "x/y required"]); continue }
     reply(["ok": true, "pid": ownerPid(x, y) ?? 0])
   case "axlist":
-    reply(axList(skip: pid_t((cmd["skipPid"] as? Int) ?? 0)))
+    reply(axList(skip: pid_t((cmd["skipPid"] as? Int) ?? 0), pid: pid_t((cmd["pid"] as? Int) ?? 0)))
   case "axact":
-    reply(axAct((cmd["steps"] as? [[String: Any]]) ?? []))
+    reply(axAct((cmd["steps"] as? [[String: Any]]) ?? [], activate: (cmd["activate"] as? Bool) ?? true, pid: pid_t((cmd["pid"] as? Int) ?? 0)))
+  case "frontmost":  // read-only, for tests: which app has the focus now
+    var p: pid_t = 0
+    if let fa = attr(AXUIElementCreateSystemWide(), "AXFocusedApplication") { AXUIElementGetPid(fa as! AXUIElement, &p) }
+    reply(["ok": true, "pid": Int(p), "name": NSRunningApplication(processIdentifier: p)?.localizedName ?? ""])
   default:
     reply(["ok": false, "error": "unknown op"])
   }

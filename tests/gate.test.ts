@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import { assessRisk, confirmAnswer, modeRules, redactSteps, redactText } from "../src/main/skydive/gate";
+import { decide, route, type RouteInput } from "../src/main/skydive/route";
+import { DelegationBridge, type BridgeDeps } from "../src/main/bridge/delegationBridge";
+
+describe("S1: logs never keep typed text", () => {
+  it("typed text becomes its length; presses and keys stay", () => {
+    expect(redactSteps([{ press: "搜索框" }, { type: "我的密码是123" }, { key: "return" }])).toEqual([
+      { press: "搜索框" },
+      { type: "[输入 8 字]" },
+      { key: "return" },
+    ]);
+  });
+  it("capsule messages are redacted for the log", () => {
+    expect(redactText("静默操作：按下「搜索框」、输入“你好世界”、回车")).toBe("静默操作：按下「搜索框」、输入[4 字]、回车");
+    expect(redactText("演练：会改成“abc”")).toBe("演练：会改成[3 字]");
+  });
+});
+
+describe("S4: what cannot be undone waits for the user", () => {
+  const rows: [string, string, Parameters<typeof assessRisk>[1], "none" | "confirm" | "refuse"][] = [
+    ["plain calculator steps", "帮我算七乘八", [{ press: "7" }, { press: "乘" }, { press: "8" }, { press: "等于" }], "none"],
+    ["pressing 发送", "回复他好的", [{ type: "好的" }, { press: "发送" }], "confirm"],
+    ["request says send, steps only press return", "输入你好然后发出去", [{ type: "你好" }, { key: "return" }], "confirm"],
+    ["delete in the request", "把这个文件删掉", [{ press: "移到废纸篓" }], "confirm"],
+    ["English button name", "click the button", [{ press: "Delete" }], "confirm"],
+    ["pay", "帮我付款", [{ press: "立即支付" }], "confirm"],
+    ["quit an app", "退出这个应用", [{ key: "q", mods: ["cmd"] }], "confirm"],
+    ["close a window", "关掉这个窗口", [{ key: "w", mods: ["cmd"] }], "confirm"],
+    ["typed text alone is the user's content", "输入：我明天发送报告", [{ type: "我明天发送报告" }], "confirm"],
+    ["typing a password is refused", "把密码输入成 123456", [{ press: "密码" }, { type: "123456" }], "refuse"],
+    ["English password", "type my password hunter2", [{ type: "hunter2" }], "refuse"],
+    ["search is fine", "搜索 freefall", [{ press: "搜索框" }, { type: "freefall", replace: true }, { key: "return" }], "none"],
+    ["'closest' is not 'close'", "find the closest store", [{ press: "Search" }], "none"],
+  ];
+  for (const [name, req, steps, level] of rows) it(name, () => expect(assessRisk(req, steps).level).toBe(level));
+
+  it("names the words that triggered it", () => {
+    expect(assessRisk("回复他", [{ press: "发送" }]).reasons).toContain("发送");
+  });
+
+  it("reads spoken answers", () => {
+    for (const y of ["确认", "确定。", "执行", "好的", "可以", "嗯确认", "OK"]) expect(confirmAnswer(y)).toBe("yes");
+    for (const n of ["取消", "不要", "算了", "别发了", "no"]) expect(confirmAnswer(n)).toBe("no");
+    for (const o of ["帮我打开设置", "确认一下现在几点"]) expect(confirmAnswer(o)).toBe("other");
+  });
+});
+
+describe("M0: act modes", () => {
+  it("rules per mode", () => {
+    expect(modeRules("background")).toMatchObject({ acts: true, activate: false, codex: true, liveCoords: false });
+    expect(modeRules("drive")).toMatchObject({ acts: true, activate: true, codex: true, liveCoords: true });
+    expect(modeRules("dryRun")).toMatchObject({ acts: false, codex: false });
+    expect(modeRules("guide")).toMatchObject({ acts: false, codex: false });
+    expect(modeRules(undefined).label).toBe("后台");
+  });
+
+  const base: RouteInput = { skydive: true, input: "voice", sharing: "desktop", axElements: 20, setting: "auto", canAct: true, realtime: true };
+  const r = (over: Partial<RouteInput>) => route({ ...base, ...over });
+  it("background: no GPT-Live pointing (it needs the real pointer)", () => {
+    expect(r({ mode: "background" }).allowed).toEqual(["click", "codex", "answer"]);
+    const noList = r({ mode: "background", axElements: null });
+    expect(noList.allowed).toEqual(["codex", "answer"]);
+    expect(noList.reason).toContain("后台模式不动真实指针");
+  });
+  it("drive keeps the earlier behaviour", () => {
+    expect(r({ mode: "drive" }).allowed).toEqual(["click", "liveCoords", "codex", "answer"]);
+  });
+  it("guide never hands work to Codex", () => {
+    expect(r({ mode: "guide" }).allowed).toEqual(["click", "liveCoords", "answer"]);
+    expect(r({ mode: "guide", axElements: null }).allowed).toEqual(["liveCoords", "answer"]);
+    expect(r({ mode: "guide", setting: "codex" }).allowed).toEqual(["answer"]);
+    expect(r({ mode: "guide", canAct: false }).allowed).toEqual(["answer"]);
+  });
+  it("dry run sees every option (it shows what would happen)", () => {
+    expect(r({ mode: "dryRun" }).allowed).toEqual(["click", "liveCoords", "codex", "answer"]);
+  });
+});
+
+describe("S3: the model can ask for a replacement", () => {
+  const rt = route({ skydive: true, input: "voice", sharing: "none", axElements: 20, setting: "auto", canAct: true, realtime: true });
+  it("replace survives decide()", () => {
+    const d = decide(rt, { name: "act", arguments: JSON.stringify({ steps: [{ press: "搜索框" }, { type: "新", replace: true }] }) });
+    expect(d).toEqual({ kind: "click", steps: [{ press: "搜索框" }, { type: "新", replace: true }] });
+  });
+  it("the model cannot send modifier keys or scrolls (only instant commands do)", () => {
+    expect(decide(rt, { name: "act", arguments: JSON.stringify({ steps: [{ key: "q", mods: ["cmd"] }] }) }).kind).toBe("invalid");
+  });
+});
+
+describe("dry run / guide: the bridge holds Codex tasks", () => {
+  it("a held request starts no turn and tells GPT-Live why", async () => {
+    const sent: any[] = [];
+    const turns: any[] = [];
+    let now = 0;
+    const deps: BridgeDeps = {
+      sendLive: (e) => sent.push(e),
+      ensureThread: async () => "t",
+      startTurn: async (p) => (turns.push(p), { turnId: "u" }),
+      steerTurn: async () => undefined,
+      interruptTurn: async () => undefined,
+      captureKeyframe: async () => null,
+      resolveModelAndEffort: () => ({ model: null, effort: null }),
+      readOnly: () => true,
+      sendKeyframes: () => false,
+      onChange: () => undefined,
+      now: () => now,
+      sleep: async (ms) => void (now += ms),
+      newId: () => "x",
+      holdTask: () => "演练模式：这个请求会交给 Codex 处理，这次没有执行。",
+    };
+    const b = new DelegationBridge(deps);
+    b.handleLiveEvent("s", { type: "session.started", session: { id: "s" } });
+    await b.submitText("帮我查一下项目里有哪些文件");
+    expect(turns).toHaveLength(0);
+    expect(sent.some((e) => e.type === "session.instructions.append" && String(e.content).includes("演练模式"))).toBe(true);
+  });
+});

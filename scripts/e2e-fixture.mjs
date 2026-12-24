@@ -1,0 +1,147 @@
+// Executor tests against the alc-fixture test app: no Azure, no Electron app, none of the owner's apps.
+// The fixture starts without activating, behind other windows; every case checks that the app the user
+// was working in is still in front afterwards. `--drive` adds the one case that brings the fixture to
+// the front (foreground mode) and gives the focus back.
+//   node scripts/e2e-fixture.mjs [--drive]
+import { execFileSync } from "node:child_process";
+import { buildNative, expect, Fixture, Helper, runner, sleep } from "./lib/fixture.mjs";
+
+/** The frontmost app as the system sees it (the helper has no run loop, so ask LaunchServices). */
+function front() {
+  const asn = execFileSync("lsappinfo", ["front"], { encoding: "utf8" }).trim();
+  const name = /"([^"]*)"/.exec(execFileSync("lsappinfo", ["info", "-only", "name", asn], { encoding: "utf8" }))?.[1] ?? "";
+  return { asn, name };
+}
+
+const drive = process.argv.includes("--drive");
+buildNative();
+const h = new Helper();
+const fx = new Fixture();
+const r = runner("e2e-fixture");
+
+const trusted = await h.send({ op: "trusted" });
+if (!trusted.trusted) {
+  console.log("alc-input has no Accessibility permission in this terminal: grant it, then rerun.");
+  h.close();
+  process.exit(2);
+}
+
+const front0 = front();
+let list;
+const relist = async () => (list = await h.send({ op: "axlist", pid: fx.pid }));
+const act = (steps, extra = {}) => h.send({ op: "axact", steps, activate: false, ...extra });
+const names = () => list.elements.map((e) => e.name);
+
+try {
+  await fx.start();
+  await r.test("fixture starts without taking the front", async () => {
+    const f = front();
+    expect(f.asn === front0.asn, `front was ${front0.name}, now ${f.name}`);
+    expect(!fx.events().some((e) => e.ev === "activated"), "fixture was activated");
+  });
+
+  await r.test("axlist by pid: names, positions, password field marked", async () => {
+    await relist();
+    expect(list.ok, list.error);
+    for (const n of ["搜索框", "搜索", "发送", "删除", "确定", "移除确定", "密码"]) expect(names().includes(n), `missing ${n}: ${names()}`);
+    const pw = list.elements.find((e) => e.name === "密码");
+    expect(pw.secure === true, "password field not marked secure");
+    const send = list.elements.find((e) => e.name === "发送");
+    expect(send.w > 0 && send.h > 0, "no frame for 发送");
+  });
+
+  await r.test("background press: button pressed, fixture not activated, front unchanged", async () => {
+    const m = fx.mark();
+    const x = await act([{ press: "下一步" }]);
+    expect(x.ok, x.error);
+    await sleep(200);
+    const ev = fx.since(m);
+    expect(ev.some((e) => e.ev === "press" && e.name === "下一步"), JSON.stringify(ev));
+    expect(!ev.some((e) => e.ev === "activated"), "activated");
+    expect(front().asn === front0.asn, "front changed");
+  });
+
+  await r.test("type with replace: the field holds exactly the new text", async () => {
+    await relist();
+    const m = fx.mark();
+    const x = await act([{ press: "搜索框" }, { type: "新内容", replace: true }]);
+    expect(x.ok, x.error);
+    await sleep(300);
+    const last = fx.since(m).filter((e) => e.ev === "search").at(-1);
+    expect(last?.value === "新内容", `value ${last?.value}`);
+  });
+
+  await r.test("type without replace appends", async () => {
+    const m = fx.mark();
+    const x = await act([{ press: "搜索框" }, { type: "abc" }]);
+    expect(x.ok, x.error);
+    await sleep(300);
+    const last = fx.since(m).filter((e) => e.ev === "search").at(-1);
+    expect(last?.value === "新内容abc", `value ${last?.value}`);
+  });
+
+  await r.test("return in background reaches the field (submit)", async () => {
+    const m = fx.mark();
+    const x = await act([{ press: "搜索框" }, { key: "return" }]);
+    expect(x.ok, x.error);
+    await sleep(300);
+    expect(fx.since(m).some((e) => e.ev === "submit"), JSON.stringify(fx.since(m)));
+  });
+
+  await r.test("password field: typing is refused, nothing reaches it", async () => {
+    await relist();
+    const m = fx.mark();
+    const x = await act([{ press: "密码" }, { type: "abc" }]);
+    expect(!x.ok && x.refused === "secure", JSON.stringify(x));
+    await sleep(300);
+    expect(!fx.since(m).some((e) => e.ev === "password"), "password changed");
+  });
+
+  await r.test("stale element: removed after the list → refused", async () => {
+    await relist();
+    const x1 = await act([{ press: "移除确定" }]);
+    expect(x1.ok, x1.error);
+    const m = fx.mark();
+    const x2 = await act([{ press: "确定" }]);
+    expect(!x2.ok && x2.refused === "changed", JSON.stringify(x2));
+    expect(!fx.since(m).some((e) => e.ev === "press"), "pressed something");
+  });
+
+  await r.test("scroll down through the scroll bar (no pointer)", async () => {
+    await relist();
+    const m = fx.mark();
+    const x = await act([{ scroll: "down", amount: 0.3 }]);
+    expect(x.ok, x.error);
+    await sleep(300);
+    const s = fx.since(m).filter((e) => e.ev === "scroll").at(-1);
+    expect(s && s.y > 0, JSON.stringify(fx.since(m)));
+  });
+
+  await r.test("key with modifiers goes to the fixture only", async () => {
+    const m = fx.mark();
+    const x = await act([{ key: "escape" }]);
+    expect(x.ok, x.error);
+    await sleep(300);
+    expect(fx.since(m).some((e) => e.ev === "key" && e.code === 53), JSON.stringify(fx.since(m)));
+    expect(front().asn === front0.asn, "front changed");
+  });
+
+  if (drive) {
+    await r.test("drive mode activates the fixture (then the focus goes back)", async () => {
+      await relist();
+      const m = fx.mark();
+      const x = await act([{ press: "下一步" }], { activate: true });
+      expect(x.ok, x.error);
+      await sleep(300);
+      expect(fx.since(m).some((e) => e.ev === "activated"), "not activated");
+    });
+  }
+} finally {
+  fx.stop();
+  h.close();
+  if (drive) {
+    // Give the focus back to the app that had it.
+    try { execFileSync("osascript", ["-e", `tell application "${front0.name}" to activate`]); } catch { /* best effort */ }
+  }
+}
+process.exit(r.done() ? 0 : 1);
