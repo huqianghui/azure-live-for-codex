@@ -6,6 +6,26 @@ import { Icon } from "./components/Icon";
 
 const api = window.azureLive;
 
+/** Steps that cannot be undone: 执行 or 取消, with the seconds left (time out = cancelled, never run). */
+function ConfirmBar({ text, expiresAt }: { text: string; expiresAt: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, []);
+  const left = Math.max(0, Math.ceil((expiresAt - now) / 1000));
+  return (
+    <div className="capsule-approval confirm">
+      <div className="ellipsis strong" title={text}>要执行吗？{text}</div>
+      <div className="row end">
+        <span className="hint">{left} 秒后自动取消 · 也可以说“确认”或“取消”</span>
+        <button className="cap-pill" onClick={() => void api.skydive("cancelConfirm")}>取消</button>
+        <button className="cap-pill primary" onClick={() => void api.skydive("confirm")}>执行</button>
+      </div>
+    </div>
+  );
+}
+
 export function Capsule() {
   const [s, setS] = useState<AppState | null>(null);
   useEffect(() => {
@@ -22,17 +42,25 @@ export function Capsule() {
   if (!s) return null;
   const sky = s.skydive;
   const lastLive = [...s.transcript].reverse().find((t) => t.role === "assistant")?.text.trim();
-  const line = sky.phase === "acting" || sky.phase === "starting" || sky.phase === "blocked" || sky.phase === "error" ? sky.message : (lastLive ?? sky.message);
+  const confirm = sky.confirm;
+  // A pending confirmation wins: the user must see that the app is waiting for them, not that it is busy.
+  const line = confirm ? "等你确认" : sky.phase === "acting" || sky.phase === "starting" || sky.phase === "blocked" || sky.phase === "error" ? sky.message : (lastLive ?? sky.message);
   const approval = s.approvals[0];
+
   return (
     <div className="capsule-root">
       <div className={`capsule ${sky.phase}`}>
         <div className={`mini-orb ${sky.phase}`} />
         <div className="capsule-text ellipsis" title={line ?? ""}>{line ?? "Skydive"}</div>
+        {s.share.kind !== "none" && (
+          <span className="cap-tag" title="正在发给 Azure 上的 GPT-Live（设置里有完整说明）">{s.share.kind === "camera" ? "摄像头" : "屏幕"} → Azure</span>
+        )}
+        <span className="cap-tag mode" title="操作方式（在设置里改）">{({ background: "后台", drive: "前台", dryRun: "演练", guide: "引导" } as const)[s.settings.skydiveActMode ?? "background"]}</span>
         <button className="cap-btn" title="麦克风" onClick={() => void api.skydive("toggleMic")}><Icon name="mic" size={16} /></button>
         <button className="cap-btn" title="打开主窗口" onClick={() => void api.skydive("showMain")}><Icon name="window" size={16} /></button>
         <button className="cap-btn stop" title={`停止 Skydive（${s.settings.skydiveShortcut} 或 Esc）`} onClick={() => void api.skydive("stop", "capsule-button")}><Icon name="stop" size={14} /></button>
       </div>
+      {confirm && <ConfirmBar text={confirm.text} expiresAt={confirm.expiresAt} />}
       {approval && (
         <div className="capsule-approval">
           <div className="ellipsis strong">{approval.title}{approval.risk ? ` · 风险 ${approval.risk}` : ""}</div>

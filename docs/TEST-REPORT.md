@@ -1,4 +1,18 @@
-# Test report — 2026-12-22 (build 0.2.0.0, installed app `/Applications/Azure Live for Codex.app`)
+# Test report — 2026-12-24 (build 0.2.3.0, installed app)
+
+Act modes, confirmations, Esc stop, instant commands, masks and the settings page. Everything that operates the desktop
+ran against the test app `alc-fixture` unless marked; real Azure (`gpt-live-1.2`, `gpt-realtime-2.1`).
+
+| Suite | What it covers | Result |
+|---|---|---|
+| `npm test` (*unit*) | gate (risk words, password requests, confirm answers), modes in `route()`, instant grammar, guide marks, notes, masks, Esc detector and stop sequence, shortcut symbols, session-end text, plus everything before | **147/147** |
+| `scripts/e2e-fixture.mjs --drive` | helper against the test app: background press / type / replace / return / keys / scroll without activation, password field and stale element refused, stop mid-action, Chinese app names, background open, drive activation and takeover | **17/17** (twice) |
+| `scripts/e2e-skydive-modes.mjs` | installed app, typed requests: instant open behind, silent press, replace, 发送 confirmed, 删除 cancelled, password refused and not logged, instant scroll, dry run, Codex held, guide marks, **real Esc ×2**, password window masked in the outgoing frame | **12/12** |
+| `scripts/e2e-skydive-scenarios.mjs 2` | S11's 31 scenarios on Calculator, System Settings, Finder, Safari, TextEdit (drive mode; 提交订单 confirmed through the capsule) | **58/60** — two round-1 misses from test timing / input during drive mode, both passed in round 2 |
+
+Still needs a person: the look of the guide marks, a real camera, a real 1Password window.
+
+## Earlier: 2026-12-22 (build 0.2.0.0, installed app `/Applications/Azure Live for Codex.app`)
 
 Everything below ran on the owner's Mac against **real Azure** (`gpt-live-1.2`, `gpt-live-1`,
 `gpt-6.1-terra`, `gpt-6.3-astra`, Sweden Central, S0) and the **real Codex** (`codex-cli 0.179.0`,

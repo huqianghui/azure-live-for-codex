@@ -19,6 +19,23 @@ export class LiveClient {
   private silent: { ctx: AudioContext; track: MediaStreamTrack } | null = null;
   private video: MediaStreamTrack | null = null;
   private mixer: VideoMixer | null = null;
+  /** P2: password manager windows, as fractions of the shared frame (desktop shares only). */
+  private masks: { x: number; y: number; w: number; h: number }[] = [];
+
+  setMasks(rects: { x: number; y: number; w: number; h: number }[]): void {
+    this.masks = rects;
+    this.mixer?.setMasks(this.shareKind === "screen" ? rects : []);
+  }
+
+  /** For the e2e test: RGB of the outgoing frame at a point of the source (fractions), or null. */
+  framePixel(fx: number, fy: number): number[] | null {
+    return this.mixer?.pixelAt(fx, fy) ?? null;
+  }
+
+  /** For the e2e test: how many black boxes the outgoing frames carry now. */
+  get maskCount(): number {
+    return this.mixer?.maskCount ?? 0;
+  }
   private shareKind: ShareKind = "none";
   private audioEl: HTMLAudioElement;
   private closing = false;
@@ -220,6 +237,7 @@ export class LiveClient {
       };
     }
     await this.mixer.setSource(track);
+    this.mixer.setMasks(kind === "screen" ? this.masks : []);
     if (this.videoSender!.track !== this.mixer.track) {
       await this.videoSender!.replaceTrack(this.mixer.track);
       // Screens carry small text: keep resolution and drop frame rate under constrained bandwidth
@@ -264,7 +282,10 @@ export class LiveClient {
       const c = document.createElement("canvas");
       c.width = Math.round((v.videoWidth || 1280) * scale);
       c.height = Math.round((v.videoHeight || 720) * scale);
-      c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
+      const g = c.getContext("2d")!;
+      g.drawImage(v, 0, 0, c.width, c.height);
+      g.fillStyle = "#000";
+      for (const m of this.shareKind === "screen" ? this.masks : []) g.fillRect(m.x * c.width, m.y * c.height, m.w * c.width, m.h * c.height);
       return c.toDataURL("image/jpeg", 0.85);
     } catch {
       return null;

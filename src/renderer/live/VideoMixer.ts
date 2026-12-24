@@ -15,6 +15,8 @@ export class VideoMixer {
   private lastProbe = 0;
   private darkSince = 0;
   private black = false;
+  /** P2: fractions of the source frame drawn black (password manager windows). */
+  private masks: { x: number; y: number; w: number; h: number }[] = [];
   /** Called when the drawn source turns (and stays ~3 s) black, or recovers. */
   onBlackChange: ((black: boolean) => void) | null = null;
 
@@ -51,6 +53,25 @@ export class VideoMixer {
     this.draw();
   }
 
+  setMasks(rects: { x: number; y: number; w: number; h: number }[]): void {
+    this.masks = rects;
+    this.draw();
+  }
+
+  /** RGB of the drawn frame at a point of the source (fractions of the source), or null when nothing is drawn. */
+  pixelAt(fx: number, fy: number): number[] | null {
+    const v = this.video;
+    if (!this.source || !v.videoWidth) return null;
+    const scale = Math.min(this.width / v.videoWidth, this.height / v.videoHeight);
+    const w = v.videoWidth * scale, h = v.videoHeight * scale;
+    const d = this.ctx.getImageData(Math.round((this.width - w) / 2 + fx * w), Math.round((this.height - h) / 2 + fy * h), 1, 1).data;
+    return [d[0]!, d[1]!, d[2]!];
+  }
+
+  get maskCount(): number {
+    return this.masks.length;
+  }
+
   /** Stop drawing; the caller detaches the output track from the sender so no frames are sent. */
   clear(): void {
     this.source = null;
@@ -75,8 +96,11 @@ export class VideoMixer {
     const scale = Math.min(this.width / v.videoWidth, this.height / v.videoHeight);
     const w = v.videoWidth * scale;
     const h = v.videoHeight * scale;
-    this.ctx.drawImage(v, (this.width - w) / 2, (this.height - h) / 2, w, h);
+    const ox = (this.width - w) / 2, oy = (this.height - h) / 2;
+    this.ctx.drawImage(v, ox, oy, w, h);
     this.checkBlack(v);
+    this.ctx.fillStyle = "#000";
+    for (const m of this.masks) this.ctx.fillRect(ox + m.x * w, oy + m.y * h, m.w * w, m.h * h);
   }
 
   /** Sample the source about once a second; macOS hands back black frames for windows it cannot

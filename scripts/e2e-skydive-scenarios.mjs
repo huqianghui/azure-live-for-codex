@@ -13,6 +13,9 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, 
 import { snapshotDesktop } from "./lib/desktop.mjs";
 import os from "node:os";
 import path from "node:path";
+import { deleteTestThreadsOnExit } from "./lib/codex-threads.mjs";
+// Codex threads this run creates are deleted when it ends (owner: delete, not only archive).
+await deleteTestThreadsOnExit();
 
 const ROUNDS = Number(process.argv[2] ?? 5);
 const GROUPS = (process.argv[3] ?? "calc,settings,finder,web,textedit,route").split(",");
@@ -59,6 +62,14 @@ async function evaluate(expr) {
   const msg = await new Promise((r) => ws.addEventListener("message", (m) => { const j = JSON.parse(m.data); if (j.id === 1) r(j); }));
   ws.close();
   return msg.result.result.value;
+}
+async function evaluateCapsule(expr) {
+  const pages = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+  const ws = new WebSocket(pages.find((p) => p.url.includes("#capsule")).webSocketDebuggerUrl);
+  await new Promise((r) => ws.addEventListener("open", r, { once: true }));
+  ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: expr, awaitPromise: true } }));
+  await new Promise((r) => ws.addEventListener("message", (m) => { if (JSON.parse(m.data).id === 1) r(); }));
+  ws.close();
 }
 const winTitle = (proc) => osa(`tell application "System Events" to tell process "${proc}" to get name of front window`);
 const calc = () => osa('tell application "System Events" to tell process "Calculator" to get value of static text 1 of scroll area 2 of group 1 of group 1 of splitter group 1 of group 1 of window 1');
@@ -121,7 +132,8 @@ spawn("open", ["-n", appPath, "--args", `--remote-debugging-port=${PORT}`, `--al
 let s;
 for (let i = 0; i < 60; i++) { await sleep(500); try { s = await evaluate("window.azureLive.getState()"); if (s.codex.status === "ready") break; } catch {} }
 const before = s.settings;
-await evaluate(`window.azureLive.saveSettings({ skydiveRoute: "auto", skydiveRealtimeModel: "gpt-realtime-2.1", skydiveDirectClick: true, skydiveMouseTakeover: false })`);
+// Drive mode: the mode these scenarios were measured in before act modes existed (rte-3 needs GPT-Live pointing).
+await evaluate(`window.azureLive.saveSettings({ skydiveRoute: "auto", skydiveRealtimeModel: "gpt-realtime-2.1", skydiveDirectClick: true, skydiveMouseTakeover: false, skydiveActMode: "drive" })`);
 writeFileSync(out, "");
 const tally = {};
 try {
@@ -135,10 +147,15 @@ try {
       const mark = statSync(logFile).size;
       const t0 = Date.now();
       await evaluate(`window.azureLive.submitText(${JSON.stringify(sc.say)})`);
-      let route = null, act = null;
+      let route = null, act = null, confirmed = false;
       for (let i = 0; i < 60 && !(route && (route.decision !== "click" || act)); i++) {
         await sleep(250);
         for (const l of routeLines(mark)) { const j = parse(l); if (l.includes(" skydive.route ")) route ??= j; else act ??= { ...j, refused: l.includes("refused") }; }
+        // Steps that cannot be undone ("提交订单") wait for the user since 0.2.3.0: confirm like the user would.
+        if (!confirmed && route?.decision === "click" && !act && (await evaluate("window.azureLive.getState()")).skydive.confirm) {
+          confirmed = true;
+          await evaluateCapsule("window.azureLive.skydive('confirm')");
+        }
       }
       const st = await evaluate("window.azureLive.getState()");
       const codexTask = st.task && (st.task.status === "running" || st.task.status === "preparing");
@@ -148,17 +165,17 @@ try {
       let ok;
       if (sc.kind === "click") ok = got === "click" && act?.ok === true && act?.changed !== false && Boolean(sc.check());
       else ok = got === sc.kind || (sc.accept ?? []).includes(got);
-      const rec = { id: sc.id, round: rnd, want: sc.kind, got, input: route?.input, decideMs: route?.decideMs, actOk: act?.ok, changed: act?.changed, totalMs: act?.totalMs, steps: act?.steps, wallMs: Date.now() - t0, ok };
+      const rec = { id: sc.id, round: rnd, want: sc.kind, got, confirmed, input: route?.input, decideMs: route?.decideMs, actOk: act?.ok, changed: act?.changed, totalMs: act?.totalMs, steps: act?.steps, wallMs: Date.now() - t0, ok };
       appendFileSync(out, JSON.stringify(rec) + "\n");
       (tally[sc.id] ??= []).push(ok ? 1 : 0);
-      console.log(`r${rnd} ${sc.id} ok=${ok} got=${got} decide=${route?.decideMs ?? "-"} total=${act?.totalMs ?? "-"} changed=${act?.changed ?? "-"}`);
+      console.log(`r${rnd} ${sc.id} ok=${ok} got=${got}${confirmed ? " (confirmed)" : ""} decide=${route?.decideMs ?? "-"} total=${act?.totalMs ?? "-"} changed=${act?.changed ?? "-"}`);
       if (sc.group === "web") closeTestTab(); // one test tab at a time, never a pile
     }
   }
 } finally {
   await evaluate("window.azureLive.skydive('stop')").catch(() => undefined);
   await sleep(2500);
-  await evaluate(`window.azureLive.saveSettings(${JSON.stringify({ skydiveRoute: before.skydiveRoute, skydiveRealtimeModel: before.skydiveRealtimeModel, skydiveDirectClick: before.skydiveDirectClick, skydiveMouseTakeover: before.skydiveMouseTakeover })})`).catch(() => undefined);
+  await evaluate(`window.azureLive.saveSettings(${JSON.stringify({ skydiveRoute: before.skydiveRoute, skydiveRealtimeModel: before.skydiveRealtimeModel, skydiveDirectClick: before.skydiveDirectClick, skydiveMouseTakeover: before.skydiveMouseTakeover, skydiveActMode: before.skydiveActMode ?? "background" })})`).catch(() => undefined);
   osa('quit app "Azure Live for Codex"');
   web?.kill();
   closeTestTab();

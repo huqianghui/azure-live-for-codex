@@ -24,3 +24,11 @@ Codex · **H** still needs the owner's hands-on / listening check. Details: [`VE
 | R18 | Cleanup rule: the executor closes apps it opened only as a means; the app closes leftovers at the end of Skydive (opened during a Codex step and touched by its tool calls, not kept) | 0.2.2.0 | M; installed app `e2e-skydive-cleanup` 5/5 |
 | R19 | Typed Skydive requests through silent acting; post-action change check; direct clicks only into the app in use | 0.2.2.0 | M; installed app `e2e-skydive-scenarios` 147/150; target-app click guard: **real-machine check pending** |
 | R17 | Silent acting by gpt-realtime on accessibility names (press / type / key), realtime model setting + connection test, turn-end routing, works without Codex warm-up | 0.2.1.0 | M; A: S11 309/310; installed app `e2e-skydive-act` 10/10 × 4 (2.1 ×3, 2.1-mini ×1). Not yet: post-action state check, typed requests, 31-scenario rerun through the app |
+| R20 | Act modes: background (default), drive, dry run, guide; route() narrows by mode; Codex held in dry run / guide | 0.2.3.0 | M; installed app + test app `e2e-skydive-modes` (A) |
+| R21 | Confirmation for steps / requests that cannot be undone (capsule 执行 / 取消, spoken 确认 / 取消, 30 s → cancelled) | 0.2.3.0 | M; A (test app: 发送 confirmed, 删除 cancelled); **H** look of the bar |
+| R22 | Password safety: password fields marked and never typed into; password requests refused before routing; typed text not logged | 0.2.3.0 | M; helper + A (test app) |
+| R23 | Pre-press re-check of each element, list-of-another-app refusal, replace typing, return submits single-line fields | 0.2.3.0 | M; helper (test app) + A |
+| R24 | Esc twice stops steps, confirmation, speech, Codex task; drive mode stops on user input | 0.2.3.0 | M; A: real Esc ×2 in the installed app (test app in front); drive takeover (test app) 17/17 ×2 |
+| R25 | Instant commands (no model) incl. opening apps by Chinese name, background open keeps the app as target | 0.2.3.0 | M; helper (test app) + A (打开 / 往下滚) |
+| R26 | Guide overlay (click-through, numbered marks) | 0.2.3.0 | M; A (marks in the overlay DOM); **H** look |
+| R27 | Per-app notes; password manager windows masked in desktop frames and keyframes; "what goes to Azure"; `skydive.timing` + report | 0.2.3.0 | Notes: M only · Masks: M + A (pixel of the outgoing frame) · Timing: report run on real logs |

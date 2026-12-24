@@ -6,6 +6,9 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { deleteTestThreadsOnExit } from "./lib/codex-threads.mjs";
+// Codex threads this run creates are deleted when it ends (owner: delete, not only archive).
+await deleteTestThreadsOnExit();
 
 const app = process.argv[2] ?? "/Applications/Azure Live for Codex.app";
 const PORT = 9333;

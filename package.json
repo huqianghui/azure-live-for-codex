@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "electron-forge start",
     "build:native": "mkdir -p build/native && swiftc -O native/alc-input.swift -o build/native/alc-input",
+    "build:fixture": "mkdir -p build/native && swiftc -O native/alc-fixture.swift -o build/native/alc-fixture",
     "package": "npm run build:native && electron-forge package",
     "make": "npm run build:native && electron-forge make && bash scripts/make-dmg.sh",
     "typecheck": "tsc --noEmit -p tsconfig.json",

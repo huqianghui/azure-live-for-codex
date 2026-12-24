@@ -9,3 +9,6 @@
 4. [`../../SPEC.md`](../../SPEC.md) — authoritative spec.
 5. [`live-direct-action.md`](live-direct-action.md) — owner requirements for the fast Skydive path
    (2026-12-22), the catalogue of direct-action test cases with status, and what to implement.
+6. [`skydive-safety-and-modes.md`](skydive-safety-and-modes.md) — features borrowed from freefall (2026-12-24):
+   safety gates, act modes (background / drive / dry-run / guide), emergency stop, instant commands,
+   the `alc-fixture` test app; dependency order and acceptance tests.

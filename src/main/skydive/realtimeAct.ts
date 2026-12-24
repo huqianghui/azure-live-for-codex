@@ -5,9 +5,18 @@
 // The session is opened as soon as the user starts speaking (prepare), so the connection time hides
 // behind the speech; the request is sent when the utterance has settled (ask).
 
+import { notesLine } from "../../shared/notes";
+
 export interface AxElement {
   name: string;
   role: string;
+  /** A password field: nothing is typed into it. */
+  secure?: boolean;
+  /** Global screen points (top-left origin), for guide mode. */
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
 }
 
 export interface AxList {
@@ -15,6 +24,10 @@ export interface AxList {
   pid: number;
   window: string;
   focusedEditable: boolean;
+  /** The focus is in a password field. */
+  focusedSecure?: boolean;
+  /** The user's notes for this app (N1), added to the instructions. */
+  notes?: string[];
   elements: AxElement[];
 }
 
@@ -27,12 +40,14 @@ export function realtimeUrl(baseUrl: string, deployment: string): string {
 export function actInstructions(list: AxList): string {
   return (
     `你是桌面操作助手，正在帮用户操作 macOS 上的「${list.app}」（当前窗口：${list.window || "无标题"}）。` +
-    `界面上能直接操作的元素：${list.elements.map((e) => `「${e.name}」(${e.role.replace(/^AX/, "")})`).join(" ")}。` +
+    `界面上能直接操作的元素：${list.elements.map((e) => `「${e.name}」(${e.secure ? "密码框" : e.role.replace(/^AX/, "")})`).join(" ")}。` +
     "根据用户的话调用一个工具：能用名单里的元素完整做完，就用 act 按顺序给出步骤（press 只填书名号「」里的文字，原样照抄，不带括号里的类型；输入文字用 type）；" +
+    "要在输入框里写字：先 press 这个输入框，再 type；要把输入框的内容改成别的（“改成”“换成”“填成”），type 时加 replace: true。只 press 输入框而不 type，不算做完；" +
     "名单里的元素只能做完一部分（例如要拖动滑块、但名单里没有滑块），不要只做一半；" +
     "用户要调节或修改某个值（亮度、音量、大小、时间等）、而名单里没有能直接改它的控件时，即使能先打开对应的页面，也不要用 act，用 handoff；" +
     "要操作的东西不在名单里、但看画面能找到，用 point_visually；需要读文件、跑命令、跨应用或要先判断再操作，用 handoff；" +
-    "不是操作请求（提问、闲聊），用 not_an_action。不要输出文字。"
+    "不是操作请求（提问、闲聊），用 not_an_action。不要输出文字。" +
+    (list.notes?.length ? notesLine(list.app, list.notes) : "")
   );
 }
 

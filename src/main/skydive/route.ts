@@ -10,6 +10,9 @@
 //   answer      not an action: GPT-Live just answers
 //
 // Spike data behind the order of preference: docs/MODEL-CHOICE.md (S8, S9, S10b, S10c).
+// The act mode (gate.ts) narrows this further: background has no GPT-Live pointing (it needs the real
+// pointer), guide never hands work to Codex (Codex would act).
+import { modeRules, type ActMode } from "./gate";
 
 export type RouteOption = "click" | "liveCoords" | "codex" | "answer";
 export type RouteSetting = "auto" | "live" | "codex";
@@ -31,6 +34,8 @@ export interface RouteInput {
   canAct: boolean;
   /** A gpt-realtime deployment is configured. */
   realtime: boolean;
+  /** Act mode; background when absent. */
+  mode?: ActMode;
 }
 
 export interface Route {
@@ -56,15 +61,19 @@ export function route(r: RouteInput): Route {
   });
 
   if (!r.skydive) return done(["answer", "codex"], "普通模式：Live 回答，需要本机操作时交给 Codex");
-  if (r.setting === "codex") return done(["codex"], "设置为总是交给 Codex");
+  if (r.setting === "codex" && r.mode !== "guide") return done(["codex"], "设置为总是交给 Codex");
 
+  // No mode given: the behaviour before act modes existed (drive), which the older tests describe.
+  const rules = modeRules(r.mode ?? "drive");
   const screen = r.sharing === "window" || r.sharing === "desktop";
   const axOk = (r.axElements !== null && r.axElements >= MIN_AX_ELEMENTS) || Boolean(r.axEditable);
-  const coords = r.canAct && screen;
+  const coords = r.canAct && screen && rules.liveCoords;
+  const codex = (o: RouteOption[]) => (r.mode === "guide" ? o.filter((x) => x !== "codex") : o);
 
+  if (r.mode === "guide" && r.setting === "codex") return done(["answer"], "引导模式不交给 Codex：Live 讲解");
   if (r.setting === "auto" && r.realtime && r.canAct && axOk) {
     // Named elements: gpt-realtime picks silently. Unnamed visible targets can still go to GPT-Live.
-    const allowed: RouteOption[] = coords ? ["click", "liveCoords", "codex", "answer"] : ["click", "codex", "answer"];
+    const allowed: RouteOption[] = codex(coords ? ["click", "liveCoords", "codex", "answer"] : ["click", "codex", "answer"]);
     const why = r.axElements !== null && r.axElements >= MIN_AX_ELEMENTS ? "当前应用有辅助功能名单：静默操作" : "焦点在可输入的位置：静默输入";
     return done(allowed, why, "realtime");
   }
@@ -73,12 +82,14 @@ export function route(r: RouteInput): Route {
       r.setting === "live" ? "设置为由 Live 念坐标"
       : !r.realtime ? "未配置 gpt-realtime：由 Live 念坐标"
       : "当前应用没有可用的辅助功能名单：由 Live 念坐标";
-    return done(["liveCoords", "codex", "answer"], why);
+    return done(codex(["liveCoords", "codex", "answer"]), why);
   }
   const why =
     !r.canAct ? "快速点击未开启或没有辅助功能权限：交给 Codex"
+    : screen && !rules.liveCoords ? `${rules.label}模式不动真实指针：交给 Codex`
     : r.sharing === "camera" ? "共享的是摄像头，不是屏幕：交给 Codex"
     : "没有共享屏幕，也没有辅助功能名单：交给 Codex";
+  if (r.mode === "guide") return done(["answer"], "引导模式：没有可指的元素，由 Live 讲解");
   return done(["codex", "answer"], why);
 }
 
@@ -100,6 +111,7 @@ const TOOL: Record<Exclude<RouteOption, "answer">, object> = {
             properties: {
               press: { type: "string", description: "要按下的元素名，必须取自名单" },
               type: { type: "string", description: "要输入的文字" },
+              replace: { type: "boolean", description: "和 type 一起用：true 表示先清空输入框原有内容再输入（“改成”“换成”）" },
               key: { type: "string", enum: ["return", "tab", "escape"] },
             },
           },
@@ -134,7 +146,10 @@ export function realtimeTools(rt: Route): object[] {
   return rt.allowed.map((o) => (o === "answer" ? ANSWER_TOOL : TOOL[o]));
 }
 
-export type Step = { press: string } | { type: string } | { key: "return" | "tab" | "escape" };
+export type ScrollDir = "up" | "down" | "left" | "right";
+/** One step for the helper's axact. The model may only produce press / type / return-tab-escape; the
+ *  instant commands (instant.ts) add keys with modifiers and scrolling. */
+export type Step = { press: string } | { type: string; replace?: boolean } | { key: string; mods?: string[] } | { scroll: ScrollDir; amount?: number };
 
 export type RealtimeDecision =
   | { kind: "click"; steps: Step[] }
@@ -159,7 +174,7 @@ export function decide(rt: Route, call: { name: string; arguments: string }): Re
     const steps: Step[] = [];
     for (const x of raw) {
       if (typeof x?.press === "string" && x.press) steps.push({ press: x.press });
-      else if (typeof x?.type === "string" && x.type) steps.push({ type: x.type });
+      else if (typeof x?.type === "string" && x.type) steps.push(x.replace === true ? { type: x.type, replace: true } : { type: x.type });
       else if (x?.key === "return" || x?.key === "tab" || x?.key === "escape") steps.push({ key: x.key });
       else return { kind: "invalid", why: "步骤格式不对" };
     }

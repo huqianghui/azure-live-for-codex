@@ -103,3 +103,18 @@ export function autoEffort(request: string, supported: string[]): string | null 
   else if (/看看|查一下|列出|版本|是什么|在哪/.test(t)) desired = "low";
   return clampEffort(desired, supported);
 }
+
+/** The transcript line when a Live session ends: plain words for the reasons people see, the code otherwise. */
+const END_REASONS: Record<string, string> = {
+  close_requested: "通话已结束",
+  user: "通话已结束",
+  app_quit: "应用退出，通话已结束",
+  restart: "通话已重新开始",
+  expired: "通话到时间了，已自动结束（一段时间没有声音，或到了单次通话的上限）",
+  closed: "通话已结束",
+  connection_lost: "网络断开，通话已结束",
+  create_failed: "通话没能建立",
+};
+export function sessionEndText(reason: string): string {
+  return END_REASONS[reason] ?? `通话已结束（原因：${reason}）`;
+}

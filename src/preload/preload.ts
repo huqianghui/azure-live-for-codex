@@ -36,6 +36,7 @@ const api: RendererApi = {
   skydive: (cmd, source) => ipcRenderer.invoke(IPC.skydive, cmd, source),
   createPreviewSession: (req) => ipcRenderer.invoke(IPC.previewSession, req),
   onUiCommand: (cb) => on(IPC.uiCommand, cb),
+  onOverlay: (cb) => on(IPC.overlay, cb),
 };
 
 contextBridge.exposeInMainWorld("azureLive", api);

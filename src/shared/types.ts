@@ -37,6 +37,25 @@ export interface Settings {
   skydiveRoute: "auto" | "live" | "codex";
   /** Azure deployment for silent acting (gpt-realtime family, text output); empty = off. */
   skydiveRealtimeModel: string;
+  /** How Skydive acts: background (default: the app in use stays in front, the pointer is not used), drive (real
+   *  pointer and keyboard, the app is brought to the front), dryRun (show the steps, do nothing), guide (point, never act). */
+  skydiveActMode: SkydiveActMode;
+  /** Per-app notes (app name → up to 5 notes), sent only while that app is being operated (src/shared/notes.ts). */
+  skydiveAppNotes: Record<string, string[]>;
+  /** Black out password manager windows in shared desktop frames and keyframes. */
+  maskPasswordApps: boolean;
+}
+
+export type SkydiveActMode = "background" | "drive" | "dryRun" | "guide";
+
+/** Guide mode: where to look, in points relative to the overlay's display (top-left origin). */
+export interface OverlayMark {
+  kind: "box" | "point";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  label: string;
 }
 
 export interface VoiceOption {
@@ -198,6 +217,8 @@ export interface SkydiveState {
   leaseHolder: string | null;
   /** Fast channel state: "on", or why it is off. */
   directClick?: "on" | "needs-permission" | "off" | "unavailable";
+  /** Steps that cannot be undone, waiting for the user's yes (capsule buttons or a spoken 确认 / 取消). */
+  confirm?: { text: string; expiresAt: number } | null;
 }
 
 export interface AppState {
@@ -278,13 +299,21 @@ export interface RendererApi {
   onShortcut(cb: (name: "toggleVoice") => void): () => void;
   /** Skydive: enter / leave; the main window renderer also receives UI commands from the capsule. */
   /** `source` says who asked (logged), e.g. "capsule-esc"; a stop with no source came from a script or IPC. */
-  skydive(cmd: "start" | "stop" | "toggleMic" | "showMain", source?: string): Promise<void>;
+  skydive(cmd: "start" | "stop" | "toggleMic" | "showMain" | "confirm" | "cancelConfirm", source?: string): Promise<void>;
   /** Voice preview: a short audio-only session in `voice` that greets once. */
   createPreviewSession(req: { sdp: string; voice: string }): Promise<CreateSessionResult>;
   onUiCommand(cb: (cmd: UiCommand) => void): () => void;
+  /** Guide mode's on-screen marks (overlay window only). */
+  onOverlay(cb: (marks: OverlayMark[]) => void): () => void;
 }
 
-export type UiCommand = { type: "startVoice"; shareDesktop: boolean } | { type: "endVoice" } | { type: "toggleMic" } | { type: "interrupt" };
+export type UiCommand =
+  | { type: "startVoice"; shareDesktop: boolean }
+  | { type: "endVoice" }
+  | { type: "toggleMic" }
+  | { type: "interrupt" }
+  /** P2: black boxes over password manager windows, as fractions of the shared frame. */
+  | { type: "masks"; rects: { x: number; y: number; w: number; h: number }[] };
 
 export const IPC = {
   getState: "app:getState",
@@ -314,4 +343,5 @@ export const IPC = {
   skydive: "skydive:command",
   previewSession: "live:previewSession",
   uiCommand: "ui:command",
+  overlay: "overlay:marks",
 } as const;

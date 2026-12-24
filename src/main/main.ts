@@ -15,11 +15,17 @@ import { DesktopLease, scriptRunner } from "./skydive/lease";
 import { SkydiveController, warmupSucceeded } from "./skydive/controller";
 import { DIRECT_CLICK_INSTRUCTIONS, frameToScreen, parseClick } from "./skydive/directClick";
 import { InputExecutor } from "./skydive/inputExecutor";
+import { EscDetector, emergencyStop } from "./skydive/stopWatch";
 import { resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive/modelChoice";
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
 import { ActSession, checkDeployment, nodeWs, realtimeUrl, type AxList } from "./skydive/realtimeAct";
 import { AppLedger, type RunningApp } from "./skydive/cleanup";
-import { IPC, type UiCommand, type AppState, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
+import { assessRisk, confirmAnswer, modeRules, redactSteps, wantsPassword } from "./skydive/gate";
+import { parseInstant, type Instant, type LastScroll } from "./skydive/instant";
+import { guideMarks, guidePoint } from "./skydive/guide";
+import { formatNotes, notesFor, notesLine, parseNotes } from "../shared/notes";
+import { maskFractions, PASSWORD_APP_BUNDLES, PASSWORD_PROCESS_NAMES, sameMasks, type MaskRect } from "../shared/masks";
+import { IPC, type UiCommand, type AppState, type OverlayMark, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
 
 const DEFAULT_SETTINGS: Settings = {
   liveModel: "gpt-live-1.2",
@@ -39,6 +45,9 @@ const DEFAULT_SETTINGS: Settings = {
   skydiveRoute: "auto",
   skydiveRealtimeModel: "gpt-realtime-2.1",
   skydiveShortcut: "Control+Space",
+  skydiveActMode: "background",
+  skydiveAppNotes: {},
+  maskPasswordApps: true,
 };
 
 let win: BrowserWindow | null = null;
@@ -115,7 +124,7 @@ function pushState(): void {
     const snap = snapshot();
     win?.webContents.send(IPC.state, snap);
     capsule?.webContents.send(IPC.state, snap);
-    if (capsule && !capsule.isDestroyed()) capsule.setSize(CAPSULE_W, snap.approvals.length ? 196 : 76);
+    if (capsule && !capsule.isDestroyed()) capsule.setSize(CAPSULE_W, snap.approvals.length || snap.skydive.confirm ? 196 : 76);
     updateTray();
   }, 80);
 }
@@ -169,12 +178,22 @@ const bridge = new DelegationBridge({
   },
   captureKeyframe,
   resolveModelAndEffort,
-  promptOverride: (request) => (skydive.state.active && skydive.state.threadId ? skydive.stepPrompt(request) : null),
+  promptOverride: (request) => {
+    if (!skydive.state.active || !skydive.state.threadId) return null;
+    const app = bgTarget?.app ?? axList?.app ?? null;
+    const line = app ? notesLine(app, notesFor(state.settings.skydiveAppNotes, app)) : "";
+    return skydive.stepPrompt(request) + (line ? `\n${line}` : "");
+  },
   // Silent acting answers within ~1 s of the settled utterance; GPT-Live pointing needs ~2 s to speak.
   autoRouteDelayMs: () => (skydiveRoute("voice").chooser === "realtime" ? 0 : directClickOn() ? 3200 : 700),
   intercept: (text, input) => actSilently(text, input),
   reclaimAnswered: () => reclaimAnswered(),
   autoRouteAtTurnEnd: () => skydiveRoute("voice").chooser === "realtime",
+  holdTask: () => {
+    if (!skydive.state.active || modeRules(actMode()).codex) return null;
+    log("skydive.hold", { mode: actMode() });
+    return actMode() === "guide" ? "引导模式下不交给 Codex 执行；要执行的话，换成后台或前台模式再说一遍。" : "演练模式：这个请求会交给 Codex 处理，这次没有执行。";
+  },
   onUserSpeech: () => prepareAct(),
   // Silent acting needs no Codex thread: route as soon as Skydive is on (the warm-up takes ~10 s).
   autoRoute: () => skydive.state.active && skydive.state.phase !== "blocked" && skydive.state.phase !== "error" && (Boolean(skydive.state.threadId) || skydiveRoute("voice").chooser === "realtime"),
@@ -192,12 +211,44 @@ const bridge = new DelegationBridge({
 const CAPSULE_W = 540;
 const executor = new InputExecutor(app.isPackaged ? path.join(process.resourcesPath, "alc-input") : path.join(app.getAppPath(), "build", "native", "alc-input"));
 let executorTrusted = false;
+const escDetector = new EscDetector();
+let watchStartedFor = -1;
+executor.onEvent((ev) => {
+  if (ev.event === "esc" && skydive.state.active && escDetector.press(Date.now())) void stopEverything("esc-twice");
+});
+
+/** E1: Esc twice — the running steps, a pending confirmation, GPT-Live's speech and the Codex task stop; Skydive stays on. */
+async function stopEverything(source: string): Promise<void> {
+  log("skydive.emergencyStop", { source });
+  await emergencyStop({
+    stopSteps: () => executor.post({ op: "stopnow" }),
+    cancelConfirm: () => clearConfirm("emergency stop"),
+    interruptSpeech: () => uiCommand({ type: "interrupt" }),
+    cancelTask: async () => {
+      const t = bridge.task;
+      if (t && (t.status === "running" || t.status === "preparing")) await bridge.cancelTask();
+    },
+    report: (m) => skydive.acting(m),
+  });
+}
+
+function startStopWatch(): void {
+  if (watchStartedFor === executor.spawns && executor.spawns > 0) return;
+  void executor.send({ op: "watch" }).then((r) => {
+    watchStartedFor = executor.spawns;
+    log("skydive.watch", { watching: Boolean(r?.watching) });
+  });
+}
 /** Live's spoken text since the user last spoke (the fast channel looks for "点击 x, y" in it). */
 let liveSaid = "";
 let clickedThisTurn = false;
 
+function actMode() {
+  return state.settings.skydiveActMode ?? "background";
+}
+
 function directClickOn(): boolean {
-  return skydive.state.active && state.settings.skydiveDirectClick && executorTrusted && bridge.shareState.kind === "screen";
+  return skydive.state.active && state.settings.skydiveDirectClick && executorTrusted && bridge.shareState.kind === "screen" && modeRules(actMode()).liveCoords;
 }
 
 // ---- Skydive silent acting (gpt-realtime + accessibility list), docs/MODEL-CHOICE.md §5–7 ----------
@@ -263,6 +314,7 @@ function skydiveRoute(input: "voice" | "text"): Route {
     setting: state.settings.skydiveRoute,
     canAct: state.settings.skydiveDirectClick && executorTrusted,
     realtime: realtimeReady(),
+    mode: actMode(),
   });
 }
 
@@ -281,8 +333,10 @@ async function refreshAxList(fresh = false): Promise<void> {
   axInFlight = true;
   axRefreshing = (async () => {
     try {
-      const r = await executor.send({ op: "axlist", skipPid: process.pid }, 8000);
-      if (r.ok && (fresh || !axBusy)) axList = { app: String(r.app), pid: Number(r.pid), window: String(r.window ?? ""), focusedEditable: Boolean(r.focusedEditable), elements: Array.isArray(r.elements) ? r.elements : [] };
+      const bg = bgTarget;
+      const r = await executor.send({ op: "axlist", skipPid: process.pid, ...(bg ? { prefer: bg.pid, frontWas: bg.frontWas } : {}) }, 8000);
+      if (bg && r.ok && Number(r.pid) !== bg.pid) bgTarget = null; // the user switched apps: the front app is the target again
+      if (r.ok && (fresh || !axBusy)) axList = { app: String(r.app), pid: Number(r.pid), window: String(r.window ?? ""), focusedEditable: Boolean(r.focusedEditable), focusedSecure: Boolean(r.focusedSecure), elements: Array.isArray(r.elements) ? r.elements : [] };
     } finally {
       axInFlight = false;
       axRefreshing = null;
@@ -299,6 +353,9 @@ function startAxWatch(): void {
 
 function stopAxWatch(): void {
   answered = [];
+  bgTarget = null;
+  lastScroll = null;
+  clearConfirm();
   if (axTimer) clearInterval(axTimer);
   axTimer = null;
   axList = null;
@@ -309,7 +366,9 @@ function stopAxWatch(): void {
 }
 
 function newActSession(list: AxList, rt: Route): ActSession {
-  return new ActSession(nodeWs(realtimeUrl(codexCfg!.baseUrl!, state.settings.skydiveRealtimeModel), apiKey!), list, realtimeTools(rt));
+  const notes = notesFor(state.settings.skydiveAppNotes, list.app);
+  if (notes.length) log("skydive.notes", { app: list.app, count: notes.length });
+  return new ActSession(nodeWs(realtimeUrl(codexCfg!.baseUrl!, state.settings.skydiveRealtimeModel), apiKey!), { ...list, notes }, realtimeTools(rt));
 }
 
 /** The user started speaking: open the realtime session now, so the connection is ready when they stop. */
@@ -328,12 +387,250 @@ function prepareAct(): void {
   prepared = { session: newActSession(axList, rt), list: axList, rt, at: Date.now() };
 }
 
+const KEY_ZH: Record<string, string> = { return: "回车", tab: "Tab", escape: "Esc", "=": "=", "-": "-" };
+const DIR_ZH: Record<string, string> = { up: "上", down: "下", left: "左", right: "右" };
 function describeSteps(steps: Step[]): string {
-  return steps.map((s) => ("press" in s ? s.press : "type" in s ? `输入“${s.type}”` : s.key === "return" ? "回车" : s.key)).join("、");
+  return steps
+    .map((s) =>
+      "press" in s ? `按下「${s.press}」`
+      : "type" in s ? (s.replace ? `改成“${s.type}”` : `输入“${s.type}”`)
+      : "scroll" in s ? `向${DIR_ZH[s.scroll] ?? s.scroll}滚动`
+      : [...(s.mods ?? []), KEY_ZH[s.key] ?? s.key].join("+"),
+    )
+    .join("、");
+}
+
+// ---- S4: steps that cannot be undone wait for the user's yes ------------------------------------
+
+const CONFIRM_MS = 30000;
+let pendingConfirm: { steps: Step[]; list: AxList; text: string; timer: NodeJS.Timeout } | null = null;
+
+function clearConfirm(why?: string): void {
+  if (!pendingConfirm) return;
+  clearTimeout(pendingConfirm.timer);
+  if (why) log("skydive.confirm.end", { why });
+  pendingConfirm = null;
+  axBusy = false;
+  skydive.setConfirm(null);
+}
+
+function askConfirm(steps: Step[], list: AxList, text: string, reasons: string[]): void {
+  clearConfirm("replaced");
+  const desc = `在「${list.app}」里${describeSteps(steps)}`;
+  const timer = setTimeout(() => {
+    clearConfirm("timeout");
+    skydive.acting("没有等到确认，已取消");
+  }, CONFIRM_MS);
+  pendingConfirm = { steps, list, text, timer };
+  axBusy = true; // keep the list the steps refer to
+  log("skydive.confirm.ask", { reasons, steps: redactSteps(steps), app: list.app });
+  skydive.setConfirm({ text: desc, expiresAt: Date.now() + CONFIRM_MS });
+  skydive.acting(`等你确认：${desc}`);
+  bridge.instruct(`这一步做了就撤不回：${desc}。用一句话问用户要不要执行（说“确认”就执行，说“取消”就放弃），用户确认前不要说已经完成。不要播报这条说明。`);
+}
+
+/** The capsule's 执行 / 取消, or a spoken answer. */
+async function answerConfirm(yes: boolean, source: string): Promise<boolean> {
+  const p = pendingConfirm;
+  if (!p) return false;
+  clearConfirm(yes ? `yes (${source})` : `no (${source})`);
+  if (!yes) {
+    skydive.acting("已取消");
+    bridge.instruct("用户取消了这一步，应用没有执行。用一句很短的话确认已取消。不要播报这条说明。");
+    return true;
+  }
+  return performSteps(p.steps, p.list, Date.now(), { path: "confirmed" });
+}
+
+// ---- I1: instant commands (no model) ------------------------------------------------------------
+
+let lastScroll: LastScroll | null = null;
+/** An app opened in the background: the target of the next requests until the user switches apps. */
+let bgTarget: { pid: number; app: string; frontWas: number } | null = null;
+
+/** null: not an instant command after all (e.g. "打开蓝牙设置" names no app) — route it as usual. */
+async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boolean | null> {
+  const t0 = Date.now();
+  prepared?.session.close();
+  prepared = null;
+  const mode = actMode();
+  const rules = modeRules(mode);
+  log("skydive.instant", { kind: inst.kind, label: inst.label, mode });
+  if (inst.kind === "open") {
+    if (!rules.acts) {
+      skydive.acting(`${rules.label}：会${inst.label}`);
+      bridge.instruct(`${rules.label}模式：应用没有执行。用一句很短的话告诉用户，如果执行会${inst.label}。不要播报这条说明。`);
+      return true;
+    }
+    if (!axList) await refreshAxList(true);
+    const frontWas = axList?.pid ?? 0;
+    const r = await executor.send({ op: "open", name: inst.name, activate: rules.activate }, 12000);
+    log("skydive.instant.open", { ok: r.ok, app: r.app, error: r.error, ms: Date.now() - t0 });
+    if (!r.ok) return null; // no app by that name ("打开蓝牙设置", "打开帮助中心"): silent acting / Codex as usual
+    if (!rules.activate) bgTarget = { pid: Number(r.pid), app: String(r.app), frontWas };
+    skydive.acting(`已打开「${r.app}」${rules.activate ? "" : "（在后台）"}`);
+    bridge.instruct(`应用已经打开了「${r.app}」${rules.activate ? "" : "，放在后台，没有切到前台；接下来的操作都在它里面做，直到用户切换应用"}。只用一句很短的话确认。不要播报这条说明。`);
+    void refreshAxList(true);
+    return true;
+  }
+  if (input === "text" || !axList) await refreshAxList(true);
+  if (!axList) return false;
+  if (inst.scroll) lastScroll = { ...inst.scroll, at: Date.now() };
+  return performSteps(inst.steps, axList, t0, { requireChange: false, path: "instant" });
+}
+
+/** Do (or, in dry run / guide, only show) checked steps. true = handled here, false = hand to Codex.
+ *  requireChange false: keys such as zoom change nothing the accessibility check can see. */
+async function performSteps(steps: Step[], list: AxList, t0: number, opts: { requireChange?: boolean; path?: string } = {}): Promise<boolean> {
+  const mode = actMode();
+  const rules = modeRules(mode);
+  const desc = describeSteps(steps);
+  if (!rules.acts) {
+    log("skydive.act.preview", { mode, steps: redactSteps(steps), app: list.app });
+    if (mode === "guide") {
+      showGuide(steps, list);
+      skydive.acting(`引导：${desc}`);
+      bridge.instruct(`引导模式：应用不会替用户操作。用一两句话告诉用户在「${list.app}」里怎么做：${desc}；屏幕上已经标出了要点的位置。不要播报这条说明。`);
+    } else {
+      skydive.acting(`演练：会${desc}`);
+      bridge.instruct(`演练模式：应用没有执行任何操作。用一句很短的话告诉用户，如果执行，会在「${list.app}」里${desc}。不要播报这条说明。`);
+    }
+    return true;
+  }
+  const tAct = Date.now();
+  const x = await executor.send({ op: "axact", steps, activate: rules.activate, pid: list.pid, verify: opts.requireChange !== false }, 15000);
+  // C1: where the time went (scripts/timing-report.mjs). speech→request is sinceLastWordMs − totalMs.
+  log("skydive.timing", { path: opts.path ?? "click", mode, routeMs: tAct - t0, actMs: x.actMs ?? null, verifyMs: x.verifyMs ?? null, totalMs: Date.now() - t0, sinceLastWordMs: Date.now() - lastWordAt, ok: Boolean(x.ok) });
+  log("skydive.act", { mode, steps: redactSteps(steps), ok: x.ok, done: x.done, changed: x.changed, error: x.error, refused: x.refused, totalMs: Date.now() - t0, sinceLastWordMs: Date.now() - lastWordAt });
+  if (x.refused === "secure") {
+    skydive.acting("不往密码框里输入");
+    bridge.instruct("焦点在密码框里。应用不替用户输入密码，请用户自己输入。用一句话告诉用户。不要播报这条说明。");
+    return true;
+  }
+  if (x.refused === "stopped" || x.refused === "user") {
+    const why = x.refused === "user" ? "你动了鼠标或键盘，已停下" : "已停止";
+    skydive.acting(`${why}（做完 ${x.done ?? 0} 步）`);
+    bridge.instruct(`${why}，应用只做完了前 ${x.done ?? 0} 步，剩下的没有执行。用一句很短的话告诉用户。不要播报这条说明。`);
+    return true;
+  }
+  if (x.refused === "changed") {
+    skydive.acting("界面在操作前变了，没有执行");
+    bridge.instruct("界面在操作前变了，应用没有执行。用一句话请用户再说一遍。不要播报这条说明。");
+    return true;
+  }
+  if (!x.ok) {
+    skydive.acting(`静默操作没做完（${x.error}），交给后台处理`);
+    return false;
+  }
+  if (x.changed === false && opts.requireChange !== false) {
+    // Every step "succeeded" but the window looks exactly the same: do not claim it was done.
+    skydive.acting("操作执行了，但界面没有变化，交给后台处理");
+    return false;
+  }
+  skydive.acting(`静默操作：${desc}`);
+  bridge.instruct(`应用已经替用户完成了：${desc}（在「${list.app}」里）。只用一句很短的话确认，不要复述步骤，不要说坐标。不要播报这条说明。`);
+  return true;
+}
+
+// ---- P2: password manager windows are blacked out of shared desktop frames -----------------------
+
+let sentMasks: MaskRect[] = [];
+let maskTimer: NodeJS.Timeout | null = null;
+const maskNames = [...PASSWORD_PROCESS_NAMES, ...(process.env.ALC_E2E_MASK_NAMES ?? "").split(",").filter(Boolean)];
+
+async function updateMasks(): Promise<void> {
+  let rects: MaskRect[] = [];
+  if (bridge.shareState.kind === "screen" && state.settings.maskPasswordApps && executor.available) {
+    const r = await executor.send({ op: "maskrects", bundles: PASSWORD_APP_BUNDLES, names: maskNames }, 3000).catch(() => null);
+    if (r?.ok && Array.isArray(r.rects)) rects = maskFractions(r.rects, screen.getPrimaryDisplay().bounds);
+  }
+  if (sameMasks(rects, sentMasks)) return;
+  sentMasks = rects;
+  log("share.masks", { count: rects.length });
+  uiCommand({ type: "masks", rects });
+}
+
+function startMaskWatch(): void {
+  if (!maskTimer) maskTimer = setInterval(() => void updateMasks(), 1000);
+}
+
+// ---- M3: guide overlay (click-through, never focused) -------------------------------------------
+
+let overlay: BrowserWindow | null = null;
+
+function overlayOn(display: Electron.Display): BrowserWindow {
+  if (!overlay || overlay.isDestroyed()) {
+    overlay = new BrowserWindow({
+      ...display.bounds,
+      frame: false,
+      transparent: true,
+      resizable: false,
+      movable: false,
+      focusable: false,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      hasShadow: false,
+      show: false,
+      fullscreenable: false,
+      webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
+    });
+    overlay.setIgnoreMouseEvents(true);
+    overlay.setAlwaysOnTop(true, "screen-saver");
+    overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    if (MAIN_WINDOW_VITE_DEV_SERVER_URL) void overlay.loadURL(`${MAIN_WINDOW_VITE_DEV_SERVER_URL}#overlay`);
+    else void overlay.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`), { hash: "overlay" });
+    overlay.on("closed", () => (overlay = null));
+  }
+  overlay.setBounds(display.bounds);
+  return overlay;
+}
+
+function sendMarks(display: Electron.Display, marks: OverlayMark[]): void {
+  const w = overlayOn(display);
+  const send = () => { w.showInactive(); w.webContents.send(IPC.overlay, marks); };
+  if (w.webContents.isLoading()) w.webContents.once("did-finish-load", send);
+  else send();
+}
+
+function hideOverlay(): void {
+  if (overlay && !overlay.isDestroyed()) { overlay.webContents.send(IPC.overlay, []); overlay.hide(); }
+}
+
+/** Guide mode: mark a point GPT-Live named. */
+function showGuidePoint(x: number, y: number, label: string): void {
+  const display = screen.getDisplayNearestPoint({ x, y });
+  log("skydive.guide", { point: { x, y }, label: label.slice(0, 40) });
+  sendMarks(display, [guidePoint(x, y, display.bounds)]);
+}
+
+/** Guide mode: number the elements the steps would press. */
+function showGuide(steps: Step[], list: AxList): void {
+  const first = list.elements.find((e) => steps.some((s) => "press" in s && s.press === e.name) && e.w);
+  const display = first?.x !== undefined ? screen.getDisplayNearestPoint({ x: first.x, y: first.y ?? 0 }) : screen.getPrimaryDisplay();
+  const marks = guideMarks(steps, list, display.bounds);
+  log("skydive.guide", { marks: marks.map((m) => ({ x: m.x, y: m.y, w: m.w, h: m.h, label: m.label })) });
+  if (marks.length) sendMarks(display, marks);
 }
 
 /** Bridge intercept: true = handled here (acted, or left to GPT-Live), false = send on to Codex. */
 async function actSilently(text: string, input: "voice" | "text" = "voice"): Promise<boolean> {
+  if (pendingConfirm) {
+    // The answer to "要不要执行？" — or a new request, which drops the pending steps.
+    const ans = confirmAnswer(text);
+    if (ans !== "other") return answerConfirm(ans === "yes", input);
+    clearConfirm("new request");
+  }
+  if (wantsPassword(text)) {
+    log("skydive.act.refused", { risk: ["密码"], before: "routing" });
+    skydive.acting("应用不替你输入密码");
+    bridge.instruct("用户要应用输入密码。应用从不替用户输入密码或凭据，也不交给后台，请用户自己输入。用一句话告诉用户。不要播报这条说明。");
+    return true;
+  }
+  const inst = skydive.state.active && executorTrusted && state.settings.skydiveDirectClick ? parseInstant(text, lastScroll) : null;
+  if (inst) {
+    const handled = await runInstant(inst, input);
+    if (handled !== null) return handled;
+  }
   if (input === "text") {
     // A typed request: nothing was prepared while speaking; read the list now so it is current.
     lastWordAt = Date.now(); // the log's "since" then counts from the request
@@ -388,27 +685,26 @@ async function actSilently(text: string, input: "voice" | "text" = "voice"): Pro
       skydive.acting(`名单里没有“${chk.unknown.join("、")}”，交给后台处理`);
       return false;
     }
-    const x = await executor.send({ op: "axact", steps: d.steps }, 15000);
-    const desc = describeSteps(d.steps);
-    log("skydive.act", { steps: d.steps, ok: x.ok, done: x.done, changed: x.changed, error: x.error, totalMs: Date.now() - t0, sinceLastWordMs: Date.now() - lastWordAt });
-    if (!x.ok) {
-      skydive.acting(`静默操作没做完（${x.error}），交给后台处理`);
-      return false;
+    const risk = assessRisk(text, d.steps);
+    if (risk.level === "refuse") {
+      log("skydive.act.refused", { risk: risk.reasons });
+      skydive.acting("应用不替你输入密码");
+      bridge.instruct("用户要应用输入密码。应用从不替用户输入密码或凭据，请用户自己输入。用一句话告诉用户。不要播报这条说明。");
+      return true;
     }
-    if (x.changed === false) {
-      // Every step "succeeded" but the window looks exactly the same: do not claim it was done.
-      skydive.acting("操作执行了，但界面没有变化，交给后台处理");
-      return false;
+    if (risk.level === "confirm" && modeRules(actMode()).acts) {
+      askConfirm(d.steps, list, text, risk.reasons);
+      return true;
     }
-    skydive.acting(`静默操作：${desc}`);
-    bridge.instruct(`应用已经替用户完成了：${desc}（在「${list.app}」里）。只用一句很短的话确认，不要复述步骤，不要说坐标。不要播报这条说明。`);
-    return true;
+    return await performSteps(d.steps, list, t0);
   } catch (e) {
     log("skydive.route.error", String(e));
     return false;
   } finally {
-    axBusy = false;
-    void refreshAxList();
+    if (!pendingConfirm) {
+      axBusy = false;
+      void refreshAxList();
+    }
   }
 }
 
@@ -426,6 +722,14 @@ async function onLiveSpeech(delta: string): Promise<void> {
   const target = frameToScreen(p, { frameW: 1280, frameH: 800, srcW: share.srcW, srcH: share.srcH, display: d });
   const said = bridge.dropPendingUtterance();
   if (!target) return void log("skydive.direct.offscreen", { p, said });
+  if (!modeRules(actMode()).acts) {
+    // Dry run / guide: show the point, never click it.
+    log("skydive.direct.preview", { mode: actMode(), frame: p, screen: target });
+    if (actMode() === "guide") showGuidePoint(target.x, target.y, said);
+    skydive.acting(actMode() === "guide" ? `引导：在（${target.x}, ${target.y}）` : `演练：会点击（${target.x}, ${target.y}）`);
+    bridge.instruct(`${modeRules(actMode()).label}模式：应用没有点击。不要重复坐标，用一句话告诉用户要点的位置在哪里。不要播报这条说明。`);
+    return;
+  }
   const t0 = Date.now();
   // The helper hit-tests the point: never into this app (main window, capsule), and only into the app the
   // user works in (a point on a desktop widget once opened Calendar and Photos).
@@ -510,6 +814,7 @@ async function enableFastActions(): Promise<void> {
       executorTrusted = await executor.trusted(false);
       if (!executorTrusted) executorTrusted = await executor.trusted(true); // macOS shows its Accessibility prompt
       skydive.setDirectClick(executorTrusted ? "on" : "needs-permission");
+      if (executorTrusted) startStopWatch();
       if (executorTrusted && state.settings.skydiveRoute === "auto" && realtimeReady()) {
         // Silent acting does the clicking; GPT-Live speaks coordinates only when the app asks.
         bridge.instruct("Skydive 模式里，界面上的点击和输入由应用直接完成。用户让你操作时，只用两三个字回应（比如“好”），不要说坐标；只有应用明确请你指出某个位置时，才用“点击 x, y”说出画面坐标。不要播报这条说明。");
@@ -527,6 +832,8 @@ async function enableFastActions(): Promise<void> {
 async function stopSkydive(source = "unknown"): Promise<void> {
   // Who stopped it: an unexplained stop in an e2e run could not be traced (Control+Space is also the input-source switch).
   log("skydive.stop", { phase: skydive.state.phase, source });
+  executor.post({ op: "stopnow" });
+  hideOverlay();
   stopTakeoverWatch();
   stopAxWatch();
   if (bridge.task && (bridge.task.status === "running" || bridge.task.status === "preparing") && bridge.task.threadId === skydive.state.threadId) await bridge.cancelTask().catch(() => undefined);
@@ -933,10 +1240,12 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydiveShortcut", "workspace"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "workspace"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];
+    // Notes come from the page: keep only well-formed ones, within the limits.
+    if ("skydiveAppNotes" in patch) next.skydiveAppNotes = parseNotes(formatNotes(typeof patch.skydiveAppNotes === "object" && patch.skydiveAppNotes ? Object.fromEntries(Object.entries(patch.skydiveAppNotes).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [String(k), (v as unknown[]).map(String)])) : {}));
     state.settings = next;
     saveSettings();
     if (next.sandbox !== prev.sandbox || next.workspace !== prev.workspace) state.codex.threadId = null; // chosen at thread start
@@ -1136,6 +1445,7 @@ function registerIpc(): void {
     if (cmd === "start") await startSkydive();
     else if (cmd === "stop") await stopSkydive(String(source ?? "ipc").slice(0, 40));
     else if (cmd === "toggleMic") uiCommand({ type: "toggleMic" });
+    else if (cmd === "confirm" || cmd === "cancelConfirm") await answerConfirm(cmd === "confirm", "capsule");
     else if (cmd === "showMain") { if (!win) createWindow(); win!.show(); win!.focus(); }
   });
 
@@ -1163,6 +1473,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     // As in Codex: Control+Space starts Skydive, and the same shortcut stops it (configurable).
     registerSkydiveShortcut();
+    startMaskWatch();
     createTray();
     await discoverEnvironment();
     await startCodex();

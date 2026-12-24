@@ -7,6 +7,29 @@ Each check is marked by what it actually exercised:
 - **Codex** — the real `codex app-server` (codex-cli 0.179.0) on the Azure `gpt-6.3-astra` model.
 - **Human** — needs the owner at the Mac (permission prompts, real microphone, listening).
 
+## 2026-12-24 — test threads deleted after every run
+
+| Check | Result |
+|---|---|
+| Leftover test threads in the owner's Codex history (`/private/tmp/alc-testproj` ×10, `/tmp/alc-extra-ws` ×2, Skydive warm-ups and one probe in `/tmp` ×4) | **deleted** with `thread/delete` (stable method): 198 → 182 threads; none outside the test directories touched |
+| `deleteTestThreadsOnExit()`: a script makes a thread like the app does (test directory, "Azure Live：" name, one turn), then exits | the thread was listed during the run and **deleted at exit**; total back to 182 |
+
+## 2026-12-24 — act modes, confirmations, instant commands, masks (installed app; test app only)
+
+None of the owner's apps were used: every case runs against `alc-fixture`, which never activates itself.
+
+| Check | Kind | Result |
+|---|---|---|
+| `scripts/e2e-fixture.mjs` — helper against the test app: background press / type / replace / return / keys / scroll without activation or front change; password field refused; removed element refused; stop mid-action; user input ignored in background; Chinese app names on an English system; open in background; fast instant path | Mock-free, no Azure | **15/15** |
+| `scripts/e2e-skydive-modes.mjs` — installed, signed app; real GPT-Live + gpt-realtime-2.1; typed requests: 打开 ALC Fixture (instant, behind), 点一下下一步, 把搜索框改成 freefall, 点发送 → confirmation → 执行, 点删除 → 取消, 在密码框里输入 abc123 (refused, not logged), 往下滚 (instant), dry run (no press, Codex held), guide (overlay marks, no press), password window masked in the outgoing frame and unmasked after it closed | Azure | **11/11**; before the mask case was added, 10/10 in three earlier runs |
+| First run of the app test: 7/10 — gpt-realtime pressed the field for "改成" without typing (fixed in the instructions), and a Codex task left running by the test took the next two requests as follow-ups (the test now cancels before and after every case) | Azure | fixed, see above |
+| Esc twice, real key events at the HID level, in the installed app: a pending 发送 is cancelled, nothing pressed (`e2e-skydive-modes.mjs`, case 11). The test brings the test app forward first and the key helper refuses unless it is frontmost, so the keys cannot reach a terminal | Azure | **PASS** (12/12 run) |
+| Drive mode (`e2e-fixture.mjs --drive`): the test app comes forward; the user's pointer input stops a running action | Mock-free | **17/17** twice. First found that drive mode never brought the app forward (activate() ignored on macOS 14+): fixed with `AXFrontmost` |
+| Two background cases once reported "front changed" while the owner was switching between Firefox and cmux during the run | — | noise from real use of the Mac; both pass in the next runs |
+| The 31-scenario run on real apps (`e2e-skydive-scenarios.mjs 2`, drive mode as before; 提交订单 now confirmed through the capsule) after the instruction change for "改成" | Azure | **58/60** (before: 147/150). calc-4 r1: stopped as "user took over" — input during the steps in drive mode, either the owner using the Mac or the test's own Esc keys that reset Calculator (the log cannot tell whose). web-1 r1: Safari's test page was not yet in front, the request went to Calculator. Both passed in round 2 |
+| Esc twice in any app also stops Skydive's work: the calc setup's two Esc presses triggered `skydive.emergencyStop` (nothing was running) | — | by design, noted for users |
+| Look of the capsule confirmation bar and guide marks | Human | needs a look |
+
 ## 2026-12-22 — packaged app, `scripts/e2e-live.mjs` (Azure + Codex)
 
 The packaged `Azure Live for Codex.app` was started with `open` (LaunchServices, so no terminal
