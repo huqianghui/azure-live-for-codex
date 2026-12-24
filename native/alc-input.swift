@@ -238,10 +238,15 @@ func ownerPid(_ x: Double, _ y: Double) -> Int? {
   return Int(p)
 }
 
-func axList(skip: pid_t, pid: pid_t) -> [String: Any] {
+/// prefer + frontWas: an app opened in the background stays the target while the app in front is still the one
+/// that was in front when it was opened; once the user switches apps, the app in front is the target again.
+func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0) -> [String: Any] {
   guard AXIsProcessTrusted() else { return ["ok": false, "error": "not trusted"] }
   let t0 = Date()
-  guard let app = pid != 0 ? NSRunningApplication(processIdentifier: pid) : targetApp(skip: skip) else { return ["ok": false, "error": "no target app"] }
+  var chosen: NSRunningApplication? = pid != 0 ? NSRunningApplication(processIdentifier: pid) : targetApp(skip: skip)
+  if pid == 0, prefer != 0, let front = chosen, front.processIdentifier == frontWas || front.processIdentifier == prefer,
+     let p = NSRunningApplication(processIdentifier: prefer), !p.isTerminated { chosen = p }
+  guard let app = chosen else { return ["ok": false, "error": "no target app"] }
   let root = AXUIElementCreateApplication(app.processIdentifier)
   let win = (attr(root, "AXFocusedWindow").map { $0 as! AXUIElement }) ?? ((attr(root, "AXWindows") as? [AXUIElement])?.first)
   guard let w = win else { return ["ok": true, "app": app.localizedName ?? "", "pid": app.processIdentifier, "window": "", "focusedEditable": false, "elements": [], "ms": 0] }
@@ -462,6 +467,75 @@ func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t) -> [String: Any
   return ["ok": true, "done": done, "changed": changed]
 }
 
+// ---- I1: open an app by its name (file name, localized name, or bundle id) ------------------------
+//   {"op":"open","name":"计算器","activate":false} -> {"ok":true,"app":"Calculator","pid":..}
+// Several apps matching at the same level open nothing (say the exact name). activate false: opened behind.
+/// The names an app is shown under in Chinese and English, whatever the system language is: the owner's Mac
+/// runs in English but asks for "计算器" (2026-12-24). Read from InfoPlist.loctable or the lproj strings.
+var nameCache: [String: [String]] = [:]
+func shownNames(_ path: String) -> [String] {
+  if let c = nameCache[path] { return c }
+  var out: [String] = [FileManager.default.displayName(atPath: path).replacingOccurrences(of: ".app", with: "")]
+  let res = path + "/Contents/Resources"
+  let keys = ["CFBundleDisplayName", "CFBundleName"]
+  if let table = NSDictionary(contentsOfFile: res + "/InfoPlist.loctable") as? [String: Any] {
+    for (loc, v) in table where loc.hasPrefix("zh") || loc.hasPrefix("en") {
+      if let d = v as? [String: Any] { for k in keys { if let n = d[k] as? String { out.append(n) } } }
+    }
+  }
+  for loc in ["zh_CN", "zh-Hans", "zh_TW", "zh-Hant", "zh_HK", "en", "English", "Base"] {
+    if let d = NSDictionary(contentsOfFile: res + "/\(loc).lproj/InfoPlist.strings") as? [String: Any] {
+      for k in keys { if let n = d[k] as? String { out.append(n) } }
+    }
+  }
+  let names = Array(Set(out.map { $0.lowercased() }.filter { !$0.isEmpty }))
+  nameCache[path] = names
+  return names
+}
+
+func findApp(_ name: String) -> (url: URL?, error: String?) {
+  if name.hasPrefix("/") && name.hasSuffix(".app") { return FileManager.default.fileExists(atPath: name) ? (URL(fileURLWithPath: name), nil) : (nil, "no app at \(name)") }  // tests
+  let want = name.lowercased().trimmingCharacters(in: .whitespaces)
+  if want.contains("."), let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: name) { return (u, nil) }
+  let fm = FileManager.default
+  let dirs = ["/Applications", "/System/Applications", "/System/Applications/Utilities", "/Applications/Utilities", NSHomeDirectory() + "/Applications"]
+  var byFile: [URL] = [], byLocal: [URL] = []
+  for d in dirs {
+    guard let items = try? fm.contentsOfDirectory(atPath: d) else { continue }
+    for it in items where it.hasSuffix(".app") {
+      let path = d + "/" + it
+      let file = String(it.dropLast(4)).lowercased()
+      if file == want { byFile.append(URL(fileURLWithPath: path)) } else if shownNames(path).contains(want) { byLocal.append(URL(fileURLWithPath: path)) }
+    }
+  }
+  // Finder lives outside the application folders.
+  let finder = "/System/Library/CoreServices/Finder.app"
+  if want == "finder" { byFile.append(URL(fileURLWithPath: finder)) } else if shownNames(finder).contains(want) { byLocal.append(URL(fileURLWithPath: finder)) }
+  for level in [byFile, byLocal] where !level.isEmpty {
+    let unique = Array(Set(level.map { $0.resolvingSymlinksInPath().path }))
+    if unique.count == 1 { return (URL(fileURLWithPath: unique[0]), nil) }
+    return (nil, "several apps are called \(name)")
+  }
+  return (nil, "no app called \(name)")
+}
+
+func openApp(_ name: String, activate: Bool, args: [String] = []) -> [String: Any] {
+  let found = findApp(name)
+  guard let url = found.url else { return ["ok": false, "error": found.error ?? "not found"] }
+  let cfg = NSWorkspace.OpenConfiguration()
+  cfg.activates = activate
+  if !args.isEmpty { cfg.arguments = args; cfg.createsNewApplicationInstance = true }
+  let sem = DispatchSemaphore(value: 0)
+  var result: [String: Any] = ["ok": false, "error": "timeout"]
+  NSWorkspace.shared.openApplication(at: url, configuration: cfg) { app, err in
+    if let a = app { result = ["ok": true, "app": a.localizedName ?? url.deletingPathExtension().lastPathComponent, "pid": Int(a.processIdentifier)] }
+    else { result = ["ok": false, "error": err?.localizedDescription ?? "could not open"] }
+    sem.signal()
+  }
+  _ = sem.wait(timeout: .now() + 10)
+  return result
+}
+
 // Commands run one at a time on a worker queue, in order, one reply each. "stopnow" is the exception: it is
 // handled on the reading thread at once (no reply), so it reaches an axact that is still running.
 let worker = DispatchQueue(label: "alc-input.worker")
@@ -521,7 +595,13 @@ func handle(_ op: String, _ cmd: [String: Any]) {
     guard let x = cmd["x"] as? Double, let y = cmd["y"] as? Double else { reply(["ok": false, "error": "x/y required"]); return }
     reply(["ok": true, "pid": ownerPid(x, y) ?? 0])
   case "axlist":
-    reply(axList(skip: pid_t((cmd["skipPid"] as? Int) ?? 0), pid: pid_t((cmd["pid"] as? Int) ?? 0)))
+    reply(axList(skip: pid_t((cmd["skipPid"] as? Int) ?? 0), pid: pid_t((cmd["pid"] as? Int) ?? 0),
+                 prefer: pid_t((cmd["prefer"] as? Int) ?? 0), frontWas: pid_t((cmd["frontWas"] as? Int) ?? 0)))
+  case "open":
+    reply(openApp((cmd["name"] as? String) ?? "", activate: (cmd["activate"] as? Bool) ?? false, args: (cmd["args"] as? [String]) ?? []))
+  case "findapp":  // read-only, for tests: which app a name resolves to
+    let f = findApp((cmd["name"] as? String) ?? "")
+    reply(f.url != nil ? ["ok": true, "path": f.url!.path] : ["ok": false, "error": f.error ?? ""])
   case "watch":
     reply(["ok": true, "watching": startWatch()])
   case "nudge":  // tests: an unmarked pointer event at the current position (looks like the user; moves nothing)

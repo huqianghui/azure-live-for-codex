@@ -2,7 +2,9 @@
 // owner's own apps. The fixture starts without activating, in a small window behind other windows, and
 // logs every event to a JSON-lines file (native/alc-fixture.swift).
 import { spawn, execFileSync } from "node:child_process";
+import * as fs from "node:fs";
 import { existsSync, readFileSync, rmSync } from "node:fs";
+const require_fs = () => fs;
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
@@ -22,6 +24,22 @@ export function buildNative() {
   }
 }
 function statMtime(p) { return Number(execFileSync("stat", ["-f", "%m", p], { encoding: "utf8" }).trim()); }
+
+/** The fixture wrapped in a throwaway .app bundle (for "open" through LaunchServices); removed by the caller. */
+export function fixtureBundle() {
+  const { mkdirSync, copyFileSync, writeFileSync } = require_fs();
+  const app = path.join(os.tmpdir(), `ALC Fixture ${process.pid}.app`);
+  mkdirSync(path.join(app, "Contents/MacOS"), { recursive: true });
+  copyFileSync(path.join(nativeDir, "alc-fixture"), path.join(app, "Contents/MacOS/alc-fixture"));
+  writeFileSync(path.join(app, "Contents/Info.plist"), `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>alc-fixture</string>
+<key>CFBundleIdentifier</key><string>com.example.alc-fixture-${process.pid}</string>
+<key>CFBundleName</key><string>ALC Fixture</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+</dict></plist>`);
+  return app;
+}
 
 export class Helper {
   constructor(bin = path.join(nativeDir, "alc-input")) {

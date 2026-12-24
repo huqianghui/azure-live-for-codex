@@ -21,6 +21,7 @@ import { checkClick, decide, realtimeTools, route, type Route, type Step } from 
 import { ActSession, checkDeployment, nodeWs, realtimeUrl, type AxList } from "./skydive/realtimeAct";
 import { AppLedger, type RunningApp } from "./skydive/cleanup";
 import { assessRisk, confirmAnswer, modeRules, redactSteps } from "./skydive/gate";
+import { parseInstant, type Instant, type LastScroll } from "./skydive/instant";
 import { IPC, type UiCommand, type AppState, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
 
 const DEFAULT_SETTINGS: Settings = {
@@ -322,7 +323,9 @@ async function refreshAxList(fresh = false): Promise<void> {
   axInFlight = true;
   axRefreshing = (async () => {
     try {
-      const r = await executor.send({ op: "axlist", skipPid: process.pid }, 8000);
+      const bg = bgTarget;
+      const r = await executor.send({ op: "axlist", skipPid: process.pid, ...(bg ? { prefer: bg.pid, frontWas: bg.frontWas } : {}) }, 8000);
+      if (bg && r.ok && Number(r.pid) !== bg.pid) bgTarget = null; // the user switched apps: the front app is the target again
       if (r.ok && (fresh || !axBusy)) axList = { app: String(r.app), pid: Number(r.pid), window: String(r.window ?? ""), focusedEditable: Boolean(r.focusedEditable), focusedSecure: Boolean(r.focusedSecure), elements: Array.isArray(r.elements) ? r.elements : [] };
     } finally {
       axInFlight = false;
@@ -340,6 +343,8 @@ function startAxWatch(): void {
 
 function stopAxWatch(): void {
   answered = [];
+  bgTarget = null;
+  lastScroll = null;
   clearConfirm();
   if (axTimer) clearInterval(axTimer);
   axTimer = null;
@@ -425,8 +430,44 @@ async function answerConfirm(yes: boolean, source: string): Promise<boolean> {
   return performSteps(p.steps, p.list, Date.now());
 }
 
-/** Do (or, in dry run / guide, only show) checked steps. true = handled here, false = hand to Codex. */
-async function performSteps(steps: Step[], list: AxList, t0: number): Promise<boolean> {
+// ---- I1: instant commands (no model) ------------------------------------------------------------
+
+let lastScroll: LastScroll | null = null;
+/** An app opened in the background: the target of the next requests until the user switches apps. */
+let bgTarget: { pid: number; app: string; frontWas: number } | null = null;
+
+async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boolean> {
+  const t0 = Date.now();
+  prepared?.session.close();
+  prepared = null;
+  const mode = actMode();
+  const rules = modeRules(mode);
+  log("skydive.instant", { kind: inst.kind, label: inst.label, mode });
+  if (inst.kind === "open") {
+    if (!rules.acts) {
+      skydive.acting(`${rules.label}：会${inst.label}`);
+      bridge.instruct(`${rules.label}模式：应用没有执行。用一句很短的话告诉用户，如果执行会${inst.label}。不要播报这条说明。`);
+      return true;
+    }
+    const frontWas = axList?.pid ?? 0;
+    const r = await executor.send({ op: "open", name: inst.name, activate: rules.activate }, 12000);
+    log("skydive.instant.open", { ok: r.ok, app: r.app, error: r.error, ms: Date.now() - t0 });
+    if (!r.ok) return false; // an unknown or ambiguous name: the model / Codex can still find it
+    if (!rules.activate) bgTarget = { pid: Number(r.pid), app: String(r.app), frontWas };
+    skydive.acting(`已打开「${r.app}」${rules.activate ? "" : "（在后台）"}`);
+    bridge.instruct(`应用已经打开了「${r.app}」${rules.activate ? "" : "，放在后台，没有切到前台；接下来的操作都在它里面做，直到用户切换应用"}。只用一句很短的话确认。不要播报这条说明。`);
+    void refreshAxList(true);
+    return true;
+  }
+  if (input === "text" || !axList) await refreshAxList(true);
+  if (!axList) return false;
+  if (inst.scroll) lastScroll = { ...inst.scroll, at: Date.now() };
+  return performSteps(inst.steps, axList, t0, { requireChange: false });
+}
+
+/** Do (or, in dry run / guide, only show) checked steps. true = handled here, false = hand to Codex.
+ *  requireChange false: keys such as zoom change nothing the accessibility check can see. */
+async function performSteps(steps: Step[], list: AxList, t0: number, opts: { requireChange?: boolean } = {}): Promise<boolean> {
   const mode = actMode();
   const rules = modeRules(mode);
   const desc = describeSteps(steps);
@@ -464,7 +505,7 @@ async function performSteps(steps: Step[], list: AxList, t0: number): Promise<bo
     skydive.acting(`静默操作没做完（${x.error}），交给后台处理`);
     return false;
   }
-  if (x.changed === false) {
+  if (x.changed === false && opts.requireChange !== false) {
     // Every step "succeeded" but the window looks exactly the same: do not claim it was done.
     skydive.acting("操作执行了，但界面没有变化，交给后台处理");
     return false;
@@ -494,6 +535,8 @@ async function actSilently(text: string, input: "voice" | "text" = "voice"): Pro
     if (ans !== "other") return answerConfirm(ans === "yes", input);
     clearConfirm("new request");
   }
+  const inst = skydive.state.active && executorTrusted && state.settings.skydiveDirectClick ? parseInstant(text, lastScroll) : null;
+  if (inst) return runInstant(inst, input);
   if (input === "text") {
     // A typed request: nothing was prepared while speaking; read the list now so it is current.
     lastWordAt = Date.now(); // the log's "since" then counts from the request

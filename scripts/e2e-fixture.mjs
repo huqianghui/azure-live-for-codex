@@ -4,7 +4,10 @@
 // the front (foreground mode) and gives the focus back.
 //   node scripts/e2e-fixture.mjs [--drive]
 import { execFileSync } from "node:child_process";
-import { buildNative, expect, Fixture, Helper, runner, sleep } from "./lib/fixture.mjs";
+import { rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { buildNative, expect, Fixture, fixtureBundle, Helper, runner, sleep } from "./lib/fixture.mjs";
 
 /** The frontmost app as the system sees it (the helper has no run loop, so ask LaunchServices). */
 function front() {
@@ -151,6 +154,36 @@ try {
     other.close();
     expect(x.ok, JSON.stringify(x));
     expect(fx.since(m).filter((e) => e.ev === "press").length === 10, "not all pressed");
+  });
+
+  await r.test("app names resolve in Chinese on an English system (read-only)", async () => {
+    for (const [n, p] of [["计算器", "Calculator.app"], ["访达", "Finder.app"], ["系统设置", "System Settings.app"], ["Safari", "Safari.app"]]) {
+      const f = await h.send({ op: "findapp", name: n });
+      expect(f.ok && f.path.endsWith(p), `${n}: ${JSON.stringify(f)}`);
+    }
+    expect(!(await h.send({ op: "findapp", name: "不存在的应用" })).ok, "unknown name resolved");
+  });
+
+  await r.test("open in background: launched, not activated, front unchanged", async () => {
+    const bundle = fixtureBundle();
+    const events = path.join(os.tmpdir(), `alc-fixture-open-${process.pid}.jsonl`);
+    let pid = 0;
+    try {
+      const o = await h.send({ op: "open", name: bundle, activate: false, args: [events] }, 15000);
+      expect(o.ok, JSON.stringify(o));
+      pid = o.pid;
+      await sleep(1200);
+      const { readFileSync } = await import("node:fs");
+      const ev = readFileSync(events, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+      expect(ev.some((e) => e.ev === "ready"), "not started");
+      expect(!ev.some((e) => e.ev === "activated"), "activated");
+      expect(front().asn === front0.asn, "front changed");
+    } finally {
+      if (pid) await h.send({ op: "quit", pid });
+      await sleep(300);
+      rmSync(bundle, { recursive: true, force: true });
+      rmSync(events, { force: true });
+    }
   });
 
   if (drive) {
