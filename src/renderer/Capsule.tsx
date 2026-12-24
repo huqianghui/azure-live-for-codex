@@ -42,9 +42,11 @@ export function Capsule() {
   if (!s) return null;
   const sky = s.skydive;
   const lastLive = [...s.transcript].reverse().find((t) => t.role === "assistant")?.text.trim();
-  const line = sky.phase === "acting" || sky.phase === "starting" || sky.phase === "blocked" || sky.phase === "error" ? sky.message : (lastLive ?? sky.message);
-  const approval = s.approvals[0];
   const confirm = sky.confirm;
+  // A pending confirmation wins: the user must see that the app is waiting for them, not that it is busy.
+  const line = confirm ? "等你确认" : sky.phase === "acting" || sky.phase === "starting" || sky.phase === "blocked" || sky.phase === "error" ? sky.message : (lastLive ?? sky.message);
+  const approval = s.approvals[0];
+
   return (
     <div className="capsule-root">
       <div className={`capsule ${sky.phase}`}>
