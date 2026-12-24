@@ -62,8 +62,12 @@ export interface Risk {
   reasons: string[];
 }
 
+/** "给自己发 hello world", "发一条消息", "发个文件": sending without the word 发送. */
+const SEND_PHRASE = /给.{0,10}发|发(一|个|条|封|张|段|句)|发(消息|信息|邮件|文件|图片)/;
+
 function riskWords(text: string): string[] {
   const out = RISK_ZH.filter((w) => text.includes(w));
+  if (SEND_PHRASE.test(text) && !out.includes("发送")) out.push("发送");
   const en = RISK_EN.exec(text);
   if (en?.[1]) out.push(en[1].toLowerCase());
   return out;

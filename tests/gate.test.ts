@@ -32,6 +32,9 @@ describe("S4: what cannot be undone waits for the user", () => {
     ["English password", "type my password hunter2", [{ type: "hunter2" }], "refuse"],
     ["search is fine", "搜索 freefall", [{ press: "搜索框" }, { type: "freefall", replace: true }, { key: "return" }], "none"],
     ["'closest' is not 'close'", "find the closest store", [{ press: "Search" }], "none"],
+    ["给自己发 hello world (no 发送 in the request, return instead of Send)", "给自己发 hello world", [{ press: "Type a message" }, { type: "hello world" }, { key: "return" }], "confirm"],
+    ["发一条消息", "帮我发一条消息说我晚点到", [{ type: "我晚点到" }, { key: "return" }], "confirm"],
+    ["发现 is not sending", "我发现这个按钮不对", [{ press: "Back" }], "none"],
   ];
   for (const [name, req, steps, level] of rows) it(name, () => expect(assessRisk(req, steps).level).toBe(level));
 
