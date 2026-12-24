@@ -78,6 +78,7 @@ let keyCodes: [String: CGKeyCode] = [
   "left": 123, "right": 124, "down": 125, "up": 126, "home": 115, "end": 119, "pageup": 116, "pagedown": 121,
   "a": 0, "c": 8, "v": 9, "x": 7, "z": 6, "s": 1, "f": 3, "w": 13, "q": 12, "n": 45, "t": 17, "l": 37, "r": 15,
   "=": 24, "plus": 24, "-": 27, "minus": 27, "0": 29, "[": 33, "]": 30,
+  "e": 14, "k": 40, "g": 5, "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25,
 ]
 
 func flags(_ mods: [String]) -> CGEventFlags {
@@ -162,6 +163,8 @@ func label(_ e: AXUIElement, _ role: String) -> String {
   }
   if !EDITABLE.contains(role) && !isSecure(e) { let v = str(e, "AXValue"); if !v.isEmpty && v.count <= 40 { return v } }
   let id = str(e, "AXIdentifier"); if !id.isEmpty && !id.hasPrefix("_NS:") { return id }
+  // A box known only by its hint (Teams' search: "Search or ask Copilot (⌘ E)").
+  if EDITABLE.contains(role) { let ph = str(e, "AXPlaceholderValue"); if !ph.isEmpty && ph.count <= 60 { return ph } }
   return ""
 }
 
@@ -370,11 +373,15 @@ func pressElement(_ el: AXUIElement, _ role: String) -> Bool {
 func pointerClick(_ el: AXUIElement) -> Bool {
   guard inWeb(el) || !background else { return false }
   guard ensureFront() else { lastError = "the app did not come to the front"; return false }
+  if !onScreen(frame(el)) { scrollIntoView(el) }
   let back = CGEvent(source: nil)?.location ?? .zero
-  let was = background
-  background = false
-  let ok = hitClick(el)
-  background = was
+  // The point must be inside the element and belong to the target app (web rows nest deeper than hitClick's check).
+  let f = frame(el)
+  guard f.width > 0, onScreen(f) else { lastError = "not on screen"; return false }
+  let p = CGPoint(x: f.midX, y: f.midY)
+  guard ownerPid(Double(p.x), Double(p.y)) == Int(cachePid) else { lastError = "something covers it"; return false }
+  click(x: Double(p.x), y: Double(p.y), count: 1, right: false)
+  let ok = true
   usleep(60_000)
   let mv = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: back, mouseButton: .left); mark(mv); mv?.post(tap: .cghidEventTap)
   return ok
