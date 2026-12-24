@@ -6,6 +6,9 @@ import readline from "node:readline";
 export class InputExecutor {
   private child: ChildProcessWithoutNullStreams | null = null;
   private queue: ((r: any) => void)[] = [];
+  private listeners: ((ev: { event: string }) => void)[] = [];
+  /** Bumped each time the helper is (re)started: a restarted helper has no watcher running. */
+  spawns = 0;
 
   constructor(private readonly binary: string) {}
 
@@ -16,13 +19,17 @@ export class InputExecutor {
   private ensure(): ChildProcessWithoutNullStreams {
     if (this.child && this.child.exitCode === null) return this.child;
     const child = spawn(this.binary, [], { stdio: ["pipe", "pipe", "pipe"] });
+    this.spawns++;
     readline.createInterface({ input: child.stdout }).on("line", (l) => {
-      const cb = this.queue.shift();
+      let j: any;
       try {
-        cb?.(JSON.parse(l));
+        j = JSON.parse(l);
       } catch {
-        cb?.({ ok: false, error: "bad reply" });
+        return void this.queue.shift()?.({ ok: false, error: "bad reply" });
       }
+      // Unsolicited watcher events ({"event":"esc"|"user"}) are not replies.
+      if (j && typeof j.event === "string") return void this.listeners.forEach((f) => f(j));
+      this.queue.shift()?.(j);
     });
     child.on("exit", () => {
       for (const cb of this.queue.splice(0)) cb({ ok: false, error: "executor exited" });
@@ -43,6 +50,16 @@ export class InputExecutor {
       });
       child.stdin.write(JSON.stringify(cmd) + "\n");
     });
+  }
+
+  /** A command with no reply ("stopnow"): the helper handles it at once, even during a running axact. */
+  post(cmd: Record<string, unknown>): void {
+    if (!this.available || !this.child || this.child.exitCode !== null) return;
+    this.child.stdin.write(JSON.stringify(cmd) + "\n");
+  }
+
+  onEvent(f: (ev: { event: string }) => void): void {
+    this.listeners.push(f);
   }
 
   async trusted(prompt = false): Promise<boolean> {

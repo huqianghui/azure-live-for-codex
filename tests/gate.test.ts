@@ -116,3 +116,30 @@ describe("dry run / guide: the bridge holds Codex tasks", () => {
     expect(sent.some((e) => e.type === "session.instructions.append" && String(e.content).includes("演练模式"))).toBe(true);
   });
 });
+
+import { EscDetector, emergencyStop } from "../src/main/skydive/stopWatch";
+
+describe("E1: Esc twice stops everything", () => {
+  it("two presses within a second count once; slower ones do not", () => {
+    const d = new EscDetector();
+    expect(d.press(0)).toBe(false);
+    expect(d.press(800)).toBe(true);
+    expect(d.press(900)).toBe(false); // the pair was used up
+    expect(d.press(2500)).toBe(false);
+    expect(d.press(3600)).toBe(false); // 1.1 s later
+    expect(d.press(3700)).toBe(true);
+  });
+  it("stops every part even when one of them fails, and says which", async () => {
+    const done: string[] = [];
+    let msg = "";
+    await emergencyStop({
+      stopSteps: () => void done.push("steps"),
+      cancelConfirm: () => void done.push("confirm"),
+      interruptSpeech: () => { throw new Error("no live session"); },
+      cancelTask: async () => void done.push("task"),
+      report: (m) => (msg = m),
+    });
+    expect(done).toEqual(["steps", "confirm", "task"]);
+    expect(msg).toContain("no live session");
+  });
+});

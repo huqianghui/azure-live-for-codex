@@ -21,10 +21,53 @@ import AppKit
 import ApplicationServices
 import Foundation
 
+let outLock = NSLock()
 func reply(_ obj: [String: Any]) {
   if let data = try? JSONSerialization.data(withJSONObject: obj), let s = String(data: data, encoding: .utf8) {
+    outLock.lock(); defer { outLock.unlock() }
     FileHandle.standardOutput.write((s + "\n").data(using: .utf8)!)
   }
+}
+
+// ---- E1: emergency stop and "the user took over" (listen-only, never blocks or changes an event) ------
+//   {"op":"watch"} -> {"ok":true,"watching":true}; afterwards unsolicited lines:
+//   {"event":"esc"}        the user pressed Esc (the app decides what "twice within a second" is: stopWatch.ts)
+//   {"event":"user"}       the user moved, clicked or typed (at most one per second)
+// Only these two facts leave the watcher: never which key, never any text.
+// Events this helper posts carry MARK in eventSourceUserData and are ignored.
+let MARK: Int64 = 0x41_4C_43  // "ALC"
+var stopRequested = false      // set by the watcher, checked by axAct between steps
+var lastUserInput: TimeInterval = 0
+var lastUserEvent: TimeInterval = 0
+var watching = false
+
+func mark(_ e: CGEvent?) { e?.setIntegerValueField(.eventSourceUserData, value: MARK) }
+
+func startWatch() -> Bool {
+  if watching { return true }
+  let mask: CGEventMask = [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .mouseMoved, .leftMouseDragged, .scrollWheel]
+    .reduce(0) { $0 | (1 << $1.rawValue) }
+  let cb: CGEventTapCallBack = { _, type, event, _ in
+    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { return Unmanaged.passUnretained(event) }
+    if event.getIntegerValueField(.eventSourceUserData) == MARK { return Unmanaged.passUnretained(event) }
+    let now = Date().timeIntervalSince1970
+    lastUserInput = now
+    if type == .keyDown && event.getIntegerValueField(.keyboardEventKeycode) == 53 && event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
+      reply(["event": "esc"])
+    }
+    if now - lastUserEvent > 1.0 { lastUserEvent = now; reply(["event": "user"]) }
+    return Unmanaged.passUnretained(event)
+  }
+  guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .listenOnly, eventsOfInterest: mask, callback: cb, userInfo: nil) else { return false }
+  let src = CFMachPortCreateRunLoopSource(nil, tap, 0)
+  let t = Thread {
+    CFRunLoopAddSource(CFRunLoopGetCurrent(), src, .commonModes)
+    CGEvent.tapEnable(tap: tap, enable: true)
+    CFRunLoopRun()
+  }
+  t.start()
+  watching = true
+  return true
 }
 
 let keyCodes: [String: CGKeyCode] = [
@@ -54,16 +97,16 @@ func click(x: Double, y: Double, count: Int, right: Bool) {
   let down: CGEventType = right ? .rightMouseDown : .leftMouseDown
   let up: CGEventType = right ? .rightMouseUp : .leftMouseUp
   let button: CGMouseButton = right ? .right : .left
-  CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: button)?.post(tap: .cghidEventTap)
+  let mv = CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: button); mark(mv); mv?.post(tap: .cghidEventTap)
   usleep(20_000)
   for i in 1...max(1, count) {
     let d = CGEvent(mouseEventSource: src, mouseType: down, mouseCursorPosition: p, mouseButton: button)
     d?.setIntegerValueField(.mouseEventClickState, value: Int64(i))
-    d?.post(tap: .cghidEventTap)
+    mark(d); d?.post(tap: .cghidEventTap)
     usleep(15_000)
     let u = CGEvent(mouseEventSource: src, mouseType: up, mouseCursorPosition: p, mouseButton: button)
     u?.setIntegerValueField(.mouseEventClickState, value: Int64(i))
-    u?.post(tap: .cghidEventTap)
+    mark(u); u?.post(tap: .cghidEventTap)
     usleep(30_000)
   }
 }
@@ -74,10 +117,10 @@ func typeText(_ text: String) {
     var u = Array(String(scalar).utf16)
     let d = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: true)
     d?.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u)
-    d?.post(tap: .cghidEventTap)
+    mark(d); d?.post(tap: .cghidEventTap)
     let up = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: false)
     up?.keyboardSetUnicodeString(stringLength: u.count, unicodeString: &u)
-    up?.post(tap: .cghidEventTap)
+    mark(up); up?.post(tap: .cghidEventTap)
     usleep(8_000)
   }
 }
@@ -86,8 +129,8 @@ func pressKey(_ key: String, _ mods: [String]) -> Bool {
   guard let code = keyCodes[key.lowercased()] else { return false }
   let src = CGEventSource(stateID: .hidSystemState)
   let f = flags(mods)
-  let d = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: true); d?.flags = f; d?.post(tap: .cghidEventTap)
-  let u = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: false); u?.flags = f; u?.post(tap: .cghidEventTap)
+  let d = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: true); d?.flags = f; mark(d); d?.post(tap: .cghidEventTap)
+  let u = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: false); u?.flags = f; mark(u); u?.post(tap: .cghidEventTap)
   return true
 }
 
@@ -320,8 +363,8 @@ func sendKey(_ key: String, _ mods: [String]) -> Bool {
   if !background { return pressKey(key, mods) }
   let src = CGEventSource(stateID: .hidSystemState)
   let f = flags(mods)
-  let d = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: true); d?.flags = f; d?.postToPid(cachePid)
-  let u = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: false); u?.flags = f; u?.postToPid(cachePid)
+  let d = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: true); d?.flags = f; mark(d); d?.postToPid(cachePid)
+  let u = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: false); u?.flags = f; mark(u); u?.postToPid(cachePid)
   return true
 }
 
@@ -383,7 +426,12 @@ func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t) -> [String: Any
   if activate { app.activate(); usleep(120_000) }
   let before = fingerprint(cachePid)
   var done = 0
+  stopRequested = false
+  let started = Date().timeIntervalSince1970
   for st in steps {
+    // Esc twice stops in every mode; in the foreground the user's own input also stops (they took over).
+    if stopRequested { return ["ok": false, "done": done, "error": "stopped", "refused": "stopped"] }
+    if activate && lastUserInput > started { return ["ok": false, "done": done, "error": "user took over", "refused": "user"] }
     if let n = st["press"] as? String {
       guard let it = cache[n] else { return ["ok": false, "done": done, "error": "unknown element \(n)"] }
       if !stillSame(n, it) { return ["ok": false, "done": done, "error": "element changed \(n)", "refused": "changed"] }
@@ -414,10 +462,19 @@ func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t) -> [String: Any
   return ["ok": true, "done": done, "changed": changed]
 }
 
+// Commands run one at a time on a worker queue, in order, one reply each. "stopnow" is the exception: it is
+// handled on the reading thread at once (no reply), so it reaches an axact that is still running.
+let worker = DispatchQueue(label: "alc-input.worker")
 while let line = readLine() {
   guard let data = line.data(using: .utf8), let cmd = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let op = cmd["op"] as? String else {
-    reply(["ok": false, "error": "bad command"]); continue
+    worker.async { reply(["ok": false, "error": "bad command"]) }; continue
   }
+  if op == "stopnow" { stopRequested = true; continue }
+  worker.async { handle(op, cmd) }
+}
+worker.sync {}
+
+func handle(_ op: String, _ cmd: [String: Any]) {
   switch op {
   case "trusted":
     let prompt = (cmd["prompt"] as? Bool) ?? false
@@ -427,24 +484,24 @@ while let line = readLine() {
     let p = CGEvent(source: nil)?.location ?? .zero
     reply(["ok": true, "x": p.x, "y": p.y])
   case "click":
-    guard AXIsProcessTrusted() else { reply(["ok": false, "error": "not trusted"]); continue }
-    guard let x = cmd["x"] as? Double, let y = cmd["y"] as? Double else { reply(["ok": false, "error": "x/y required"]); continue }
+    guard AXIsProcessTrusted() else { reply(["ok": false, "error": "not trusted"]); return }
+    guard let x = cmd["x"] as? Double, let y = cmd["y"] as? Double else { reply(["ok": false, "error": "x/y required"]); return }
     // Never click into the given app (ours): hit-test what is actually on top at that point. A bounds check is
     // wrong here: our large main window sat behind Calculator and every Calculator point was refused.
     let owner = ownerPid(x, y)
-    if let avoid = cmd["avoidPid"] as? Int, owner == avoid { reply(["ok": false, "refused": "own", "error": "point is on our own window"]); continue }
+    if let avoid = cmd["avoidPid"] as? Int, owner == avoid { reply(["ok": false, "refused": "own", "error": "point is on our own window"]); return }
     // Only into the app the user works in: GPT-Live once pointed at desktop widgets and Calendar / Photos opened.
     if (cmd["onlyTarget"] as? Bool) == true, let t = targetApp(skip: pid_t((cmd["avoidPid"] as? Int) ?? 0)), owner != Int(t.processIdentifier) {
-      reply(["ok": false, "refused": "other", "error": "point is not on \(t.localizedName ?? "the target app")"]); continue
+      reply(["ok": false, "refused": "other", "error": "point is not on \(t.localizedName ?? "the target app")"]); return
     }
     click(x: x, y: y, count: (cmd["count"] as? Int) ?? 1, right: (cmd["button"] as? String) == "right")
     reply(["ok": true])
   case "type":
-    guard AXIsProcessTrusted() else { reply(["ok": false, "error": "not trusted"]); continue }
+    guard AXIsProcessTrusted() else { reply(["ok": false, "error": "not trusted"]); return }
     typeText((cmd["text"] as? String) ?? "")
     reply(["ok": true])
   case "key":
-    guard AXIsProcessTrusted() else { reply(["ok": false, "error": "not trusted"]); continue }
+    guard AXIsProcessTrusted() else { reply(["ok": false, "error": "not trusted"]); return }
     reply(pressKey((cmd["key"] as? String) ?? "", (cmd["mods"] as? [String]) ?? []) ? ["ok": true] : ["ok": false, "error": "unknown key"])
   case "apps":
     // Fresh per-pid lookups (NSWorkspace's cached lists go stale in this run-loop-less helper).
@@ -458,13 +515,24 @@ while let line = readLine() {
     }
     reply(["ok": true, "apps": apps])
   case "quit":
-    guard let p = cmd["pid"] as? Int, let a = NSRunningApplication(processIdentifier: pid_t(p)) else { reply(["ok": false, "error": "no such app"]); continue }
+    guard let p = cmd["pid"] as? Int, let a = NSRunningApplication(processIdentifier: pid_t(p)) else { reply(["ok": false, "error": "no such app"]); return }
     reply(["ok": a.terminate()])
   case "hittest":  // read-only: which app owns what is on top at this point (no click)
-    guard let x = cmd["x"] as? Double, let y = cmd["y"] as? Double else { reply(["ok": false, "error": "x/y required"]); continue }
+    guard let x = cmd["x"] as? Double, let y = cmd["y"] as? Double else { reply(["ok": false, "error": "x/y required"]); return }
     reply(["ok": true, "pid": ownerPid(x, y) ?? 0])
   case "axlist":
     reply(axList(skip: pid_t((cmd["skipPid"] as? Int) ?? 0), pid: pid_t((cmd["pid"] as? Int) ?? 0)))
+  case "watch":
+    reply(["ok": true, "watching": startWatch()])
+  case "nudge":  // tests: an unmarked pointer event at the current position (looks like the user; moves nothing)
+    let p = CGEvent(source: nil)?.location ?? .zero
+    CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
+    reply(["ok": true])
+  case "testesc":  // tests: an unmarked Esc sent to one app only (pid), as if the user pressed it there
+    guard let p = cmd["pid"] as? Int else { reply(["ok": false, "error": "pid required"]); return }
+    let d = CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: true), u = CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: false)
+    d?.postToPid(pid_t(p)); u?.postToPid(pid_t(p))
+    reply(["ok": true])
   case "axact":
     reply(axAct((cmd["steps"] as? [[String: Any]]) ?? [], activate: (cmd["activate"] as? Bool) ?? true, pid: pid_t((cmd["pid"] as? Int) ?? 0)))
   case "frontmost":  // read-only, for tests: which app has the focus now

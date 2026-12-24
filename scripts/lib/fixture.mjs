@@ -41,6 +41,8 @@ export class Helper {
       this.child.stdin.write(JSON.stringify(cmd) + "\n");
     });
   }
+  /** No reply expected ("stopnow"). */
+  post(cmd) { this.child.stdin.write(JSON.stringify(cmd) + "\n"); }
   close() { this.child.stdin.end(); this.child.kill(); }
 }
 

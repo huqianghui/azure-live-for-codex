@@ -126,7 +126,47 @@ try {
     expect(front().asn === front0.asn, "front changed");
   });
 
+  const many = (n) => Array.from({ length: n }, () => ({ press: "下一步" }));
+
+  await r.test("stop during a running action: the remaining steps are not done", async () => {
+    await relist();
+    const m = fx.mark();
+    const p = act(many(30));
+    await sleep(250);
+    h.post({ op: "stopnow" });
+    const x = await p;
+    expect(!x.ok && x.refused === "stopped", JSON.stringify(x));
+    const n = fx.since(m).filter((e) => e.ev === "press").length;
+    expect(n > 0 && n < 30 && n === x.done, `pressed ${n}, done ${x.done}`);
+  });
+
+  await r.test("background: the user's own pointer input does not stop the action", async () => {
+    await h.send({ op: "watch" });
+    const other = new Helper();
+    const m = fx.mark();
+    const p = act(many(10));
+    await sleep(150);
+    await other.send({ op: "nudge" });
+    const x = await p;
+    other.close();
+    expect(x.ok, JSON.stringify(x));
+    expect(fx.since(m).filter((e) => e.ev === "press").length === 10, "not all pressed");
+  });
+
   if (drive) {
+    await r.test("drive: the user's pointer input stops the action (took over)", async () => {
+      await relist();
+      const other = new Helper();
+      const m = fx.mark();
+      const p = act(many(30), { activate: true });
+      await sleep(400);
+      await other.send({ op: "nudge" });
+      const x = await p;
+      other.close();
+      expect(!x.ok && x.refused === "user", JSON.stringify(x));
+      expect(fx.since(m).filter((e) => e.ev === "press").length < 30, "all pressed");
+    });
+
     await r.test("drive mode activates the fixture (then the focus goes back)", async () => {
       await relist();
       const m = fx.mark();

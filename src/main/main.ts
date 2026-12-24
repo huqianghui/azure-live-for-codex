@@ -15,6 +15,7 @@ import { DesktopLease, scriptRunner } from "./skydive/lease";
 import { SkydiveController, warmupSucceeded } from "./skydive/controller";
 import { DIRECT_CLICK_INSTRUCTIONS, frameToScreen, parseClick } from "./skydive/directClick";
 import { InputExecutor } from "./skydive/inputExecutor";
+import { EscDetector, emergencyStop } from "./skydive/stopWatch";
 import { resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive/modelChoice";
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
 import { ActSession, checkDeployment, nodeWs, realtimeUrl, type AxList } from "./skydive/realtimeAct";
@@ -199,6 +200,34 @@ const bridge = new DelegationBridge({
 const CAPSULE_W = 540;
 const executor = new InputExecutor(app.isPackaged ? path.join(process.resourcesPath, "alc-input") : path.join(app.getAppPath(), "build", "native", "alc-input"));
 let executorTrusted = false;
+const escDetector = new EscDetector();
+let watchStartedFor = -1;
+executor.onEvent((ev) => {
+  if (ev.event === "esc" && skydive.state.active && escDetector.press(Date.now())) void stopEverything("esc-twice");
+});
+
+/** E1: Esc twice — the running steps, a pending confirmation, GPT-Live's speech and the Codex task stop; Skydive stays on. */
+async function stopEverything(source: string): Promise<void> {
+  log("skydive.emergencyStop", { source });
+  await emergencyStop({
+    stopSteps: () => executor.post({ op: "stopnow" }),
+    cancelConfirm: () => clearConfirm("emergency stop"),
+    interruptSpeech: () => uiCommand({ type: "interrupt" }),
+    cancelTask: async () => {
+      const t = bridge.task;
+      if (t && (t.status === "running" || t.status === "preparing")) await bridge.cancelTask();
+    },
+    report: (m) => skydive.acting(m),
+  });
+}
+
+function startStopWatch(): void {
+  if (watchStartedFor === executor.spawns && executor.spawns > 0) return;
+  void executor.send({ op: "watch" }).then((r) => {
+    watchStartedFor = executor.spawns;
+    log("skydive.watch", { watching: Boolean(r?.watching) });
+  });
+}
 /** Live's spoken text since the user last spoke (the fast channel looks for "点击 x, y" in it). */
 let liveSaid = "";
 let clickedThisTurn = false;
@@ -418,6 +447,12 @@ async function performSteps(steps: Step[], list: AxList, t0: number): Promise<bo
   if (x.refused === "secure") {
     skydive.acting("不往密码框里输入");
     bridge.instruct("焦点在密码框里。应用不替用户输入密码，请用户自己输入。用一句话告诉用户。不要播报这条说明。");
+    return true;
+  }
+  if (x.refused === "stopped" || x.refused === "user") {
+    const why = x.refused === "user" ? "你动了鼠标或键盘，已停下" : "已停止";
+    skydive.acting(`${why}（做完 ${x.done ?? 0} 步）`);
+    bridge.instruct(`${why}，应用只做完了前 ${x.done ?? 0} 步，剩下的没有执行。用一句很短的话告诉用户。不要播报这条说明。`);
     return true;
   }
   if (x.refused === "changed") {
@@ -642,6 +677,7 @@ async function enableFastActions(): Promise<void> {
       executorTrusted = await executor.trusted(false);
       if (!executorTrusted) executorTrusted = await executor.trusted(true); // macOS shows its Accessibility prompt
       skydive.setDirectClick(executorTrusted ? "on" : "needs-permission");
+      if (executorTrusted) startStopWatch();
       if (executorTrusted && state.settings.skydiveRoute === "auto" && realtimeReady()) {
         // Silent acting does the clicking; GPT-Live speaks coordinates only when the app asks.
         bridge.instruct("Skydive 模式里，界面上的点击和输入由应用直接完成。用户让你操作时，只用两三个字回应（比如“好”），不要说坐标；只有应用明确请你指出某个位置时，才用“点击 x, y”说出画面坐标。不要播报这条说明。");
@@ -659,6 +695,7 @@ async function enableFastActions(): Promise<void> {
 async function stopSkydive(source = "unknown"): Promise<void> {
   // Who stopped it: an unexplained stop in an e2e run could not be traced (Control+Space is also the input-source switch).
   log("skydive.stop", { phase: skydive.state.phase, source });
+  executor.post({ op: "stopnow" });
   stopTakeoverWatch();
   stopAxWatch();
   if (bridge.task && (bridge.task.status === "running" || bridge.task.status === "preparing") && bridge.task.threadId === skydive.state.threadId) await bridge.cancelTask().catch(() => undefined);
