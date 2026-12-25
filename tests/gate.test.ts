@@ -217,3 +217,16 @@ describe("menu commands", () => {
     expect(assessRisk("插入一个表格", [{ menu: "Insert > Table..." }]).level).toBe("none");
   });
 });
+
+import { countdownOnly } from "../src/main/skydive/gate";
+describe("sending runs after a 3 s countdown; the rest waits for a yes", () => {
+  it("send / 发送 only → countdown", () => {
+    expect(countdownOnly(assessRisk("给自己发 hello world", [{ type: "hello world" }, { key: "return" }]).reasons)).toBe(true);
+    expect(countdownOnly(assessRisk("回复他", [{ press: "Send" }]).reasons)).toBe(true);
+  });
+  it("delete, pay, quit, close, or a mix → a yes is needed", () => {
+    expect(countdownOnly(assessRisk("删除这封邮件", [{ press: "Delete" }]).reasons)).toBe(false);
+    expect(countdownOnly(assessRisk("发送并删除草稿", [{ press: "Send" }]).reasons)).toBe(false);
+    expect(countdownOnly(assessRisk("帮我付款", [{ press: "Pay" }]).reasons)).toBe(false);
+  });
+});

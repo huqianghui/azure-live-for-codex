@@ -221,7 +221,7 @@ export interface SkydiveState {
   /** Fast channel state: "on", or why it is off. */
   directClick?: "on" | "needs-permission" | "off" | "unavailable";
   /** Steps that cannot be undone, waiting for the user's yes (capsule buttons or a spoken 确认 / 取消). */
-  confirm?: { text: string; expiresAt: number } | null;
+  confirm?: { text: string; expiresAt: number; /** Runs by itself at expiresAt unless cancelled (sending). */ auto?: boolean } | null;
 }
 
 export interface AppState {

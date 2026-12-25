@@ -21,7 +21,7 @@ import { resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
 import { ActSession, checkDeployment, nodeWs, realtimeUrl, type AxList } from "./skydive/realtimeAct";
 import { AppLedger, type RunningApp } from "./skydive/cleanup";
-import { asksForConfirmation, assessRisk, CONFIRMED_NOTE, confirmAnswer, modeRules, redactSteps, wantsPassword } from "./skydive/gate";
+import { asksForConfirmation, assessRisk, CONFIRMED_NOTE, confirmAnswer, countdownOnly, modeRules, redactSteps, SEND_COUNTDOWN_MS, wantsPassword } from "./skydive/gate";
 import { parseInstant, type Instant, type LastScroll } from "./skydive/instant";
 import { guideMarks, guidePoint } from "./skydive/guide";
 import { skillFor } from "./skydive/appSkills";
@@ -50,7 +50,8 @@ const DEFAULT_SETTINGS: Settings = {
   skydiveActMode: "background",
   skydiveAppNotes: {},
   maskPasswordApps: true,
-  backend: "auto",
+  // Codex until Claude is verified on the owner's work (owner, 2026-12-25: "先不测试 claude").
+  backend: "codex",
 };
 
 let win: BrowserWindow | null = null;
@@ -466,16 +467,22 @@ function clearConfirm(why?: string): void {
 function askConfirm(steps: Step[], list: AxList, text: string, reasons: string[]): void {
   clearConfirm("replaced");
   const desc = `在「${list.app}」里${describeSteps(steps)}`;
+  // Sending only: run after 3 s unless the user says 取消. Everything else waits for a yes (30 s → cancelled).
+  const auto = countdownOnly(reasons);
+  const ms = auto ? SEND_COUNTDOWN_MS : CONFIRM_MS;
   const timer = setTimeout(() => {
+    if (auto) { void answerConfirm(true, "countdown"); return; }
     clearConfirm("timeout");
     skydive.acting("没有等到确认，已取消");
-  }, CONFIRM_MS);
+  }, ms);
   pendingConfirm = { kind: "steps", steps, list, text, timer };
   axBusy = true; // keep the list the steps refer to
-  log("skydive.confirm.ask", { reasons, steps: redactSteps(steps), app: list.app });
-  skydive.setConfirm({ text: desc, expiresAt: Date.now() + CONFIRM_MS });
-  skydive.acting(`等你确认：${desc}`);
-  bridge.instruct(`这一步做了就撤不回：${desc}。用一句话问用户要不要执行（说“确认”就执行，说“取消”就放弃），用户确认前不要说已经完成。不要播报这条说明。`);
+  log("skydive.confirm.ask", { reasons, steps: redactSteps(steps), app: list.app, auto });
+  skydive.setConfirm({ text: desc, expiresAt: Date.now() + ms, auto });
+  skydive.acting(auto ? `3 秒后执行：${desc}（说“取消”就停）` : `等你确认：${desc}`);
+  bridge.instruct(auto
+    ? `应用将在 3 秒后执行：${desc}。用一句很短的话告诉用户马上要做，说“取消”可以停下。不要播报这条说明。`
+    : `这一步做了就撤不回：${desc}。用一句话问用户要不要执行（说“确认”就执行，说“取消”就放弃），用户确认前不要说已经完成。不要播报这条说明。`);
 }
 
 /** The capsule's 执行 / 取消, or a spoken answer. */
@@ -560,6 +567,22 @@ async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boole
   return performSteps(inst.steps, axList, t0, { requireChange: false, path: "instant" });
 }
 
+/** The helper's error, in the words a person would use. */
+function plainError(e: string | undefined): string {
+  const s = String(e ?? "");
+  if (/element changed/.test(s)) return "界面在操作前变了";
+  if (/unknown element|no menu command/.test(s)) return "要按的东西在界面上找不到";
+  if (/no focused element/.test(s)) return "没找到可以输入的地方";
+  if (/did not come to the front/.test(s)) return "应用没能切到前台";
+  if (/not on screen/.test(s)) return "要点的东西不在屏幕上";
+  if (/covers it/.test(s)) return "要点的地方被别的窗口挡住了";
+  if (/no suggestion/.test(s)) return "搜索结果里没有这个人";
+  if (/opened something else/.test(s)) return "打开的不是你要的那个";
+  if (/disabled/.test(s)) return "这个菜单命令现在不能用";
+  if (/box does not show/.test(s)) return "字没有输进去";
+  return "这一步没做成";
+}
+
 /** Do (or, in dry run / guide, only show) checked steps. true = handled here, false = hand to Codex.
  *  requireChange false: keys such as zoom change nothing the accessibility check can see. */
 async function performSteps(steps: Step[], list: AxList, t0: number, opts: { requireChange?: boolean; path?: string } = {}): Promise<boolean> {
@@ -596,7 +619,7 @@ async function performSteps(steps: Step[], list: AxList, t0: number, opts: { req
   }
   if (x.refused === "wrong-target") {
     // A chat / contact row opened something else: nothing was typed or sent (Teams 2026-12-24 opened another chat).
-    skydive.acting(`打开的不是你要的那个，已停下：${x.error ?? ""}`);
+    skydive.acting("打开的不是你要的那个，已停下，什么都没输入或发送");
     bridge.instruct(`应用点了你要的联系人或聊天，但打开的不是它，所以停下了，没有输入也没有发送任何东西。如实告诉用户，请用户确认要找的是谁。不要播报这条说明。`);
     return true;
   }
@@ -611,7 +634,7 @@ async function performSteps(steps: Step[], list: AxList, t0: number, opts: { req
     return true;
   }
   if (!x.ok) {
-    skydive.acting(`静默操作没做完（${x.error}），交给后台处理`);
+    skydive.acting(`${plainError(x.error)}，交给后台处理`);
     return false;
   }
   if (x.changed === false && opts.requireChange !== false && opts.path === "confirmed") {
@@ -719,6 +742,14 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     if (ans !== "other") return answerConfirm(ans === "yes", input);
     clearConfirm("new request");
   }
+  // The user chose the way: "直接做好 / 批量 / 后台做" → the backend at once; "我看着 / 一步步" → never quietly to the backend.
+  const wantBackend = /直接(做|改|弄)好|批量|后台(做|处理|改)|交给(后台|codex|claude)/i.test(text);
+  const wantVisible = /我看着|一步步|一步一步|演示给我看|做给我看/.test(text);
+  if (wantBackend && hop === 0) {
+    log("skydive.route.forced", { to: "backend" });
+    skydive.acting("按你说的交给后台做");
+    return handToCodex(text);
+  }
   if (wantsPassword(text)) {
     log("skydive.act.refused", { risk: ["密码"], before: "routing" });
     skydive.acting("应用不替你输入密码");
@@ -776,6 +807,11 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
       return true;
     }
     if (d.kind !== "click") {
+      if (wantVisible && d.kind === "codex") {
+        skydive.acting("这件事没法在界面上一步步做");
+        bridge.instruct("用户想看着一步步操作，但这件事在当前界面上找不到对应的按钮或菜单。用一句话告诉用户，并问要不要交给后台去做。不要播报这条说明。");
+        return true;
+      }
       if (handToCodex(text)) return true;
       skydive.acting(d.kind === "codex" ? "交给后台处理" : `交给后台处理（${d.why}）`);
       return false;
@@ -892,6 +928,22 @@ const skydive = new SkydiveController(
   },
   lease,
 );
+
+// ---- while the backend works: what it is doing and for how long (owner: "一直在那里计时") ----------------------
+let lastNoticeTask: string | null = null;
+setInterval(() => {
+  const t = bridge.task;
+  if (!skydive.state.active || !t || !(t.status === "running" || t.status === "preparing")) return;
+  const secs = Math.round((Date.now() - t.startedAt) / 1000);
+  const who = String(t.threadId ?? "").startsWith("claude:") ? "Claude" : "Codex";
+  const step = [...t.steps].reverse().find((x) => x.kind !== "info")?.text ?? "";
+  skydive.acting(`${who} 在做 · ${secs} 秒${step ? ` · ${step.slice(0, 40)}` : ""}`);
+  if (secs >= 60 && lastNoticeTask !== t.id) {
+    lastNoticeTask = t.id;
+    log("skydive.backend.slow", { who, secs, request: t.request.slice(0, 60) });
+    bridge.instruct(`后台的 ${who} 已经做了一分钟还没结果。用一句话告诉用户还在做，问要不要等，说“取消”可以停下。不要播报这条说明。`);
+  }
+}, 3000);
 
 let shortcutRegistered: string | null = null;
 /** (Re)register the Skydive shortcut from settings; falls back to Control+Space if the new one is taken. */

@@ -94,6 +94,13 @@ export function wantsPassword(request: string): boolean {
 }
 
 // One or more yes-words, nothing else: "确认", "可以了，继续吧", "跟他发送", "发吧", "就是他，发送".
+/** Sending a message or a mail (owner, 2026-12-25): a 3 s countdown that runs unless cancelled. Deleting, paying,
+ *  quitting, closing and the rest still wait for a yes. */
+export const SEND_COUNTDOWN_MS = 3000;
+export function countdownOnly(reasons: string[]): boolean {
+  return reasons.length > 0 && reasons.every((r) => r === "发送" || r === "发出" || r === "发给" || r === "send" || r === "post");
+}
+
 const YES_WORD = "确认|确定|执行|可以了?|好的?|是的?|对|行|没问题|继续|发送|发出去|发了?|删吧|删除吧|就这样|就是他|就是这个|yes|ok|okay|go|send";
 const YES = new RegExp(`^(?:(?:${YES_WORD})(?:吧|了|啊|呀|呢)?)+$`, "i");
 const NO = /^(取消|不要|不用|算了|别|停|先别|不|no|cancel|stop)/i;

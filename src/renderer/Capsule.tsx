@@ -7,7 +7,7 @@ import { Icon } from "./components/Icon";
 const api = window.azureLive;
 
 /** Steps that cannot be undone: 执行 or 取消, with the seconds left (time out = cancelled, never run). */
-function ConfirmBar({ text, expiresAt }: { text: string; expiresAt: number }) {
+function ConfirmBar({ text, expiresAt, auto }: { text: string; expiresAt: number; auto: boolean }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 500);
@@ -16,11 +16,11 @@ function ConfirmBar({ text, expiresAt }: { text: string; expiresAt: number }) {
   const left = Math.max(0, Math.ceil((expiresAt - now) / 1000));
   return (
     <div className="capsule-approval confirm">
-      <div className="ellipsis strong" title={text}>要执行吗？{text}</div>
+      <div className="ellipsis strong" title={text}>{auto ? "马上执行：" : "要执行吗？"}{text}</div>
       <div className="row end">
-        <span className="hint">{left} 秒后自动取消 · 也可以说“确认”或“取消”</span>
+        <span className="hint">{auto ? `${left} 秒后执行 · 说“取消”就停` : `${left} 秒后自动取消 · 也可以说“确认”或“取消”`}</span>
         <button className="cap-pill" onClick={() => void api.skydive("cancelConfirm")}>取消</button>
-        <button className="cap-pill primary" onClick={() => void api.skydive("confirm")}>执行</button>
+        <button className="cap-pill primary" onClick={() => void api.skydive("confirm")}>{auto ? "立即执行" : "执行"}</button>
       </div>
     </div>
   );
@@ -60,7 +60,7 @@ export function Capsule() {
         <button className="cap-btn" title="打开主窗口" onClick={() => void api.skydive("showMain")}><Icon name="window" size={16} /></button>
         <button className="cap-btn stop" title={`停止 Skydive（${s.settings.skydiveShortcut} 或 Esc）`} onClick={() => void api.skydive("stop", "capsule-button")}><Icon name="stop" size={14} /></button>
       </div>
-      {confirm && <ConfirmBar text={confirm.text} expiresAt={confirm.expiresAt} />}
+      {confirm && <ConfirmBar text={confirm.text} expiresAt={confirm.expiresAt} auto={Boolean(confirm.auto)} />}
       {approval && (
         <div className="capsule-approval">
           <div className="ellipsis strong">{approval.title}{approval.risk ? ` · 风险 ${approval.risk}` : ""}</div>

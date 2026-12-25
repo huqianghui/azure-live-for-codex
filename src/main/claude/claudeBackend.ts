@@ -3,6 +3,8 @@
 // turned into the same notifications Codex sends (item/started, item/completed, turn/completed), so the task panel,
 // steering, cancelling and the spoken result work unchanged in the delegation bridge.
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { existsSync } from "node:fs";
+import os from "node:os";
 import readline from "node:readline";
 
 export type Notify = (method: string, params: any) => void;
@@ -74,8 +76,16 @@ export class ClaudeBackend {
     // Writing documents (pptx / xlsx / docx) needs a shell for python; read-only keeps Claude to reading.
     if (this.opts.canWrite) args.push("--allowedTools", "Bash", "Read", "Write", "Edit", "Glob", "Grep");
     if (this.opts.model) args.push("--model", this.opts.model);
-    const child = spawn(this.opts.bin, args, { cwd: this.opts.cwd, env: this.opts.env, stdio: ["pipe", "pipe", "pipe"] });
+    // A working folder that no longer exists (/tmp is cleaned) makes spawn fail with ENOENT and, unhandled, the task
+    // hung with its timer running (2026-12-25): use the home folder then, and report any start failure as a failed turn.
+    const cwd = existsSync(this.opts.cwd) ? this.opts.cwd : os.homedir();
+    const child = spawn(this.opts.bin, args, { cwd, env: this.opts.env, stdio: ["pipe", "pipe", "pipe"] });
     this.child = child;
+    child.on("error", (e) => {
+      if (this.done || this.ids !== ids) return;
+      this.done = true;
+      this.notify("turn/completed", { threadId: ids.threadId, turnId: ids.turnId, turn: { id: ids.turnId, status: "failed", error: { message: `Claude 没能启动：${e.message}` } } });
+    });
     readline.createInterface({ input: child.stdout }).on("line", (l) => {
       let ev: any;
       try { ev = JSON.parse(l); } catch { return; }
