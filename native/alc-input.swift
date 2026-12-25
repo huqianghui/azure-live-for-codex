@@ -476,7 +476,16 @@ func insertText(_ text: String, replace: Bool = false) -> Bool {
   }
   // A web editor gets ONE way of typing — real key presses. Setting the value first and typing again when the
   // read-back lagged sent "hello worldhello world" in Teams (2026-12-24).
-  return setText(el, text, replace: replace)
+  if setText(el, text, replace: replace) { return true }
+  // Native editors that refuse an accessibility write (Word's page, Excel's formula bar — 2026-12-24): real keys,
+  // to this app only, after making sure it is in front. Only when the write FAILED: a write that succeeded but
+  // showed late must not be typed a second time (Teams sent "hello worldhello world").
+  if text == "\n" { return false }
+  guard ensureFront() else { lastError = "the app did not come to the front"; return false }
+  if replace { keyToApp(0, .maskCommand); usleep(60_000); keyToApp(51); usleep(60_000) }
+  typeToApp(text)
+  usleep(250_000)
+  return true
 }
 
 func setText(_ el: AXUIElement, _ text: String, replace: Bool) -> Bool {
@@ -555,6 +564,39 @@ func pickSuggestion(_ want: String) -> Bool {
   }
   lastError = "no suggestion called \(want)"
   return false
+}
+
+// ---- menu commands: every command an app has, by its menu path (Word 337, Excel 322, Teams 132 — 2026-12-25) ----
+
+/// The app's menu bar as "Insert > Table…" paths with their shortcuts, and the elements to press.
+var menuCache: [pid_t: [(path: String, shortcut: String, el: AXUIElement)]] = [:]
+func menuItems(_ pid: pid_t) -> [(path: String, shortcut: String, el: AXUIElement)] {
+  if let c = menuCache[pid] { return c }
+  var out: [(String, String, AXUIElement)] = []
+  guard let bar = attr(AXUIElementCreateApplication(pid), "AXMenuBar") else { return [] }
+  func walk(_ e: AXUIElement, _ path: [String], _ d: Int) {
+    if d > 5 || out.count > 800 { return }
+    for c in kids(e) {
+      let role = str(c, "AXRole"), t = str(c, "AXTitle")
+      if role == "AXMenuBarItem" || role == "AXMenu" { if t != "Apple" { walk(c, t.isEmpty ? path : path + [t], d + 1) }; continue }
+      guard role == "AXMenuItem", !t.isEmpty else { continue }
+      if kids(c).contains(where: { str($0, "AXRole") == "AXMenu" }) { walk(c, path + [t], d + 1); continue }
+      let ch = str(c, "AXMenuItemCmdChar"), mods = (attr(c, "AXMenuItemCmdModifiers") as? Int) ?? 0
+      var sc = ""
+      if !ch.isEmpty { if mods & 4 != 0 { sc += "⌃" }; if mods & 2 != 0 { sc += "⌥" }; if mods & 1 != 0 { sc += "⇧" }; if mods & 8 == 0 { sc += "⌘" }; sc += ch }
+      out.append(((path + [t]).joined(separator: " > "), sc, c))
+    }
+  }
+  walk(bar as! AXUIElement, [], 0)
+  menuCache[pid] = out
+  return out
+}
+
+/// Run one menu command by its path (pressing a menu item works without opening its menu in most apps).
+func runMenu(_ path: String) -> Bool {
+  guard let it = menuItems(cachePid).first(where: { $0.path == path }) else { lastError = "no menu command \(path)"; return false }
+  if (attr(it.el, "AXEnabled") as? Bool) == false { lastError = "menu command is disabled: \(path)"; return false }
+  return AXUIElementPerformAction(it.el, "AXPress" as CFString) == .success
 }
 
 /// The target window's title or a heading names `text` (which chat / contact is open).
@@ -706,6 +748,7 @@ func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t, verify: Bool = 
       }
       if let d = st["scroll"] as? String { return scrollStep(d, (st["amount"] as? Double) ?? 0.15) }
       if let want = st["pick"] as? String { return pickSuggestion(want) }
+      if let path = st["menu"] as? String { return runMenu(path) }
       if let want = st["expect"] as? String {  // a check, not an action: the window must now show `want`
         for _ in 0..<20 { if windowShows(want) { return true }; usleep(100_000) }
         lastError = "opened something else than \(want)"; return false
@@ -891,6 +934,10 @@ func handle(_ op: String, _ cmd: [String: Any]) {
       if bundles.contains(bundle) || names.contains(owner) { rects.append(["x": Int(r.minX), "y": Int(r.minY), "w": Int(r.width), "h": Int(r.height), "id": id, "layer": layer]) }
     }
     reply(["ok": true, "rects": rects])
+  case "menus":  // the app's menu commands: [{path, shortcut}]
+    guard let p = cmd["pid"] as? Int else { reply(["ok": false, "error": "pid required"]); return }
+    if (cmd["fresh"] as? Bool) == true { menuCache[pid_t(p)] = nil }
+    reply(["ok": true, "menus": menuItems(pid_t(p)).map { ["path": $0.path, "shortcut": $0.shortcut] }])
   case "watch":
     reply(["ok": true, "watching": startWatch()])
   case "nudge":  // tests: unmarked pointer events (look like the user; the pointer ends where it was)

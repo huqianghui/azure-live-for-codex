@@ -202,3 +202,18 @@ describe("a fragment that arrives while the previous request is still routed joi
     expect(steers[0].text).toContain("跟他发送");
   });
 });
+
+import { checkClick as check } from "../src/main/skydive/route";
+describe("menu commands", () => {
+  const rt2 = route({ skydive: true, input: "text", sharing: "none", axElements: 20, setting: "auto", canAct: true, realtime: true });
+  it("the model can run a menu command that the app has, and only those", () => {
+    const d = decide(rt2, { name: "act", arguments: JSON.stringify({ steps: [{ menu: "Insert > Table..." }] }) });
+    expect(d).toEqual({ kind: "click", steps: [{ menu: "Insert > Table..." }] });
+    expect(check([{ menu: "Insert > Table..." }], [], ["Insert > Table...", "Insert > Comment"])).toEqual({ ok: true });
+    expect(check([{ menu: "Insert > Rocket" }], [], ["Insert > Table..."])).toEqual({ ok: false, unknown: ["Insert > Rocket"] });
+  });
+  it("a menu command that cannot be undone waits for confirmation", () => {
+    expect(assessRisk("退出 Word", [{ menu: "Word > Quit Word" }]).level).toBe("confirm");
+    expect(assessRisk("插入一个表格", [{ menu: "Insert > Table..." }]).level).toBe("none");
+  });
+});

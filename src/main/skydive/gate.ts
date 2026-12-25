@@ -33,7 +33,7 @@ export function modeRules(mode: ActMode | undefined): ModeRules {
 
 // ---- S1: logs -----------------------------------------------------------------------------------
 
-export type LoggedStep = { press: string } | { type: string } | { key: string } | { scroll: string } | { pick: string } | { expect: string };
+export type LoggedStep = { press: string } | { type: string } | { key: string } | { scroll: string } | { pick: string } | { expect: string } | { menu: string };
 
 /** Typed text becomes `[输入 N 字]`; names of pressed elements and keys stay (they are the UI, not the user's data). */
 export function redactSteps(steps: Step[]): LoggedStep[] {
@@ -81,7 +81,10 @@ function riskWords(text: string): string[] {
 export function assessRisk(request: string, steps: Step[]): Risk {
   if (steps.some((s) => "type" in s) && PASSWORD.test(request)) return { level: "refuse", reasons: ["密码"] };
   const reasons = new Set<string>(riskWords(request));
-  for (const s of steps) if ("press" in s) for (const w of riskWords(s.press)) reasons.add(w);
+  for (const s of steps) {
+    if ("press" in s) for (const w of riskWords(s.press)) reasons.add(w);
+    if ("menu" in s) for (const w of riskWords(s.menu.split(">").pop() ?? s.menu)) reasons.add(w);
+  }
   return reasons.size ? { level: "confirm", reasons: [...reasons] } : { level: "none", reasons: [] };
 }
 

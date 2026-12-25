@@ -112,6 +112,7 @@ const TOOL: Record<Exclude<RouteOption, "answer">, object> = {
               press: { type: "string", description: "要按下的元素名，必须取自名单" },
               type: { type: "string", description: "要输入的文字" },
               replace: { type: "boolean", description: "和 type 一起用：true 表示先清空输入框原有内容再输入（“改成”“换成”）" },
+              menu: { type: "string", description: "执行一条菜单命令，路径必须原样取自菜单命令名单（如 Insert > Table...）" },
               pick: { type: "string", description: "在刚输入的搜索框下方弹出的建议里，点名字是这个的一项（找名单里没有的人）" },
               key: { type: "string", enum: ["return", "tab", "escape"] },
             },
@@ -158,7 +159,9 @@ export type Step =
   /** Click the entry naming this in the suggestion list under the box just typed in (Teams' people search). */
   | { pick: string }
   /** A check, not an action: the window must now show this name (added by the app after every pick). */
-  | { expect: string };
+  | { expect: string }
+  /** A menu command by its path ("Insert > Table..."), taken from the app's own menu bar. */
+  | { menu: string };
 
 export type RealtimeDecision =
   | { kind: "click"; steps: Step[] }
@@ -188,6 +191,7 @@ export function decide(rt: Route, call: { name: string; arguments: string }): Re
       // A pick is always followed by a check that the window now shows that name: nothing is typed into a chat
       // the app did not verify (Teams 2026-12-24).
       else if (typeof x?.pick === "string" && x.pick) steps.push({ pick: x.pick }, { expect: x.pick });
+      else if (typeof x?.menu === "string" && x.menu) steps.push({ menu: x.menu });
       else return { kind: "invalid", why: "步骤格式不对" };
     }
     return steps.length ? { kind: "click", steps } : { kind: "invalid", why: "没有给出步骤" };
@@ -197,9 +201,9 @@ export function decide(rt: Route, call: { name: string; arguments: string }): Re
   return { kind: "answer" };
 }
 
-/** Every element to press must be in the accessibility list; otherwise no step runs. */
-export function checkClick(steps: Step[], names: string[]): { ok: true } | { ok: false; unknown: string[] } {
-  const known = new Set(names);
-  const unknown = steps.flatMap((s) => ("press" in s && !known.has(s.press) ? [s.press] : []));
+/** Every element to press must be in the accessibility list, every menu command in the menu list; else no step runs. */
+export function checkClick(steps: Step[], names: string[], menus: string[] = []): { ok: true } | { ok: false; unknown: string[] } {
+  const known = new Set(names), menu = new Set(menus);
+  const unknown = steps.flatMap((s) => ("press" in s && !known.has(s.press) ? [s.press] : "menu" in s && !menu.has(s.menu) ? [s.menu] : []));
   return unknown.length ? { ok: false, unknown } : { ok: true };
 }

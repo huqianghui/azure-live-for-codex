@@ -28,6 +28,10 @@ export interface AxList {
   focusedSecure?: boolean;
   /** The user's notes for this app (N1), added to the instructions. */
   notes?: string[];
+  /** The app's menu commands ("Insert > Table...") from its own menu bar. */
+  menus?: { path: string; shortcut?: string }[];
+  /** How this app is used (appSkills.ts). */
+  skill?: string;
   elements: AxElement[];
 }
 
@@ -43,6 +47,7 @@ export function actInstructions(list: AxList): string {
     `界面上能直接操作的元素：${list.elements.map((e) => `「${e.name}」(${e.secure ? "密码框" : e.role.replace(/^AX/, "")})`).join(" ")}。` +
     "根据用户的话调用一个工具：能用名单里的元素完整做完，就用 act 按顺序给出步骤（press 只填书名号「」里的文字，原样照抄，不带括号里的类型；输入文字用 type）；" +
     "名字里带“(You)”或“（你）”的是用户自己（“给自己发”就是它）；" +
+    "要按的按钮不在名单里、但名单里有明显通向它的页面或标签（例如 Teams 的 Meet now 在 Calendar 页）：先 press 那个页面，再写要按的按钮名，应用会切过去后接着做；" +
     "要找的人不在名单里（以前没聊过）：press 搜索框、type 名字、pick 这个人的名字（在搜索建议里点他），再接着做；" +
     "在聊天里发消息：先 press 那个人的聊天行（或用上面的搜索找到他），再 press 输入框、type 内容，最后用 key return 发送，不要 press Send 按钮（网页聊天应用不响应它）；" +
     "用户说的东西属于另一个应用（提到别的应用名，或当前应用没有的东西，例如在浏览器里说“单元格”“幻灯片”“邮件”），不要用 act，用 handoff；" +
@@ -51,6 +56,8 @@ export function actInstructions(list: AxList): string {
     "用户要调节或修改某个值（亮度、音量、大小、时间等）、而名单里没有能直接改它的控件时，即使能先打开对应的页面，也不要用 act，用 handoff；" +
     "要操作的东西不在名单里、但看画面能找到，用 point_visually；需要读文件、跑命令、跨应用或要先判断再操作，用 handoff；" +
     "不是操作请求（提问、闲聊），用 not_an_action。不要输出文字。" +
+    (list.skill ? `这个应用的用法：${list.skill}` : "") +
+    (list.menus?.length ? `菜单命令（用 menu 执行，路径原样照抄；能用菜单完成的功能优先用菜单）：${list.menus.map((m) => m.path).join("；").slice(0, 14000)}。` : "") +
     (list.notes?.length ? notesLine(list.app, list.notes) : "")
   );
 }

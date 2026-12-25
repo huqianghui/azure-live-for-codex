@@ -23,6 +23,7 @@ import { AppLedger, type RunningApp } from "./skydive/cleanup";
 import { asksForConfirmation, assessRisk, CONFIRMED_NOTE, confirmAnswer, modeRules, redactSteps, wantsPassword } from "./skydive/gate";
 import { parseInstant, type Instant, type LastScroll } from "./skydive/instant";
 import { guideMarks, guidePoint } from "./skydive/guide";
+import { skillFor } from "./skydive/appSkills";
 import { formatNotes, notesFor, notesLine, parseNotes } from "../shared/notes";
 import { maskFractions, PASSWORD_APP_BUNDLES, PASSWORD_PROCESS_NAMES, sameMasks, type MaskRect } from "../shared/masks";
 import { IPC, type UiCommand, type AppState, type OverlayMark, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
@@ -182,7 +183,8 @@ const bridge = new DelegationBridge({
     if (!skydive.state.active || !skydive.state.threadId) return null;
     const app = bgTarget?.app ?? axList?.app ?? null;
     const line = app ? notesLine(app, notesFor(state.settings.skydiveAppNotes, app)) : "";
-    return skydive.stepPrompt(request) + (line ? `\n${line}` : "");
+    const skill = skillFor(app);
+    return skydive.stepPrompt(request) + (line ? `\n${line}` : "") + (skill ? `\n这个应用的用法：${skill}` : "");
   },
   // Silent acting answers within ~1 s of the settled utterance; GPT-Live pointing needs ~2 s to speak.
   autoRouteDelayMs: () => (skydiveRoute("voice").chooser === "realtime" ? 0 : directClickOn() ? 3200 : 700),
@@ -339,6 +341,7 @@ async function refreshAxList(fresh = false): Promise<void> {
       // Which app Skydive thinks the user is in, and how it decided: written whenever it changes (a Teams request
       // was once routed with Firefox's list and nothing showed why).
       if (r.ok && (String(r.app) !== axList?.app || String(r.window ?? "") !== axList?.window)) log("skydive.target", { app: r.app, via: r.via, window: String(r.window ?? "").slice(0, 80), elements: Array.isArray(r.elements) ? r.elements.length : 0 });
+      if (r.ok && Number(r.pid)) void loadMenus(Number(r.pid));
       if (r.ok && (fresh || !axBusy)) axList = { app: String(r.app), pid: Number(r.pid), window: String(r.window ?? ""), focusedEditable: Boolean(r.focusedEditable), focusedSecure: Boolean(r.focusedSecure), elements: Array.isArray(r.elements) ? r.elements : [] };
     } finally {
       axInFlight = false;
@@ -368,10 +371,19 @@ function stopAxWatch(): void {
   liveCoordsArmed = false;
 }
 
+/** Menu commands per app pid (read once; an app's menus rarely change while it runs). */
+const menusByPid = new Map<number, { path: string; shortcut?: string }[]>();
+async function loadMenus(pid: number): Promise<void> {
+  if (menusByPid.has(pid)) return;
+  const r = await executor.send({ op: "menus", pid }, 8000).catch(() => null);
+  menusByPid.set(pid, r?.ok && Array.isArray(r.menus) ? r.menus : []);
+  log("skydive.menus", { pid, count: menusByPid.get(pid)!.length });
+}
+
 function newActSession(list: AxList, rt: Route): ActSession {
   const notes = notesFor(state.settings.skydiveAppNotes, list.app);
   if (notes.length) log("skydive.notes", { app: list.app, count: notes.length });
-  return new ActSession(nodeWs(realtimeUrl(codexCfg!.baseUrl!, state.settings.skydiveRealtimeModel), apiKey!), { ...list, notes }, realtimeTools(rt));
+  return new ActSession(nodeWs(realtimeUrl(codexCfg!.baseUrl!, state.settings.skydiveRealtimeModel), apiKey!), { ...list, notes, menus: menusByPid.get(list.pid) ?? [], skill: skillFor(list.app) }, realtimeTools(rt));
 }
 
 /** The user started speaking: open the realtime session now, so the connection is ready when they stop. */
@@ -400,6 +412,7 @@ function describeSteps(steps: Step[]): string {
       : "scroll" in s ? `向${DIR_ZH[s.scroll] ?? s.scroll}滚动`
       : "pick" in s ? `在搜索结果里选「${s.pick}」`
       : "expect" in s ? `核对打开的是「${s.expect}」`
+      : "menu" in s ? `执行菜单「${s.menu}」`
       : [...(s.mods ?? []), KEY_ZH[s.key] ?? s.key].join("+"),
     )
     .join("、");
@@ -673,7 +686,7 @@ function showGuide(steps: Step[], list: AxList): void {
 }
 
 /** Bridge intercept: true = handled here (acted, or left to GPT-Live), false = send on to Codex. */
-async function actSilently(text: string, input: "voice" | "text" = "voice"): Promise<boolean | string> {
+async function actSilently(text: string, input: "voice" | "text" = "voice", hop = 0): Promise<boolean | string> {
   if (pendingConfirm) {
     // The answer to "要不要执行？" — or a new request, which drops the pending steps.
     const ans = confirmAnswer(text);
@@ -710,6 +723,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice"): Pro
     prepared?.session.close(); prepared = null; axBusy = false; return handToCodex(text);
   }
   const list = prepared?.list ?? axList;
+  if (!prepared) await loadMenus(list.pid); // a typed request: the model needs the menu commands too
   const session = prepared?.session ?? newActSession(list, rt);
   prepared = null;
   axBusy = true;
@@ -740,7 +754,21 @@ async function actSilently(text: string, input: "voice" | "text" = "voice"): Pro
       skydive.acting(d.kind === "codex" ? "交给后台处理" : `交给后台处理（${d.why}）`);
       return false;
     }
-    const chk = checkClick(d.steps, list.elements.map((e) => e.name));
+    const chk = checkClick(d.steps, list.elements.map((e) => e.name), (menusByPid.get(list.pid) ?? []).map((m) => m.path));
+    // The button is on another page (Teams: Meet now is on Calendar, 2026-12-25): do the known steps that lead there,
+    // read the new page, and ask again for the rest — as a person would. At most two pages deep.
+    const firstUnknown = chk.ok ? -1 : d.steps.findIndex((s) => "press" in s && chk.unknown.includes(s.press));
+    if (!chk.ok && firstUnknown > 0 && hop < 2 && modeRules(actMode()).acts && d.steps.slice(0, firstUnknown).every((s) => "press" in s)) {
+      const prefix = d.steps.slice(0, firstUnknown);
+      const x = await executor.send({ op: "axact", steps: prefix, activate: modeRules(actMode()).activate, pid: list.pid }, 15000);
+      log("skydive.act.continue", { hop, prefix: redactSteps(prefix), ok: x.ok, changed: x.changed, next: chk.unknown });
+      if (x.ok && x.changed !== false) {
+        skydive.acting(`已切到新页面：${describeSteps(prefix)}，接着做`);
+        await new Promise((r) => setTimeout(r, 700));
+        await refreshAxList(true);
+        return actSilently(`${text}（已经${describeSteps(prefix)}，现在在新页面上，只做剩下的步骤）`, "text", hop + 1);
+      }
+    }
     if (!chk.ok) {
       log("skydive.act.refused", { unknown: chk.unknown });
       skydive.acting(`名单里没有“${chk.unknown.join("、")}”，交给后台处理`);
