@@ -47,6 +47,7 @@ export function actInstructions(list: AxList): string {
     `界面上能直接操作的元素：${list.elements.map((e) => `「${e.name}」(${e.secure ? "密码框" : e.role.replace(/^AX/, "")})`).join(" ")}。` +
     "根据用户的话调用一个工具：能用名单里的元素完整做完，就用 act 按顺序给出步骤（press 只填书名号「」里的文字，原样照抄，不带括号里的类型；输入文字用 type）；" +
     "名字里带“(You)”或“（你）”的是用户自己（“给自己发”就是它）；" +
+    "带 … 或 ... 的菜单命令会打开对话框：写到这条 menu 就停，应用会读对话框后让你接着做；" +
     "要按的按钮不在名单里、但名单里有明显通向它的页面或标签（例如 Teams 的 Meet now 在 Calendar 页）：先 press 那个页面，再写要按的按钮名，应用会切过去后接着做；" +
     "要找的人不在名单里（以前没聊过）：press 搜索框、type 名字、pick 这个人的名字（在搜索建议里点他），再接着做；" +
     "在聊天里发消息：先 press 那个人的聊天行（或用上面的搜索找到他），再 press 输入框、type 内容，最后用 key return 发送，不要 press Send 按钮（网页聊天应用不响应它）；" +

@@ -757,9 +757,13 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     const chk = checkClick(d.steps, list.elements.map((e) => e.name), (menusByPid.get(list.pid) ?? []).map((m) => m.path));
     // The button is on another page (Teams: Meet now is on Calendar, 2026-12-25): do the known steps that lead there,
     // read the new page, and ask again for the rest — as a person would. At most two pages deep.
-    const firstUnknown = chk.ok ? -1 : d.steps.findIndex((s) => "press" in s && chk.unknown.includes(s.press));
-    if (!chk.ok && firstUnknown > 0 && hop < 2 && modeRules(actMode()).acts && d.steps.slice(0, firstUnknown).every((s) => "press" in s)) {
-      const prefix = d.steps.slice(0, firstUnknown);
+    // A menu command with "…" opens a dialog (Word: Insert > Table… — 2026-12-25): stop there, read the dialog, ask again.
+    const dialogAt = d.steps.findIndex((s) => "menu" in s && /(\.\.\.|…)\s*$/.test(s.menu));
+    const firstUnknown = chk.ok ? -1 : d.steps.findIndex((s) => ("press" in s && chk.unknown.includes(s.press)) || ("menu" in s && chk.unknown.includes(s.menu)));
+    const cut = dialogAt >= 0 && dialogAt < d.steps.length - 1 && (firstUnknown < 0 || dialogAt < firstUnknown) ? dialogAt + 1 : firstUnknown;
+    if (cut > 0 && hop < 2 && modeRules(actMode()).acts && d.steps.slice(0, cut).every((s) => "press" in s || "menu" in s) &&
+        checkClick(d.steps.slice(0, cut), list.elements.map((e) => e.name), (menusByPid.get(list.pid) ?? []).map((m) => m.path)).ok) {
+      const prefix = d.steps.slice(0, cut);
       const x = await executor.send({ op: "axact", steps: prefix, activate: modeRules(actMode()).activate, pid: list.pid }, 15000);
       log("skydive.act.continue", { hop, prefix: redactSteps(prefix), ok: x.ok, changed: x.changed, next: chk.unknown });
       if (x.ok && x.changed !== false) {
