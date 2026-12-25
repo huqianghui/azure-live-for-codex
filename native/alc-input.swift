@@ -165,6 +165,18 @@ func label(_ e: AXUIElement, _ role: String) -> String {
   let id = str(e, "AXIdentifier"); if !id.isEmpty && !id.hasPrefix("_NS:") { return id }
   // A box known only by its hint (Teams' search: "Search or ask Copilot (⌘ E)").
   if EDITABLE.contains(role) { let ph = str(e, "AXPlaceholderValue"); if !ph.isEmpty && ph.count <= 60 { return ph } }
+  // A field named by the label next to it (Word's Insert Table: "Number of columns:" — 2026-12-26).
+  if EDITABLE.contains(role) || role == "AXIncrementor" || role == "AXPopUpButton" {
+    if let t = attr(e, "AXTitleUIElement") { let tl = t as! AXUIElement; let s = str(tl, "AXValue").isEmpty ? str(tl, "AXTitle") : str(tl, "AXValue"); if !s.isEmpty && s.count <= 60 { return s } }
+    if let p = attr(e, "AXParent") {
+      let sib = kids(p as! AXUIElement)
+      if let i = sib.firstIndex(where: { CFEqual($0, e) }) {
+        for j in stride(from: i - 1, through: max(0, i - 3), by: -1) where str(sib[j], "AXRole") == "AXStaticText" {
+          let s = str(sib[j], "AXValue"); if !s.isEmpty && s.count <= 60 { return s }
+        }
+      }
+    }
+  }
   return ""
 }
 
