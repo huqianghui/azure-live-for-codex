@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.2.4.0 (2026-12-26)
+
+Everyday apps: Teams, Outlook, Word, Excel, PowerPoint — tested in the owner's own apps (Office in new documents only).
+
+### Added
+- **Menu commands**: every command an app has, by its menu path ("Insert > Table...", "Format > Style...") read from
+  the app's own menu bar (Word 294, Excel 322, Teams 132); a step can run one. Irreversible ones still confirm.
+- **App skills** for Teams, Outlook, Word, Excel, PowerPoint: where things are and how a person does them, given to the
+  model that picks the steps and to Codex.
+- **Next page / dialog**: when the button is on another page (Teams: Meet now on Calendar) or a menu opens a dialog or
+  pane, the app does the steps that lead there, reads the new window, and asks again for the rest.
+- **Claude (Claude Code) as a second backend** next to Codex: automatic (documents → Claude, code → Codex), a setting,
+  or said in the request. Default is Codex until Claude is verified on the owner's work.
+- Sending runs after a **3 s countdown** (说“取消”停下); deleting, paying, quitting, closing still need a yes.
+- The capsule says who works for how long ("Codex 在做 · 45 秒 · …"); after 60 s Live asks whether to keep waiting.
+- "直接做好 / 批量" → the backend; "我看着 / 一步步" → never quietly to the backend. Errors in plain words.
+- 全选 / 撤销 as instant commands.
+
+### Fixed
+- The front app is asked from LaunchServices each time: the long-running helper's NSWorkspace stayed at Firefox while
+  Teams, Word, Excel and Outlook were in front, and one request was typed into Firefox's address bar.
+- Unnamed fields take the name of their label (Word's Insert Table columns / rows).
+- Native editors that refuse accessibility writes (Word's page, Excel's formula bar) get real keys to that app only.
+- A focused control's Space only counts when the window changed; web controls without actions are clicked (Teams Calls).
+- Claude: a missing working folder or a failed start is reported instead of a task that never ends.
+
+### Verified
+- Teams: chat to self, Calls, back to Chat. Word (new document): paragraph, 2×2 table, Heading 1, track changes —
+  all without Codex (5–12 s each). Not yet: Word comments, Excel, PowerPoint, Outlook, Meet now, Claude.
+
 ## 0.2.3.2 (2026-12-24)
 
 Microsoft Teams, verified in the owner's Teams (messages to the owner's own chat, each checked on a screenshot).
