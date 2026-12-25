@@ -823,7 +823,9 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     const dialogAt = d.steps.findIndex((s) => "menu" in s && /(\.\.\.|…)\s*$/.test(s.menu));
     const unknownNames = chk.ok ? [] : chk.unknown;
     const firstUnknown = chk.ok ? -1 : d.steps.findIndex((s) => ("press" in s && unknownNames.includes(s.press)) || ("menu" in s && unknownNames.includes(s.menu)));
-    const cut = dialogAt >= 0 && dialogAt < d.steps.length - 1 && (firstUnknown < 0 || dialogAt < firstUnknown) ? dialogAt + 1 : firstUnknown;
+    // Also when the menu is the LAST step: the dialog still has to be filled and confirmed (Word's Insert Table stayed
+    // open and blocked every later request, 2026-12-26).
+    const cut = dialogAt >= 0 && (firstUnknown < 0 || dialogAt < firstUnknown) ? dialogAt + 1 : firstUnknown;
     if (cut > 0 && hop < 2 && modeRules(actMode()).acts && d.steps.slice(0, cut).every((s) => "press" in s || "menu" in s) &&
         checkClick(d.steps.slice(0, cut), list.elements.map((e) => e.name), (menusByPid.get(list.pid) ?? []).map((m) => m.path)).ok) {
       const prefix = d.steps.slice(0, cut);

@@ -33,7 +33,11 @@ export const APP_SKILLS: AppSkill[] = [
     text: [
       "Word：功能优先用菜单命令（插入表格、批注、修订、样式、字体、段落都在菜单里）。",
       "在正文写字：press 正文区域（Page 1 content 之类），type 内容。改某一段：先用菜单里的查找定位，或 key 移动光标。",
-      "修订：菜单里的 Track Changes；批注：Insert > Comment。",
+      "插入表格：menu Insert > Table...，在对话框里填列数和行数再 press OK。",
+      "标题样式：先把光标放在那一段（或全选），menu Format > Style...，在对话框里选 Heading 1（标题 1）再 press OK / Apply。",
+      "修订：menu Tools > Track Changes > Highlight Changes...，在对话框里勾选 Track changes while editing 再 press OK。",
+      "批注：menu Insert > Comment，然后 type 批注内容。",
+      "对话框打开着时，先把它做完或 press Cancel，再做别的。",
     ].join(""),
   },
   {
