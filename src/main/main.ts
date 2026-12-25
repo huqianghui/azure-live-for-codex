@@ -826,7 +826,10 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     // Also when the menu is the LAST step: the dialog still has to be filled and confirmed (Word's Insert Table stayed
     // open and blocked every later request, 2026-12-26).
     const cut = dialogAt >= 0 && (firstUnknown < 0 || dialogAt < firstUnknown) ? dialogAt + 1 : firstUnknown;
-    if (cut > 0 && hop < 2 && modeRules(actMode()).acts && d.steps.slice(0, cut).every((s) => "press" in s || "menu" in s) &&
+    // The steps before it may also type or press keys (Word: Insert > Comment, type, then Post comment appears),
+    // as long as none of them is something that cannot be undone.
+    if (cut > 0 && hop < 2 && modeRules(actMode()).acts && d.steps.slice(0, cut).every((s) => "press" in s || "menu" in s || "type" in s || "key" in s) &&
+        assessRisk(text, d.steps.slice(0, cut)).level === "none" &&
         checkClick(d.steps.slice(0, cut), list.elements.map((e) => e.name), (menusByPid.get(list.pid) ?? []).map((m) => m.path)).ok) {
       const prefix = d.steps.slice(0, cut);
       const x = await executor.send({ op: "axact", steps: prefix, activate: modeRules(actMode()).activate, pid: list.pid }, 15000);
