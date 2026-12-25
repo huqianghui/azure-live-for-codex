@@ -820,7 +820,9 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     // The button is on another page (Teams: Meet now is on Calendar, 2026-12-25): do the known steps that lead there,
     // read the new page, and ask again for the rest — as a person would. At most two pages deep.
     // A menu command with "…" opens a dialog (Word: Insert > Table… — 2026-12-25): stop there, read the dialog, ask again.
-    const dialogAt = d.steps.findIndex((s) => "menu" in s && /(\.\.\.|…)\s*$/.test(s.menu));
+    // After ANY menu command with more steps to come, re-read the window: menus open dialogs and panes (Word's
+    // Insert > Comment opens a pane whose Post comment button was not planned for, 2026-12-26).
+    const dialogAt = d.steps.findIndex((s, i) => "menu" in s && (/(\.\.\.|…)\s*$/.test(s.menu) || i < d.steps.length - 1));
     const unknownNames = chk.ok ? [] : chk.unknown;
     const firstUnknown = chk.ok ? -1 : d.steps.findIndex((s) => ("press" in s && unknownNames.includes(s.press)) || ("menu" in s && unknownNames.includes(s.menu)));
     // Also when the menu is the LAST step: the dialog still has to be filled and confirmed (Word's Insert Table stayed
