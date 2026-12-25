@@ -17,7 +17,7 @@ const PAGES: { group: string; items: { id: PageId; label: string; icon: string; 
     items: [
       { id: "general", label: "通用", icon: "sliders", subtitle: "连接、诊断和 Codex 程序" },
       { id: "voice", label: "语音", icon: "waveform", subtitle: "实时对话用的 Azure GPT-Live 部署和音色" },
-      { id: "codex", label: "后台推理", icon: "edit", subtitle: "交给 Codex 的任务用哪个模型、能做什么" },
+      { id: "codex", label: "后台", icon: "edit", subtitle: "交给 Codex 或 Claude 的任务：交给谁、用哪个模型、能做什么" },
     ],
   },
   {
@@ -159,6 +159,15 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
     ),
     codex: (
       <>
+        <Section title="交给谁">
+          <Row title="后台" desc={st.backend === "claude" ? "都交给 Claude（Claude Code）" : st.backend === "codex" ? "都交给 Codex" : "自动：做 PPT、Excel、Word、报告这类文档交给 Claude，代码和项目交给 Codex；说“让 Claude / 用 Codex”时按你说的"}>
+            <select className="sselect" value={st.backend ?? "auto"} onChange={(e) => save({ backend: e.target.value as Settings["backend"] })}>
+              <option value="auto">自动（推荐）</option>
+              <option value="codex">总是 Codex</option>
+              <option value="claude">总是 Claude</option>
+            </select>
+          </Row>
+        </Section>
         <Section title="模型">
           <Row title="推理模型" desc="后台任务用的模型，和实时对话的模型分开选">
             <select className="sselect" value={st.codexModel} onChange={(e) => save({ codexModel: e.target.value, effort: "auto" })}>

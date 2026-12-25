@@ -44,6 +44,9 @@ export interface Settings {
   skydiveAppNotes: Record<string, string[]>;
   /** Black out password manager windows in shared desktop frames and keyframes. */
   maskPasswordApps: boolean;
+  /** Which backend works on delegated tasks: auto (documents → Claude, code → Codex), or always one of them.
+   *  "让 Claude / 用 Codex" in the request always wins. */
+  backend: "auto" | "codex" | "claude";
 }
 
 export type SkydiveActMode = "background" | "drive" | "dryRun" | "guide";

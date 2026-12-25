@@ -586,7 +586,7 @@ export class DelegationBridge {
     }
     t.status = "completed";
     this.step(t, "info", "后台任务完成", true);
-    this.speakResult(t, t.finalText ? `后台 Codex 的结论：${t.finalText}` : "后台任务完成了，但没有返回文字结论。");
+    this.speakResult(t, t.finalText ? `后台${String(t.threadId ?? "").startsWith("claude:") ? " Claude" : " Codex"} 的结论：${t.finalText}` : "后台任务完成了，但没有返回文字结论。");
   }
 
   private speakResult(t: Task, text: string): void {

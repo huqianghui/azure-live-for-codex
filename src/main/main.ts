@@ -1,6 +1,7 @@
 // Electron main process: owns credentials, the Live session request, the codex app-server child,
 // and the delegation bridge. The renderer handles media and UI only.
 import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, screen, session, shell, systemPreferences, Tray } from "electron";
+import { ClaudeBackend, chooseBackend } from "./claude/claudeBackend";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
 import os from "node:os";
@@ -9,7 +10,7 @@ import { CodexAppServer } from "./codex/appServer";
 import type { ServerRequest } from "./codex/jsonRpc";
 import { DelegationBridge } from "./bridge/delegationBridge";
 import { autoEffort, clampEffort, shortCommand } from "./bridge/text";
-import { codexVersion, findCodex, liveSessionsUrl, mergeEnv, readCodexConfig, readLoginShellEnv, type CodexConfigInfo } from "./environment";
+import { codexVersion, findCli, findCodex, liveSessionsUrl, mergeEnv, readCodexConfig, readLoginShellEnv, type CodexConfigInfo } from "./environment";
 import { buildPreviewConfig, buildSessionConfig, createLiveSession } from "./live/liveSession";
 import { DesktopLease, scriptRunner } from "./skydive/lease";
 import { SkydiveController, warmupSucceeded } from "./skydive/controller";
@@ -49,6 +50,7 @@ const DEFAULT_SETTINGS: Settings = {
   skydiveActMode: "background",
   skydiveAppNotes: {},
   maskPasswordApps: true,
+  backend: "auto",
 };
 
 let win: BrowserWindow | null = null;
@@ -138,7 +140,20 @@ function currentModel() {
   return models.find((m) => m.model === want || m.id === want) ?? models.find((m) => m.isDefault) ?? models[0] ?? null;
 }
 
+// ---- Claude as a second backend (claude/claudeBackend.ts) ---------------------------------------------------
+
+/** The backend chosen for the task being started (resolveModelAndEffort runs first in the bridge's startTask). */
+let taskBackend: "codex" | "claude" = "codex";
+let claude: ClaudeBackend | null = null;
+
+function claudeBin(): string | null {
+  return findCli("claude", "", childEnv.PATH);
+}
+
 function resolveModelAndEffort(request: string): { model: string | null; effort: string | null } {
+  // Skydive's executor stays Codex (its computer-use tools); other tasks go where chooseBackend() says.
+  taskBackend = !skydive.state.active && claudeBin() ? chooseBackend(request, state.settings.backend ?? "auto") : "codex";
+  if (taskBackend === "claude") return { model: "Claude Code", effort: null };
   if (skydive.state.active) return { model: skydive.state.model, effort: resolveSkydiveEffort(state.settings.skydiveEffort, skydive.state.model, state.codex.models) };
   const m = currentModel();
   if (!m) return { model: state.settings.codexModel || null, effort: state.settings.effort === "auto" ? null : state.settings.effort };
@@ -150,8 +165,17 @@ function resolveModelAndEffort(request: string): { model: string | null; effort:
 
 const bridge = new DelegationBridge({
   sendLive: (event) => win?.webContents.send(IPC.liveSend, event),
-  ensureThread,
+  ensureThread: async () => (taskBackend === "claude" ? `claude:${Date.now()}` : ensureThread()),
   startTurn: async ({ threadId, text, imagePaths, model, effort, readOnly }) => {
+    if (threadId.startsWith("claude:")) {
+      const bin = claudeBin();
+      if (!bin) throw new Error("没有找到 claude 命令（Claude Code）");
+      claude?.stop();
+      claude = new ClaudeBackend({ bin, cwd: state.codex.threadCwd ?? state.settings.workspace ?? os.homedir(), env: childEnv, canWrite: !readOnly, log }, (m, p) => bridge.handleCodexNotification(m, p));
+      const prompt = imagePaths.length ? `${text}\n（共享画面的截图：${imagePaths.join("、")}，需要时用 Read 打开看）` : text;
+      log("claude.start", { cwd: state.codex.threadCwd ?? state.settings.workspace, canWrite: !readOnly });
+      return { turnId: claude.start(prompt, threadId).turnId };
+    }
     const input: unknown[] = [{ type: "text", text }, ...imagePaths.map((p) => ({ type: "localImage", path: p }))];
     const params: Record<string, unknown> = {
       threadId,
@@ -172,9 +196,11 @@ const bridge = new DelegationBridge({
     return { turnId: String(res.turn.id) };
   },
   steerTurn: async ({ threadId, turnId, text }) => {
+    if (threadId.startsWith("claude:")) return void claude?.steer(text);
     await requireCodex().request("turn/steer", { threadId, expectedTurnId: turnId, input: [{ type: "text", text }] });
   },
   interruptTurn: async ({ threadId, turnId }) => {
+    if (threadId.startsWith("claude:")) return void claude?.stop();
     await requireCodex().request("turn/interrupt", { threadId, turnId });
   },
   captureKeyframe,
@@ -1341,7 +1367,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "workspace"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];
