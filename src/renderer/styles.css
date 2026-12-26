@@ -292,3 +292,8 @@ html.capsule-window, html.capsule-window body, html.capsule-window #root { backg
 .settings-page:not(:has(.srow)) { display: none; }
 .settings-page-name { color: var(--muted); font-size: 13px; margin: 18px 0 6px; }
 .settings-content:has(.settings-page .srow) .settings-none { display: none; }
+
+/* A narrow window: the top bar's pieces shrink with an ellipsis instead of being cut off (2026-12-26). */
+.topbar { min-width: 0; overflow: hidden; }
+.topbar > * { min-width: 0; flex-shrink: 1; }
+.topbar .title, .topbar .chip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

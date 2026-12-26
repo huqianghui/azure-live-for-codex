@@ -24,8 +24,8 @@ export const APP_SKILLS: AppSkill[] = [
     text: [
       "Outlook：新建邮件 press New Mail（或菜单里的新建邮件），新窗口里有 To、Cc、Subject 和正文。",
       "收件人：press To，type 地址或名字，key return 选中；抄送同理用 Cc。附件用菜单里插入文件的命令。",
-      "发送：press Send。回复 Reply、全部回复 Reply All、转发 Forward 都在打开的邮件上方。",
-      "整理：Flag 旗标、Mark as Read/Unread、Move 移动、Delete 删除；日历在左侧 Calendar。",
+      "发送：press Send。回复 menu Message > Reply，全部回复 Message > Reply All，转发 Message > Forward（先选中那封邮件）。",
+      "整理：移动 menu Message > Move > Choose Folder...；Flag 旗标、Mark as Read/Unread、Delete 按名单里的按钮；日历 menu View > Go To > Calendar。",
     ].join(""),
   },
   {
@@ -44,14 +44,17 @@ export const APP_SKILLS: AppSkill[] = [
     names: ["Microsoft Excel", "Excel"],
     text: [
       "Excel：跳到单元格：press 名称框 name box，type 地址（如 A1），key return；然后 type 内容，key return 写入并下移。",
-      "函数直接 type，如 =SUM(A2:A3)。排序、筛选、插入行列、图表、数据透视表优先用菜单命令。",
+      "函数直接 type，如 =SUM(A2:A3)、=AVERAGE(B2:B3)。",
+      "排序：先选中区域（press name box，type A1:B3，key return），menu Data > Sort...，在对话框里选列和顺序再 press OK。",
+      "筛选：menu Data > AutoFilter（再执行一次关闭）；清除筛选 Data > Clear Filters。透视表：选中区域后 menu Data > Summarize with PivotTable。",
+      "插入行列：Insert > Rows / Insert > Columns；新工作表：Insert > Sheet > Insert Sheet；图表：Insert > Chart > Column 等；冻结窗格：Window > Freeze Panes；跳到单元格也可 Edit > Find > Go To...。",
     ].join(""),
   },
   {
     names: ["Microsoft PowerPoint", "PowerPoint"],
     text: [
-      "PowerPoint：新建幻灯片、版式、插入图片、放映都在菜单命令里。",
-      "在幻灯片标题或正文写字：press 那个占位框，type 内容。放映中翻页：key return 或 key escape 结束。",
+      "PowerPoint：新建幻灯片 menu Insert > New Slide；从当前页放映 Slide Show > Play from Current Slide，从头放映 Slide Show > Play from Start；图表 Insert > Chart > …。",
+      "在标题或正文写字：press 那个占位框（Title / Text placeholder 之类），type 内容。放映中下一页 key return，结束 key escape。",
     ].join(""),
   },
 ];

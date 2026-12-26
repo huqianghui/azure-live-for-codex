@@ -25,6 +25,7 @@ import { asksForConfirmation, assessRisk, CONFIRMED_NOTE, confirmAnswer, countdo
 import { parseInstant, type Instant, type LastScroll } from "./skydive/instant";
 import { guideMarks, guidePoint } from "./skydive/guide";
 import { skillFor } from "./skydive/appSkills";
+import { fitInside, initialBounds, minSizeFor, sameRect } from "../shared/fit";
 import { formatNotes, notesFor, notesLine, parseNotes } from "../shared/notes";
 import { maskFractions, PASSWORD_APP_BUNDLES, PASSWORD_PROCESS_NAMES, sameMasks, type MaskRect } from "../shared/masks";
 import { IPC, type UiCommand, type AppState, type OverlayMark, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
@@ -789,6 +790,12 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     const r = await session.ask(text);
     const d = r.call ? decide(rt, r.call) : ({ kind: "invalid", why: r.error ?? "没有给出操作" } as const);
     log("skydive.route", { text, input, app: list.app, elements: list.elements.length, allowed: rt.allowed, decision: d.kind, decideMs: r.ms, sinceLastWordMs: Date.now() - lastWordAt, error: r.error });
+    if (d.kind === "answer" && hop > 0) {
+      // Asked "anything left?" after a page / dialog / menu: nothing left — the request is done.
+      skydive.acting("已完成");
+      bridge.instruct("应用已经替用户做完了这件事。只用一句很短的话确认。不要播报这条说明。");
+      return true;
+    }
     if (d.kind === "answer") {
       if (input === "voice") answered.push({ text, at: Date.now() });
       // Spoken: GPT-Live heard it and answers. Typed: GPT-Live never heard it, so hand it the question.
@@ -822,7 +829,10 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     // A menu command with "…" opens a dialog (Word: Insert > Table… — 2026-12-25): stop there, read the dialog, ask again.
     // After ANY menu command with more steps to come, re-read the window: menus open dialogs and panes (Word's
     // Insert > Comment opens a pane whose Post comment button was not planned for, 2026-12-26).
-    const dialogAt = d.steps.findIndex((s, i) => "menu" in s && (/(\.\.\.|…)\s*$/.test(s.menu) || i < d.steps.length - 1));
+    // …and also when it is the last step: a menu often opens something that still needs input (Word's Insert >
+    // Comment opened the comment box, nothing was typed or posted). The model is asked once more; if nothing is left,
+    // it says so (not_an_action) and the request is done.
+    const dialogAt = d.steps.findIndex((s) => "menu" in s);
     const unknownNames = chk.ok ? [] : chk.unknown;
     const firstUnknown = chk.ok ? -1 : d.steps.findIndex((s) => ("press" in s && unknownNames.includes(s.press)) || ("menu" in s && unknownNames.includes(s.menu)));
     // Also when the menu is the LAST step: the dialog still has to be filled and confirmed (Word's Insert Table stayed
@@ -840,7 +850,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
         skydive.acting(`已切到新页面：${describeSteps(prefix)}，接着做`);
         await new Promise((r) => setTimeout(r, 700));
         await refreshAxList(true);
-        return actSilently(`${text}（已经${describeSteps(prefix)}，现在在新页面上，只做剩下的步骤）`, "text", hop + 1);
+        return actSilently(`${text}（已经${describeSteps(prefix)}，现在界面变了；只做还没做完的步骤，比如输入内容、填写、确认；如果已经全部做完，用 not_an_action）`, "text", hop + 1);
       }
     }
     if (!chk.ok) {
@@ -1359,11 +1369,13 @@ function nativeThemeBackground(): string {
 }
 
 function createWindow(): void {
+  // Sized for the display the pointer is on (where the user is looking), never wider or taller than its usable area.
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const min = minSizeFor(area);
   win = new BrowserWindow({
-    width: 1320,
-    height: 880,
-    minWidth: 980,
-    minHeight: 640,
+    ...initialBounds(area),
+    minWidth: min.width,
+    minHeight: min.height,
     title: "Azure Live for Codex",
     titleBarStyle: "hiddenInset",
     trafficLightPosition: { x: 18, y: 18 },
@@ -1385,6 +1397,27 @@ function createWindow(): void {
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) void win.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
   else void win.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
   win.on("closed", () => (win = null));
+  win.once("ready-to-show", () => keepOnScreen(win));
+  win.on("show", () => keepOnScreen(win));
+  // After a drag ends (macOS fires "moved" once, at the end): a window dropped onto a smaller display is made to fit.
+  win.on("moved", () => keepOnScreen(win, true));
+}
+
+/** Keep the main window inside the visible area of its display (owner, 2026-12-26: its left and right edges were cut
+ *  off). At start, when shown, on display changes, and after a drag that left it larger than its new display. */
+function keepOnScreen(w: BrowserWindow | null, onlyIfTooBig = false): void {
+  if (!w || w.isDestroyed() || w.isFullScreen()) return;
+  const b = w.getBounds();
+  const area = screen.getDisplayMatching(b).workArea;
+  // A window the user pushed partly off a display on purpose stays there; only one larger than the display is fixed.
+  if (onlyIfTooBig && b.width <= area.width && b.height <= area.height) return;
+  const min = minSizeFor(area);
+  w.setMinimumSize(min.width, min.height);
+  const to = fitInside(b, area);
+  if (!sameRect(to, b)) {
+    w.setBounds(to);
+    log("window.keptOnScreen", { from: b, to, area });
+  }
 }
 
 function installMediaHandlers(): void {
@@ -1660,12 +1693,14 @@ if (!app.requestSingleInstanceLock()) {
     // As in Codex: Control+Space starts Skydive, and the same shortcut stops it (configurable).
     registerSkydiveShortcut();
     startMaskWatch();
+    for (const ev of ["display-metrics-changed", "display-removed", "display-added"] as const) screen.on(ev as any, () => setTimeout(() => keepOnScreen(win), 300));
     createTray();
     await discoverEnvironment();
     await startCodex();
   });
 
   app.on("activate", () => {
+    keepOnScreen(win);
     if (!win) createWindow();
   });
 
