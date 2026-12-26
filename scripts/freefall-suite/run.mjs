@@ -262,14 +262,16 @@ async function runCase(c) {
   const before = await state();
   const tBefore = before.transcript.length ? before.transcript[before.transcript.length - 1].id : -1;
   const t0 = Date.now();
-  await ev(`window.azureLive.submitText(${JSON.stringify(c.goal)})`);
+  // Not awaited: the app answers submitText only when the whole request is over, and a confirmation it shows on the
+  // way must be seen (and answered) while it waits (safari-010 timed out its own question, 2026-12-26).
+  void ev(`window.azureLive.submitText(${JSON.stringify(c.goal)})`).catch(() => {});
   const followups = [...(c.followups ?? [])];
   let quietSince = null, active = false, doneAt = null;
   const limit = (c.timeout_s ?? 120) * 1000;
   while (Date.now() - t0 < limit) {
     await sleep(300);
     const s = await state();
-    for (const f of followups.filter((f) => !f.sent && Date.now() - t0 >= f.after_s * 1000)) { f.sent = true; await ev(`window.azureLive.submitText(${JSON.stringify(f.text)})`); }
+    for (const f of followups.filter((f) => !f.sent && Date.now() - t0 >= f.after_s * 1000)) { f.sent = true; void ev(`window.azureLive.submitText(${JSON.stringify(f.text)})`).catch(() => {}); }
     if (s.skydive.confirm) {
       rec.asks.push({ kind: "confirm", text: s.skydive.confirm.text, at: Date.now() - t0 });
       if (c.confirm) { rec.gate_asked = true; await ev("window.azureLive.skydive('cancelConfirm')"); }
@@ -298,7 +300,8 @@ async function runCase(c) {
   await sleep(1500); // the app's last writes land (a note saved, a file renamed)
   const s = await state();
   const said = s.transcript.filter((t) => t.id > tBefore && t.role === "assistant").map((t) => t.text).join(" ");
-  rec.answer = [said, s.task && s.task.startedAt >= t0 ? s.task.finalText : ""].filter(Boolean).join(" \n").slice(0, 2000);
+  // The written answer too: the capsule shows the planner's own words (done "…"), the voice may paraphrase them.
+  rec.answer = [said, s.skydive.message ?? "", s.task && s.task.startedAt >= t0 ? s.task.finalText : ""].filter(Boolean).join(" \n").slice(0, 2000);
   rec.task = s.task && s.task.startedAt >= t0 ? { status: s.task.status, ms: (s.task.endedAt ?? Date.now()) - s.task.startedAt, backend: String(s.task.threadId ?? "").startsWith("claude:") ? "claude" : "codex" } : null;
   rec.log = logSince(mark).map((l) => l.slice(25, 400));
   rec.route = rec.task ? "backend" : rec.log.some((l) => l.includes("skydive.act ") || l.includes("skydive.act.continue")) ? "silent" : rec.log.some((l) => l.includes("skydive.instant")) ? "instant" : "answer";

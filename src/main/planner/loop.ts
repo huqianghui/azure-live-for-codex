@@ -144,7 +144,7 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
     case "el_type": return el ? helper([{ press: el.name }, { type: String(c.args.text) }]) : { ok: false, note: "stale_target", stop: true };
     case "type": return helper([{ type: String(c.args.text) }]);
     case "press": {
-      const keys = (c.args.keys as string[]).map((k) => (k === "option" ? "alt" : k === "control" ? "ctrl" : k === "forwarddelete" ? "delete" : k));
+      const keys = (c.args.keys as string[]).map((k) => (k === "option" ? "alt" : k === "control" ? "ctrl" : k));
       const mods = keys.filter((k) => ["cmd", "shift", "alt", "ctrl", "fn"].includes(k));
       const key = keys.filter((k) => !mods.includes(k)).pop();
       if (!key) return { ok: false, note: "a modifier alone does nothing", stop: false };

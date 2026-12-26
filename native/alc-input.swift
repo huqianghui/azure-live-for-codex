@@ -74,12 +74,11 @@ func startWatch() -> Bool {
   return true
 }
 
+// Every key name of freefall's macOS table (clients/brain/lines/src/keys.rs, MIT): "d" was missing, so Finder's
+// Cmd+D (Duplicate) failed every time (2026-12-26).
 let keyCodes: [String: CGKeyCode] = [
-  "return": 36, "enter": 36, "tab": 48, "space": 49, "delete": 51, "backspace": 51, "escape": 53, "esc": 53,
-  "left": 123, "right": 124, "down": 125, "up": 126, "home": 115, "end": 119, "pageup": 116, "pagedown": 121,
-  "a": 0, "c": 8, "v": 9, "x": 7, "z": 6, "s": 1, "f": 3, "w": 13, "q": 12, "n": 45, "t": 17, "l": 37, "r": 15,
-  "=": 24, "plus": 24, "-": 27, "minus": 27, "0": 29, "[": 33, "]": 30,
-  "e": 14, "k": 40, "g": 5, "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25,
+  "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23, "9": 25, "7": 26, "8": 28, "0": 29, "=": 24, "+": 24, "-": 27, "]": 30, "[": 33, "'": 39, ";": 41, "\\": 42, ",": 43, "/": 44, ".": 47, "`": 50, "return": 36, "tab": 48, "space": 49, "delete": 51, "escape": 53, "forwarddelete": 117, "home": 115, "end": 119, "pageup": 116, "pagedown": 121, "left": 123, "right": 124, "down": 125, "up": 126, "help": 114, "capslock": 57, "f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97, "f7": 98, "f8": 100, "f9": 101, "f10": 109, "f11": 103, "f12": 111, "volumeup": 72, "volumedown": 73, "mute": 74,
+  "enter": 36, "esc": 53, "backspace": 51, "plus": 24, "minus": 27,
 ]
 
 func flags(_ mods: [String]) -> CGEventFlags {
@@ -345,6 +344,36 @@ func documentPath(_ w: AXUIElement) -> String? {
   if d.isEmpty { return nil }
   if let u = URL(string: d), u.isFileURL { return u.path }
   return d.hasPrefix("/") ? d : nil
+}
+
+/// The target app's front window as a JPEG (the planner's screenshot, freefall's design): `screencapture -l` of that
+/// window only (covered windows are captured as they are, nothing else on screen is), scaled to at most `maxW` px.
+/// Returns the image size and the window's frame in screen points, so a point on the image maps back to the screen.
+func windowShot(_ pid: pid_t, maxW: Int) -> [String: Any] {
+  let info = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
+  // The app's main window: the largest of its normal windows (the first in the list can be a 32 pt toolbar strip).
+  let area: ([String: Any]) -> Double = { d in let b = d[kCGWindowBounds as String] as? [String: Any]; return ((b?["Width"] as? Double) ?? 0) * ((b?["Height"] as? Double) ?? 0) }
+  let mine = info.filter { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid && ($0[kCGWindowLayer as String] as? Int) == 0 }
+  guard let w = mine.max(by: { area($0) < area($1) }),
+        let num = w[kCGWindowNumber as String] as? Int,
+        let b = w[kCGWindowBounds as String] as? [String: Any] else { return ["ok": false, "error": "no window"] }
+  let frame = CGRect(x: (b["X"] as? Double) ?? 0, y: (b["Y"] as? Double) ?? 0, width: (b["Width"] as? Double) ?? 0, height: (b["Height"] as? Double) ?? 0)
+  let file = NSTemporaryDirectory() + "alc-shot-\(getpid())-\(num).png"
+  let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-o", "-l", String(num), file]
+  do { try p.run() } catch { return ["ok": false, "error": "screencapture: \(error)"] }
+  p.waitUntilExit()
+  defer { try? FileManager.default.removeItem(atPath: file) }
+  guard let img = NSImage(contentsOfFile: file), let rep = img.representations.first else { return ["ok": false, "error": "no image (screen recording permission?)"] }
+  let srcW = rep.pixelsWide, srcH = rep.pixelsHigh
+  let scale = min(1.0, Double(maxW) / Double(max(1, srcW)))
+  let outW = max(1, Int(Double(srcW) * scale)), outH = max(1, Int(Double(srcH) * scale))
+  guard let bmp = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: outW, pixelsHigh: outH, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return ["ok": false, "error": "bitmap"] }
+  NSGraphicsContext.saveGraphicsState()
+  NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bmp)
+  img.draw(in: NSRect(x: 0, y: 0, width: outW, height: outH))
+  NSGraphicsContext.restoreGraphicsState()
+  guard let jpg = bmp.representation(using: .jpeg, properties: [.compressionFactor: 0.72]) else { return ["ok": false, "error": "jpeg"] }
+  return ["ok": true, "w": outW, "h": outH, "x": Int(frame.minX), "y": Int(frame.minY), "sw": Int(frame.width), "sh": Int(frame.height), "jpeg": jpg.base64EncodedString()]
 }
 
 func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0) -> [String: Any] {
@@ -851,7 +880,7 @@ func stillSame(_ name: String, _ it: (el: AXUIElement, role: String)) -> Bool {
 
 /// Keys go to the target app only in background mode (the frontmost app may be another one).
 func sendKey(_ key: String, _ mods: [String]) -> Bool {
-  guard let code = keyCodes[key.lowercased()] else { return false }
+  guard let code = keyCodes[key.lowercased()] else { lastError = "unknown key \(key)"; return false }
   if !background { return pressKey(key, mods) }
   let src = CGEventSource(stateID: .hidSystemState)
   let f = flags(mods)
@@ -1146,6 +1175,8 @@ func handle(_ op: String, _ cmd: [String: Any]) {
     guard AXIsProcessTrusted() else { reply(["ok": false, "error": "not trusted"]); return }
     let ok = pressKey((cmd["key"] as? String) ?? "", (cmd["mods"] as? [String]) ?? []); restoreInput()
     reply(ok ? ["ok": true] : ["ok": false, "error": "unknown key"])
+  case "shot":  // the planner's screenshot of the target app's front window
+    reply(windowShot(pid_t((cmd["pid"] as? Int) ?? Int(cachePid)), maxW: (cmd["maxW"] as? Int) ?? 1280))
   case "inputsource":  // read-only, for tests: the selected input source
     reply(["ok": true, "id": DispatchQueue.main.sync { inputSourceID() }])
   case "apps":

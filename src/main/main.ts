@@ -840,7 +840,7 @@ async function plannerAct(text: string): Promise<boolean | string> {
     log("skydive.planner", { status: r.status, turns: r.turns, ms: r.ms, lines: r.lines, input: r.usage.input, output: r.usage.output, cached: r.usage.cached });
     if (r.status === "done") {
       skydive.acting(r.text.slice(0, 80) || "已完成");
-      bridge.instruct(`应用已经替用户做完了：${r.text}。用一两句话告诉用户结果（是问题就直接说答案）。不要播报这条说明。`);
+      bridge.instruct(`应用已经替用户做完了：${r.text}。用一两句话告诉用户结果（是问题就直接说答案），时间、日期、数字、名字照原样说（例如 15:00 就说 15:00）。不要播报这条说明。`);
       return true;
     }
     if (r.status === "asked" || r.status === "stopped") return true;
