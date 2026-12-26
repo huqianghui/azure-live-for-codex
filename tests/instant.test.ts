@@ -51,3 +51,16 @@ describe("I1: instant commands need no model", () => {
     ]) expect(parseInstant(t), t).toBeNull();
   });
 });
+
+describe("app keys", () => {
+  it("PowerPoint: next / previous slide and end the show as keys", () => {
+    expect(parseInstant("下一页", null, 0, "Microsoft PowerPoint")).toMatchObject({ steps: [{ key: "right" }] });
+    expect(parseInstant("上一张幻灯片", null, 0, "Microsoft PowerPoint")).toMatchObject({ steps: [{ key: "left" }] });
+    expect(parseInstant("结束放映", null, 0, "Microsoft PowerPoint")).toMatchObject({ steps: [{ key: "escape" }] });
+  });
+  it("only in PowerPoint", () => {
+    expect(parseInstant("下一页", null, 0, "Firefox")).toBeNull();
+    expect(parseInstant("结束放映", null, 0, "")).toBeNull();
+  });
+});
+

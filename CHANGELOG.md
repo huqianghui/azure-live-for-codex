@@ -28,6 +28,9 @@
   new sheet tab), the same steps ran again — the filter was switched back off, two sheets were added — and the
   request still went to Codex. Steps that ran are never run again; a menu command already run for a request is
   dropped if the model asks for it once more; a partly done request reports where it stopped.
+- **PowerPoint**: the slide's title and body boxes are not in the accessibility tree; the skill now types into them
+  by keys (Esc, Tab to the box, Return, type, Esc). In a slide show (no elements at all) 下一页 / 上一页 / 结束放映
+  are instant keys instead of a minute of Codex.
 - The helper lost Excel's process ("no target app" / "no element list") after a dialog closed; it now looks the
   process up in the workspace's list too.
 

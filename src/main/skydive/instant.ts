@@ -42,6 +42,14 @@ const KEYS: [RegExp, Step, string][] = [
   [/^(按)?tab(键)?$/, key("tab"), "Tab"],
 ];
 
+/** Keys that mean something only in one app. PowerPoint's slide show window shows no elements at all, so "下一页"
+ *  went to Codex and took a minute without knowing whether it worked (2026-12-26). */
+const APP_KEYS: [RegExp, RegExp, Step, string][] = [
+  [/powerpoint/i, /^(翻到)?(下一?页|下一张(幻灯片|片子)?|下一个幻灯片|往后翻(一页)?|翻页)$/, key("right"), "下一页"],
+  [/powerpoint/i, /^(翻到|回到)?(上一?页|上一张(幻灯片|片子)?|上一个幻灯片|往前翻(一页)?)$/, key("left"), "上一页"],
+  [/powerpoint/i, /^(结束|退出|停止|关掉|关闭)(幻灯片)?(放映|播放|演示)$/, key("escape"), "结束放映"],
+];
+
 const SCROLL = /^(往|向)?(下|上|左|右)(滚|翻|滑|拉)(动)?(一点|一些|点|一页|到底|到头|到顶)?$/;
 const REPEAT = /^(再来一次|再来一点|再滚一点|再(往下|往上)?滚|继续滚|再来|多一点|还要)$/;
 const OPEN = /^(打开|启动|运行)([\p{L}\p{N} .\-]{1,24})$/u;
@@ -50,9 +58,10 @@ const COMPOUND = /然后|并且|再|接着|之后|里的|里面|中的|文件|�
 
 const DIR: Record<string, ScrollDir> = { 下: "down", 上: "up", 左: "left", 右: "right" };
 
-export function parseInstant(text: string, last: LastScroll | null = null, now = Date.now()): Instant | null {
+export function parseInstant(text: string, last: LastScroll | null = null, now = Date.now(), app = ""): Instant | null {
   const t = clean(text);
   if (!t || t.length > 30) return null;
+  for (const [a, re, step, label] of APP_KEYS) if (a.test(app) && re.test(t)) return { kind: "steps", steps: [step], label };
   for (const [re, step, label] of KEYS) if (re.test(t)) return { kind: "steps", steps: [step], label };
 
   const s = SCROLL.exec(t);

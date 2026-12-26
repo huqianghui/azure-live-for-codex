@@ -54,7 +54,8 @@ export const APP_SKILLS: AppSkill[] = [
     names: ["Microsoft PowerPoint", "PowerPoint"],
     text: [
       "PowerPoint：新建幻灯片 menu Insert > New Slide；从当前页放映 Slide Show > Play from Current Slide，从头放映 Slide Show > Play from Start；图表 Insert > Chart > …。",
-      "在标题或正文写字：press 那个占位框（Title / Text placeholder 之类），type 内容。放映中下一页 key return，结束 key escape。",
+      "幻灯片里的标题框、正文框不在名单里，用键盘：key escape、key escape（取消选中），key tab 选中第 1 个框（标题），再 key tab 是第 2 个（正文）；选中后 key return 进入编辑，type 内容，key escape 退出编辑（框仍选中，再 key tab 到下一个）。正文多条要点：每条之间 key return。不要交给后台。",
+      "放映中：下一页 / 上一页 / 结束放映由应用直接按键完成。",
     ].join(""),
   },
 ];

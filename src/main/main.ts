@@ -760,7 +760,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     bridge.instruct("用户要应用输入密码。应用从不替用户输入密码或凭据，也不交给后台，请用户自己输入。用一句话告诉用户。不要播报这条说明。");
     return true;
   }
-  const inst = skydive.state.active && executorTrusted && state.settings.skydiveDirectClick ? parseInstant(text, lastScroll) : null;
+  const inst = skydive.state.active && executorTrusted && state.settings.skydiveDirectClick ? parseInstant(text, lastScroll, Date.now(), axList?.app ?? "") : null;
   if (inst) {
     const handled = await runInstant(inst, input);
     if (handled !== null) return handled;
