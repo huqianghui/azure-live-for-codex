@@ -333,6 +333,20 @@ func fitWindow(_ w: AXUIElement) -> [String: Any]? {
 
 extension CGRect { var area: CGFloat { isNull ? 0 : width * height } }
 
+var electronAsked = Set<pid_t>()
+func isElectron(_ app: NSRunningApplication) -> Bool {
+  guard let url = app.bundleURL else { return false }
+  return FileManager.default.fileExists(atPath: url.appendingPathComponent("Contents/Frameworks/Electron Framework.framework").path)
+}
+
+/// The front window's file, from AXDocument (a file URL in most apps), as a plain path.
+func documentPath(_ w: AXUIElement) -> String? {
+  let d = str(w, "AXDocument")
+  if d.isEmpty { return nil }
+  if let u = URL(string: d), u.isFileURL { return u.path }
+  return d.hasPrefix("/") ? d : nil
+}
+
 func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0) -> [String: Any] {
   guard AXIsProcessTrusted() else { return ["ok": false, "error": "not trusted"] }
   let t0 = Date()
@@ -341,6 +355,13 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0) -> 
      let p = runningApp(prefer), !p.isTerminated { chosen = p }
   guard let app = chosen else { return ["ok": false, "error": "no target app"] }
   let root = AXUIElementCreateApplication(app.processIdentifier)
+  // Electron apps (VS Code, Slack, Teams' desktop app) build their accessibility tree only when a client asks for
+  // it: VS Code listed 0 elements, so every editor request went to Codex (2026-12-26, freefall's suite).
+  if isElectron(app), !electronAsked.contains(app.processIdentifier) {
+    electronAsked.insert(app.processIdentifier)
+    AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+    usleep(600_000)
+  }
   let win = (attr(root, "AXFocusedWindow").map { $0 as! AXUIElement }) ?? ((attr(root, "AXWindows") as? [AXUIElement])?.first)
   guard let w = win else { return ["ok": true, "app": app.localizedName ?? "", "pid": app.processIdentifier, "window": "", "focusedEditable": false, "elements": [], "ms": 0] }
   let fitted = fitWindow(w)
@@ -365,6 +386,7 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0) -> 
   return ["ok": true, "app": app.localizedName ?? "", "pid": app.processIdentifier, "window": str(w, "AXTitle"), "via": pid != 0 ? "pid" : targetVia,
           "focusedEditable": focusedEditable(root), "focusedSecure": focusedSecure(root), "elements": elements,
           "ms": Int(Date().timeIntervalSince(t0) * 1000)].merging(fitted.map { ["fitted": $0] } ?? [:]) { a, _ in a }
+    .merging(documentPath(w).map { ["document": $0] } ?? [:]) { a, _ in a }
 }
 
 func onScreen(_ f: CGRect) -> Bool {

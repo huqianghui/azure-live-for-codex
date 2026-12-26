@@ -5,7 +5,7 @@ import type { ScrollDir, Step } from "./route";
 
 export type Instant =
   | { kind: "steps"; steps: Step[]; label: string; scroll?: { dir: ScrollDir; amount: number } }
-  | { kind: "open"; name: string; label: string };
+  | { kind: "open"; name: string; label: string; front: boolean };
 
 /** The last scroll, so "再来一点" can repeat it within REPEAT_MS. */
 export interface LastScroll {
@@ -52,7 +52,7 @@ const APP_KEYS: [RegExp, RegExp, Step, string][] = [
 
 const SCROLL = /^(往|向)?(下|上|左|右)(滚|翻|滑|拉)(动)?(一点|一些|点|一页|到底|到头|到顶)?$/;
 const REPEAT = /^(再来一次|再来一点|再滚一点|再(往下|往上)?滚|继续滚|再来|多一点|还要)$/;
-const OPEN = /^(打开|启动|运行)([\p{L}\p{N} .\-]{1,24})$/u;
+const OPEN = /^(打开|启动|运行|open|launch|start)([\p{L}\p{N} .\-]{1,24})$/u;
 /** "打开" followed by a sequence of actions is not an instant command. */
 const COMPOUND = /然后|并且|再|接着|之后|里的|里面|中的|文件|文件夹|网址|网站|设置里/;
 
@@ -81,9 +81,11 @@ export function parseInstant(text: string, last: LastScroll | null = null, now =
   const o = OPEN.exec(t);
   if (o && !COMPOUND.test(o[2]!)) {
     const raw = text.trim().replace(/[。！？!?，,、]+$/g, "");
-    const m = /(打开|启动|运行)\s*(.+)$/.exec(raw);
-    const name = (m?.[2] ?? o[2]!).replace(/(一下|吧|应用|app)$/i, "").trim();
-    if (name) return { kind: "open", name, label: `打开${name}` };
+    const m = /(打开|启动|运行|open|launch|start)\s*(.+)$/i.exec(raw);
+    const name = (m?.[2] ?? o[2]!).replace(/(一下|吧|应用|app)$/i, "").replace(/^(the|my)\s+/i, "").replace(/\s+in\s+the\s+background$/i, "").replace(/\s+(app|application)$/i, "").trim();
+    // "打开 X" means the person wants to see X: in front. Only "在后台打开" / "in the background" keeps it behind.
+    const front = !/后台|background|behind/i.test(text);
+    if (name) return { kind: "open", name, label: `打开${name}`, front };
   }
   return null;
 }

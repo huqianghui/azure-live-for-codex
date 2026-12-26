@@ -438,7 +438,9 @@ export class DelegationBridge {
       task.threadId = await this.deps.ensureThread();
       const imagePaths: string[] = [];
       const override = this.deps.promptOverride?.(task.request) ?? null;
-      if (!override && this.share.kind !== "none" && this.deps.sendKeyframes()) {
+      // Skydive's own prompt too: it used to skip the screenshot, so Codex never saw the screen in Skydive and asked
+      // which folder config.json was in while it stood open in the editor (2026-12-26, freefall's suite).
+      if (this.share.kind !== "none" && this.deps.sendKeyframes()) {
         const p = await this.deps.captureKeyframe().catch(() => null);
         if (p) {
           imagePaths.push(p);
@@ -446,7 +448,7 @@ export class DelegationBridge {
           this.step(task, "info", "已附上当前共享画面的截图", true);
         }
       }
-      const prompt = override ?? buildTaskPrompt({
+      const prompt = override ? override + (task.keyframe ? "\n附图是用户此刻的屏幕（共享画面的截图）。" : "") : buildTaskPrompt({
         // task.request may have grown if the user added instructions while the turn was being prepared.
         request: task.request,
         recentContext: this.recentContext(),

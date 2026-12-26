@@ -23,6 +23,8 @@ export interface AxList {
   app: string;
   pid: number;
   window: string;
+  /** The front window's file (AXDocument), as a path, when the app says. */
+  document?: string;
   focusedEditable: boolean;
   /** The focus is in a password field. */
   focusedSecure?: boolean;
@@ -57,7 +59,7 @@ export function actInstructions(list: AxList): string {
     "名单里的元素只能做完一部分（例如要拖动滑块、但名单里没有滑块），不要只做一半；" +
     "用户要调节或修改某个值（亮度、音量、大小、时间等）、而名单里没有能直接改它的控件时，即使能先打开对应的页面，也不要用 act，用 handoff；" +
     "要操作的东西不在名单里、但看画面能找到，用 point_visually；需要读文件、跑命令、跨应用或要先判断再操作，用 handoff；" +
-    "不是操作请求（提问、闲聊），用 not_an_action。不要输出文字。" +
+    "不是操作请求（提问、闲聊），用 not_an_action。用户问的是这个应用里的内容（几点、在哪、有几个、谁发的）：答案在名单的文字里，就用 not_an_action 并在 reply 里写答案；名单里看不到答案（要翻页、打开别的东西才看得到），用 handoff。不要输出文字。" +
     (list.skill ? `这个应用的用法：${list.skill}` : "") +
     (list.menus?.length ? `菜单命令（用 menu 执行，路径原样照抄；能用菜单完成的功能优先用菜单）：${list.menus.map((m) => m.path).join("；").slice(0, 14000)}。` : "") +
     (list.notes?.length ? notesLine(list.app, list.notes) : "")

@@ -141,8 +141,8 @@ const TOOL: Record<Exclude<RouteOption, "answer">, object> = {
 const ANSWER_TOOL = {
   type: "function",
   name: "not_an_action",
-  description: "不是操作请求（提问、闲聊、确认），由语音助手直接回答。",
-  parameters: { type: "object", properties: {} },
+  description: "不是操作请求（提问、闲聊、确认），由语音助手直接回答。用户问的是这个应用里的内容（几点、在哪、有几个、谁发的、写的是什么），而答案就在名单的文字里：把答案写在 reply 里。",
+  parameters: { type: "object", properties: { reply: { type: "string", description: "从名单文字里找到的答案，用用户的语言，一两句话；不是关于应用内容的问题就不填" } } },
 };
 
 /** Tools for gpt-realtime for this route; empty unless gpt-realtime is the chooser. */
@@ -174,7 +174,7 @@ export type RealtimeDecision =
   | { kind: "click"; steps: Step[] }
   | { kind: "liveCoords"; what: string }
   | { kind: "codex"; reason: string }
-  | { kind: "answer" }
+  | { kind: "answer"; reply?: string }
   | { kind: "invalid"; why: string };
 
 /** Turn gpt-realtime's tool call into a decision, refusing anything outside the route. */
@@ -207,7 +207,8 @@ export function decide(rt: Route, call: { name: string; arguments: string }): Re
   }
   if (opt === "liveCoords") return { kind: "liveCoords", what: String(args.what ?? "") };
   if (opt === "codex") return { kind: "codex", reason: String(args.reason ?? "") };
-  return { kind: "answer" };
+  const reply = typeof args.reply === "string" ? args.reply.trim() : "";
+  return reply ? { kind: "answer", reply } : { kind: "answer" };
 }
 
 /** Every element to press must be in the accessibility list, every menu command in the menu list; else no step runs. */

@@ -211,11 +211,17 @@ const bridge = new DelegationBridge({
     const app = bgTarget?.app ?? axList?.app ?? null;
     const line = app ? notesLine(app, notesFor(state.settings.skydiveAppNotes, app)) : "";
     const skill = skillFor(app);
-    return skydive.stepPrompt(request) + (line ? `\n${line}` : "") + (skill ? `\n这个应用的用法：${skill}` : "");
+    // Which app, window and file the user is looking at: "the README", "config.json", "this page" mean that one.
+    const where = axList && app ? `用户此刻在「${axList.app}」${axList.window ? `，窗口「${axList.window.slice(0, 120)}」` : ""}${axList.document ? `，打开的文件是 ${axList.document}` : ""}。说的“这个文件 / 这页 / 它”指的就是这里。` : "";
+    return skydive.stepPrompt(request) + (where ? `\n${where}` : "") + (line ? `\n${line}` : "") + (skill ? `\n这个应用的用法：${skill}` : "");
   },
   // Silent acting answers within ~1 s of the settled utterance; GPT-Live pointing needs ~2 s to speak.
   autoRouteDelayMs: () => (skydiveRoute("voice").chooser === "realtime" ? 0 : directClickOn() ? 3200 : 700),
-  intercept: (text, input) => actSilently(text, input),
+  intercept: async (text, input) => {
+    const r = await actSilently(text, input);
+    settleSkydive();
+    return r;
+  },
   reclaimAnswered: () => reclaimAnswered(),
   autoRouteAtTurnEnd: () => skydiveRoute("voice").chooser === "realtime",
   holdTask: () => {
@@ -371,7 +377,7 @@ async function refreshAxList(fresh = false): Promise<void> {
       // A window past the edge of its display was moved back inside it (buttons were cut off, 2026-12-26).
       if (r.ok && r.fitted) log("skydive.window.fit", { app: r.app, ...(r.fitted as object) });
       if (r.ok && Number(r.pid)) void loadMenus(Number(r.pid));
-      if (r.ok && (fresh || !axBusy)) axList = { app: String(r.app), pid: Number(r.pid), window: String(r.window ?? ""), focusedEditable: Boolean(r.focusedEditable), focusedSecure: Boolean(r.focusedSecure), elements: Array.isArray(r.elements) ? r.elements : [] };
+      if (r.ok && (fresh || !axBusy)) axList = { app: String(r.app), pid: Number(r.pid), window: String(r.window ?? ""), document: r.document ? String(r.document) : undefined, focusedEditable: Boolean(r.focusedEditable), focusedSecure: Boolean(r.focusedSecure), elements: Array.isArray(r.elements) ? r.elements : [] };
     } finally {
       axInFlight = false;
       axRefreshing = null;
@@ -478,6 +484,7 @@ function askConfirm(steps: Step[], list: AxList, text: string, reasons: string[]
     if (auto) { void answerConfirm(true, "countdown"); return; }
     clearConfirm("timeout");
     skydive.acting("没有等到确认，已取消");
+    skydive.settle();
   }, ms);
   pendingConfirm = { kind: "steps", steps, list, text, timer };
   axBusy = true; // keep the list the steps refer to
@@ -496,6 +503,7 @@ async function answerConfirm(yes: boolean, source: string): Promise<boolean | st
   clearConfirm(yes ? `yes (${source})` : `no (${source})`);
   if (!yes) {
     skydive.acting("已取消");
+    skydive.settle();
     bridge.instruct("用户取消了这一步，没有执行。用一句很短的话确认已取消。不要播报这条说明。");
     return true;
   }
@@ -506,13 +514,15 @@ async function answerConfirm(yes: boolean, source: string): Promise<boolean | st
     if (source === "capsule") { void bridge.runTask(text); return true; }
     return text;
   }
-  return performSteps(p.steps, p.list, Date.now(), { path: "confirmed" });
+  const done = await performSteps(p.steps, p.list, Date.now(), { path: "confirmed" });
+  settleSkydive();
+  return done;
 }
 
 /** Ask once before Codex does something that cannot be undone, or when Codex itself stopped to ask. */
 function askConfirmCodex(request: string, shown: string, reasons: string[]): void {
   clearConfirm("replaced");
-  const timer = setTimeout(() => { clearConfirm("timeout"); skydive.acting("没有等到确认，已取消"); }, CONFIRM_MS);
+  const timer = setTimeout(() => { clearConfirm("timeout"); skydive.acting("没有等到确认，已取消"); skydive.settle(); }, CONFIRM_MS);
   pendingConfirm = { kind: "codex", request, text: shown, timer };
   log("skydive.confirm.ask", { reasons, codex: true });
   skydive.setConfirm({ text: shown, expiresAt: Date.now() + CONFIRM_MS });
@@ -556,12 +566,15 @@ async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boole
     }
     if (!axList) await refreshAxList(true);
     const frontWas = axList?.pid ?? 0;
-    const r = await executor.send({ op: "open", name: inst.name, activate: rules.activate }, 12000);
-    log("skydive.instant.open", { ok: r.ok, app: r.app, error: r.error, ms: Date.now() - t0 });
+    // "Open Calendar": the person wants to see it, so it comes to the front in every acting mode; only a request that
+    // says 后台 / in the background keeps it behind (freefall's suite checks the app is in front, 2026-12-26).
+    const activate = rules.activate || inst.front;
+    const r = await executor.send({ op: "open", name: inst.name, activate }, 12000);
+    log("skydive.instant.open", { ok: r.ok, app: r.app, error: r.error, front: activate, ms: Date.now() - t0 });
     if (!r.ok) return null; // no app by that name ("打开蓝牙设置", "打开帮助中心"): silent acting / Codex as usual
-    if (!rules.activate) bgTarget = { pid: Number(r.pid), app: String(r.app), frontWas };
-    skydive.acting(`已打开「${r.app}」${rules.activate ? "" : "（在后台）"}`);
-    bridge.instruct(`应用已经打开了「${r.app}」${rules.activate ? "" : "，放在后台，没有切到前台；接下来的操作都在它里面做，直到用户切换应用"}。只用一句很短的话确认。不要播报这条说明。`);
+    if (!activate) bgTarget = { pid: Number(r.pid), app: String(r.app), frontWas };
+    skydive.acting(`已打开「${r.app}」${activate ? "" : "（在后台）"}`);
+    bridge.instruct(`应用已经打开了「${r.app}」${activate ? "" : "，放在后台，没有切到前台；接下来的操作都在它里面做，直到用户切换应用"}。只用一句很短的话确认。不要播报这条说明。`);
     void refreshAxList(true);
     return true;
   }
@@ -739,6 +752,13 @@ function showGuide(steps: Step[], list: AxList): void {
 }
 
 /** Bridge intercept: true = handled here (acted, or left to GPT-Live), false = send on to Codex. */
+/** After a request: ready again unless a confirmation waits or a backend task runs. */
+function settleSkydive(): void {
+  const t = bridge.task;
+  if (pendingConfirm || (t && (t.status === "running" || t.status === "preparing"))) return;
+  skydive.settle();
+}
+
 async function actSilently(text: string, input: "voice" | "text" = "voice", hop = 0, ranMenus: string[] = []): Promise<boolean | string> {
   if (pendingConfirm) {
     // The answer to "要不要执行？" — or a new request, which drops the pending steps.
@@ -797,6 +817,14 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
       // Asked "anything left?" after a page / dialog / menu: nothing left — the request is done.
       skydive.acting("已完成");
       bridge.instruct("应用已经替用户做完了这件事。只用一句很短的话确认。不要播报这条说明。");
+      return true;
+    }
+    if (d.kind === "answer" && d.reply) {
+      // The answer was on screen (the list's text): say it, instead of the voice model guessing (it said
+      // "我查一下日历" and nothing more, 2026-12-26).
+      log("skydive.reply", { chars: d.reply.length });
+      skydive.acting(d.reply.slice(0, 80));
+      bridge.instruct(`用户问：“${text}”。从屏幕上读到的答案是：${d.reply}。用一两句话把答案告诉用户，不要说你看不到。不要播报这条说明。`);
       return true;
     }
     if (d.kind === "answer") {

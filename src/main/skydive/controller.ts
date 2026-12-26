@@ -102,6 +102,12 @@ export class SkydiveController {
     if (this.st.active) this.set({ phase: "acting", message });
   }
 
+  /** A request is over (done, cancelled, refused): back to ready, keeping the last message. Final messages were
+   *  set through acting(), so the capsule stayed "acting" for good after every silent step (2026-12-26). */
+  settle(): void {
+    if (this.st.active && this.st.phase === "acting" && !this.st.confirm) this.set({ phase: "ready" });
+  }
+
   /** Per-step prompt: short, so the warm thread spends its time acting rather than reading. */
   stepPrompt(utterance: string, steers: string[] = []): string {
     return [`用户刚说：${utterance.trim()}`, ...steers.map((s) => `补充：${s}`)].join("\n");
