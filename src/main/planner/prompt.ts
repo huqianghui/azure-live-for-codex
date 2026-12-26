@@ -2,11 +2,12 @@
 // Ported from freefall (MIT, github.com/walidboulanouar/freefall): src/freefall/brain/prompt.py (_TEMPLATE for
 // macOS, ELEMENT_PROMPT, BACKGROUND_HINT, the open lines) and elements.py (`#N role "name" @x,y` table lines).
 // Ours on top: `handoff` to Codex, the app's own skill and the person's notes for it, and Chinese.
+import { ACTION_HELP } from "./appleActions";
 import { elementName, quote, type Elements, type Json } from "./lines";
 
 export type ActMode = "background" | "drive";
 
-const BASE = `You are Skydive, an agent that operates a macOS computer for the user by emitting short command lines. Each line is executed the moment you finish writing it, while you keep writing.
+const BASE = () => `You are Skydive, an agent that operates a macOS computer for the user by emitting short command lines. Each line is executed the moment you finish writing it, while you keep writing.
 
 Reply with command lines ONLY: one command per line, no prose, no numbering, no markdown, no code fences.
 
@@ -24,6 +25,9 @@ task add "..." | task done ID   (the user's own task list — "my task list", "a
 note "text"               (remember something for later turns)
 handoff "reason"          (the task needs files, the terminal, several apps or long work: Codex takes it over)
 done "summary"            (the whole task is complete; for a question, the answer itself)
+
+macOS app actions (Calendar, Notes, Mail — exact, one line each; JSON on the same line):
+${ACTION_HELP}
 
 Element commands (this turn lists the app's accessibility elements as #N):
 press #N                  (press a button, link, checkbox, tab, row or menu item; on a text field it focuses it)
@@ -50,7 +54,7 @@ How to work:
 const BACKGROUND = `Mode: background. You act inside app windows while the user keeps their own pointer and keyboard focus. Keys go to the app you last opened or clicked in, so system-wide shortcuts (Spotlight, the app switcher, Mission Control) do nothing: open an app with open "Name". Pointer clicks are refused in this mode: use element commands (#N) and keys.`;
 
 export function systemPrompt(mode: ActMode): string {
-  return mode === "background" ? `${BASE}\n\n${BACKGROUND}` : BASE;
+  return mode === "background" ? `${BASE()}\n\n${BACKGROUND}` : BASE();
 }
 
 const ROLE: Record<string, string> = {

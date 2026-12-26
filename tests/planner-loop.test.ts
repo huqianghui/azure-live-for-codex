@@ -124,3 +124,28 @@ describe("planner task list", () => {
     expect(r).toMatchObject({ status: "done", turns: 1 });
   });
 });
+
+import { asStr, scriptFor } from "../src/main/planner/appleActions";
+describe("planner AppleScript actions", () => {
+  it("quotes every value and builds dates from numbers", () => {
+    const r = scriptFor({ do: "calendar.add", title: 'Coffee "with" Sam', calendar: "Home", start: "2026-12-27 11:00", minutes: 30 }) as { lines: string[] };
+    expect(r.lines).toContain("set hours of sd to 11");
+    expect(r.lines.join("\n")).toContain(asStr('Coffee "with" Sam'));
+    expect(r.lines).toContain("set ed to sd + 30 * minutes");
+    expect(scriptFor({ do: "calendar.add", title: "x", start: "tomorrow 11am" })).toEqual({ error: 'start must be "YYYY-MM-DD HH:MM"' });
+    expect(asStr('a"b\\c')).toBe('"a\\"b\\\\c"');
+  });
+  it("a script line runs in order and its output goes back to the model", async () => {
+    const ran: string[][] = [];
+    let seen = "";
+    const t = deps(['script {"do":"calendar.find","title":"Dentist"}', 'done "Dentist is on 2026-12-28 at 15:00"']);
+    t.d.script = async (lines) => { ran.push(lines); return { ok: true, out: "Dentist — Monday 28 December 2026 at 15:00:00 — Home — " }; };
+    const s0 = t.d.stream;
+    let i = 0;
+    t.d.stream = async (turn, onDelta, sig) => { if (i++ === 1) seen = turn.text; return s0(turn, onDelta, sig); };
+    const r = await runPlanner("When is my dentist appointment?", t.d);
+    expect(ran.length).toBe(1);
+    expect(seen).toContain("Dentist — Monday 28 December 2026 at 15:00:00");
+    expect(r.status).toBe("done");
+  });
+});

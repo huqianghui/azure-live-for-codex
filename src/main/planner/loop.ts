@@ -2,8 +2,9 @@
 // screenshot and its numbered accessibility elements, writes a few command lines, and each line runs the moment it
 // is complete — through the gate first. After the turn the screen settles and the next turn sees the result, until
 // the model writes done, hands off to Codex, needs the user, or the limits are reached.
+import { parseAction, scriptFor, type AppleAction } from "./appleActions";
 import { judge, taskIsRisky } from "./gate";
-import { LineParser, type Command, type Parsed } from "./lines";
+import { parseLine, type Command, type Parsed } from "./lines";
 import type { Stream, Usage } from "./model";
 import { elementTable, systemPrompt, turnText, type ActMode, type AxElement, type Shot } from "./prompt";
 
@@ -29,6 +30,8 @@ export interface PlannerDeps {
   stopped: () => boolean;
   log: (event: string, data: Record<string, unknown>) => void;
   sleep?: (ms: number) => Promise<void>;
+  /** Run one of the vetted AppleScript actions (appleActions.ts); its result text goes to the model. */
+  script?: (lines: string[]) => Promise<{ ok: boolean; out?: string; error?: string }>;
 }
 export type PlannerResult = { status: "done" | "handoff" | "asked" | "stopped" | "failed" | "limit"; text: string; turns: number; ms: number; usage: Usage; lines: number };
 
@@ -59,25 +62,31 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
     const table = elementTable(list.elements, shot, `t${turn}`);
     const text = turnText({ task, app: list.app, window: list.window, document: list.document, history, notes: d.notes(list.app), skill: d.skill(list.app), table: table.lines, turn, tasks: d.tasks?.list() })
       + (verifyDone ? "\n\nYou wrote done after acting last turn: check this screenshot. If the task is complete, write done again; otherwise go on." : "");
-    const parser = new LineParser({ width: shot?.w ?? null, height: shot?.h ?? null, elements: table.elements });
+    // Lines as they complete: our own `script {…}` and `handoff "…"` first, everything else in freefall's grammar.
     const queue: Parsed[] = [];
     let wake: (() => void) | null = null;
     const ctrl = new AbortController();
     let streamDone = false;
     let handoffReason: string | null = null;
-    let rawBuf = "";
-    // `handoff "…"` is ours, not in freefall's grammar: caught from the raw text.
+    let pending = "", index = 0;
+    const takeLine = (line: string) => {
+      const sm = /^\s*script\s+(\{.*\})\s*$/.exec(line);
+      if (sm) { queue.push({ verb: "script", args: { json: sm[1]! }, raw: line.trim(), index: index++, source: null }); return; }
+      const hm = /^\s*handoff\s+"([^"]*)"/i.exec(line);
+      if (hm) { if (handoffReason === null) handoffReason = hm[1] ?? ""; queue.push({ verb: "handoff", args: { text: hm[1] ?? "" }, raw: line.trim(), index: index++, source: null }); return; }
+      const p = parseLine(line, shot?.w ?? null, shot?.h ?? null, index, table.elements);
+      if (p) { queue.push(p); index++; }
+    };
     const onDelta = (delta: string) => {
-      rawBuf += delta;
-      const m = /(?:^|\n)\s*handoff\s+"([^"]*)"/i.exec(rawBuf);
-      if (m && handoffReason === null) { handoffReason = m[1] ?? ""; ctrl.abort(); }
-      for (const p of parser.feed(delta)) queue.push(p);
+      pending += delta;
+      let nl: number;
+      while ((nl = pending.indexOf("\n")) >= 0) { takeLine(pending.slice(0, nl)); pending = pending.slice(nl + 1); }
       wake?.();
     };
     const call = d.stream({ system: systemPrompt(d.mode()), text, image: shot?.jpeg ?? null }, onDelta, ctrl.signal)
       .then((r) => { if (r.usage) { usage.input += r.usage.input; usage.output += r.usage.output; usage.cached += r.usage.cached; } d.log("planner.turn", { turn, firstMs: r.firstMs, ms: r.ms, elements: table.lines.length, shot: Boolean(shot), input: r.usage?.input, output: r.usage?.output }); })
       .catch((e) => { if (!ctrl.signal.aborted) throw e; })
-      .finally(() => { for (const p of parser.flush()) queue.push(p); streamDone = true; wake?.(); });
+      .finally(() => { if (pending.trim()) takeLine(pending); pending = ""; streamDone = true; wake?.(); });
 
     let acted = false, changed = false, finished: { status: PlannerResult["status"]; text: string } | null = null;
     try {
@@ -172,6 +181,16 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
     case "wait": await ctx.sleep(Math.min(Number(c.args.ms), 10_000)); return { ok: true, note: "ok" };
     case "say": d.say(String(c.args.text)); return { ok: true, note: "said", final: { status: "asked", text: String(c.args.text) } };
     case "note": return { ok: true, note: "noted" };
+    case "handoff": return { ok: true, note: "handed off", final: { status: "handoff", text: String(c.args.text) } };
+    case "script": {
+      if (!d.script) return { ok: false, note: "script actions are not available here", stop: false };
+      const a = parseAction(String(c.args.json));
+      if ("error" in a) return { ok: false, note: `rejected: ${a.error}`, stop: false };
+      const sc = scriptFor(a as AppleAction);
+      if ("error" in sc) return { ok: false, note: `rejected: ${sc.error}`, stop: false };
+      const r = await d.script(sc.lines);
+      return r.ok ? { ok: true, note: `ok${r.out ? `: ${r.out.slice(0, 600)}` : ""}`, acted: (a as AppleAction).do !== "calendar.find" } : { ok: false, note: `failed: ${(r.error ?? "").slice(0, 200)}`, stop: true };
+    }
     case "task": {
       if (!d.tasks) return { ok: false, note: "no task list here", stop: false };
       if (c.args.op === "add") return { ok: true, note: `added #${d.tasks.add(String(c.args.text))}` };
