@@ -114,6 +114,9 @@ const TOOL: Record<Exclude<RouteOption, "answer">, object> = {
               replace: { type: "boolean", description: "和 type 一起用：true 表示先清空输入框原有内容再输入（“改成”“换成”）" },
               menu: { type: "string", description: "执行一条菜单命令，路径必须原样取自菜单命令名单（如 Insert > Table...）" },
               pick: { type: "string", description: "在刚输入的搜索框下方弹出的建议里，点名字是这个的一项（找名单里没有的人）" },
+              choose: { type: "string", description: "在下拉框里选这一项（如 金额、Largest to Smallest），和 in 一起用" },
+              in: { type: "string", description: "和 choose 一起用：下拉框的名字，必须取自名单（AXPopUpButton / AXComboBox）" },
+              goto: { type: "string", description: "仅 Excel：跳到单元格或选中区域，填地址（如 A2、B4、A1:B3），应用会用 Go To 一步做完" },
               key: { type: "string", enum: ["return", "tab", "escape"] },
             },
           },
@@ -161,7 +164,11 @@ export type Step =
   /** A check, not an action: the window must now show this name (added by the app after every pick). */
   | { expect: string }
   /** A menu command by its path ("Insert > Table..."), taken from the app's own menu bar. */
-  | { menu: string };
+  | { menu: string }
+  /** Excel only: go to a cell or select a range (Edit > Find > Go To..., address, Return — done by the helper). */
+  | { goto: string }
+  /** Choose an entry of a pop-up button / combo box from the list (Excel's Sort dialog: column, order). */
+  | { choose: string; in: string };
 
 export type RealtimeDecision =
   | { kind: "click"; steps: Step[] }
@@ -192,6 +199,8 @@ export function decide(rt: Route, call: { name: string; arguments: string }): Re
       // the app did not verify (Teams 2026-12-24).
       else if (typeof x?.pick === "string" && x.pick) steps.push({ pick: x.pick }, { expect: x.pick });
       else if (typeof x?.menu === "string" && x.menu) steps.push({ menu: x.menu });
+      else if (typeof x?.goto === "string" && x.goto.trim()) steps.push({ goto: x.goto.trim() });
+      else if (typeof x?.choose === "string" && x.choose && typeof x?.in === "string" && x.in) steps.push({ choose: x.choose, in: x.in });
       else return { kind: "invalid", why: "步骤格式不对" };
     }
     return steps.length ? { kind: "click", steps } : { kind: "invalid", why: "没有给出步骤" };
@@ -204,6 +213,6 @@ export function decide(rt: Route, call: { name: string; arguments: string }): Re
 /** Every element to press must be in the accessibility list, every menu command in the menu list; else no step runs. */
 export function checkClick(steps: Step[], names: string[], menus: string[] = []): { ok: true } | { ok: false; unknown: string[] } {
   const known = new Set(names), menu = new Set(menus);
-  const unknown = steps.flatMap((s) => ("press" in s && !known.has(s.press) ? [s.press] : "menu" in s && !menu.has(s.menu) ? [s.menu] : []));
+  const unknown = steps.flatMap((s) => ("press" in s && !known.has(s.press) ? [s.press] : "choose" in s && !known.has(s.in) ? [s.in] : "menu" in s && !menu.has(s.menu) ? [s.menu] : []));
   return unknown.length ? { ok: false, unknown } : { ok: true };
 }

@@ -32,3 +32,5 @@ Codex · **H** still needs the owner's hands-on / listening check. Details: [`VE
 | R25 | Instant commands (no model) incl. opening apps by Chinese name, background open keeps the app as target | 0.2.3.0 | M; helper (test app) + A (打开 / 往下滚) |
 | R26 | Guide overlay (click-through, numbered marks) | 0.2.3.0 | M; A (marks in the overlay DOM); **H** look |
 | R27 | Per-app notes; password manager windows masked in desktop frames and keyframes; "what goes to Azure"; `skydive.timing` + report | 0.2.3.0 | Notes: M only · Masks: M + A (pixel of the outgoing frame) · Timing: report run on real logs |
+| R28 | Windows past the display edge moved back inside (`skydive.window.fit`) | 0.2.4.2 | helper `e2e-window-fit` 5/5 (Excel, background); **H** with Stage Manager on the owner's display |
+| R29 | Typing under a Chinese input method (ASCII layout while typing, restored after); Office text boxes by real keys; Excel `goto`; pop-up `choose` | 0.2.4.2 | M (route); helper + A: Excel new workbook 4/4 typed requests; sort via helper; filter / new sheet / PowerPoint / Outlook: rerun pending |

@@ -50,6 +50,7 @@ export function actInstructions(list: AxList): string {
     "带 … 或 ... 的菜单命令会打开对话框：写到这条 menu 就停，应用会读对话框后让你接着做；" +
     "要按的按钮不在名单里、但名单里有明显通向它的页面或标签（例如 Teams 的 Meet now 在 Calendar 页）：先 press 那个页面，再写要按的按钮名，应用会切过去后接着做；" +
     "要找的人不在名单里（以前没聊过）：press 搜索框、type 名字、pick 这个人的名字（在搜索建议里点他），再接着做；" +
+    "要在下拉框（AXPopUpButton）里选一项：用 choose 填那一项、in 填下拉框的名字，不要先 press 下拉框；" +
     "在聊天里发消息：先 press 那个人的聊天行（或用上面的搜索找到他），再 press 输入框、type 内容，最后用 key return 发送，不要 press Send 按钮（网页聊天应用不响应它）；" +
     "用户说的东西属于另一个应用（提到别的应用名，或当前应用没有的东西，例如在浏览器里说“单元格”“幻灯片”“邮件”），不要用 act，用 handoff；" +
     "要在输入框里写字：先 press 这个输入框，再 type；要把输入框的内容改成别的（“改成”“换成”“填成”），type 时加 replace: true。只 press 输入框而不 type，不算做完；" +

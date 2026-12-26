@@ -369,6 +369,8 @@ async function refreshAxList(fresh = false): Promise<void> {
       // Which app Skydive thinks the user is in, and how it decided: written whenever it changes (a Teams request
       // was once routed with Firefox's list and nothing showed why).
       if (r.ok && (String(r.app) !== axList?.app || String(r.window ?? "") !== axList?.window)) log("skydive.target", { app: r.app, via: r.via, window: String(r.window ?? "").slice(0, 80), elements: Array.isArray(r.elements) ? r.elements.length : 0 });
+      // A window past the edge of its display was moved back inside it (buttons were cut off, 2026-12-26).
+      if (r.ok && r.fitted) log("skydive.window.fit", { app: r.app, ...(r.fitted as object) });
       if (r.ok && Number(r.pid)) void loadMenus(Number(r.pid));
       if (r.ok && (fresh || !axBusy)) axList = { app: String(r.app), pid: Number(r.pid), window: String(r.window ?? ""), focusedEditable: Boolean(r.focusedEditable), focusedSecure: Boolean(r.focusedSecure), elements: Array.isArray(r.elements) ? r.elements : [] };
     } finally {
@@ -441,6 +443,8 @@ function describeSteps(steps: Step[]): string {
       : "pick" in s ? `在搜索结果里选「${s.pick}」`
       : "expect" in s ? `核对打开的是「${s.expect}」`
       : "menu" in s ? `执行菜单「${s.menu}」`
+      : "goto" in s ? `跳到 ${s.goto}`
+      : "choose" in s ? `在「${s.in}」里选「${s.choose}」`
       : [...(s.mods ?? []), KEY_ZH[s.key] ?? s.key].join("+"),
     )
     .join("、");
@@ -840,7 +844,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     const cut = dialogAt >= 0 && (firstUnknown < 0 || dialogAt < firstUnknown) ? dialogAt + 1 : firstUnknown;
     // The steps before it may also type or press keys (Word: Insert > Comment, type, then Post comment appears),
     // as long as none of them is something that cannot be undone.
-    if (cut > 0 && hop < 2 && modeRules(actMode()).acts && d.steps.slice(0, cut).every((s) => "press" in s || "menu" in s || "type" in s || "key" in s) &&
+    if (cut > 0 && hop < 2 && modeRules(actMode()).acts && d.steps.slice(0, cut).every((s) => "press" in s || "menu" in s || "type" in s || "key" in s || "goto" in s || "choose" in s) &&
         assessRisk(text, d.steps.slice(0, cut)).level === "none" &&
         checkClick(d.steps.slice(0, cut), list.elements.map((e) => e.name), (menusByPid.get(list.pid) ?? []).map((m) => m.path)).ok) {
       const prefix = d.steps.slice(0, cut);

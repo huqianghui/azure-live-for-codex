@@ -64,6 +64,10 @@ describe("decide: the model's call is checked against the route", () => {
     expect(decide(rt, { name: "act", arguments: '{"steps":[{"press":"Seven"},{"press":"Equals"}]}' })).toEqual({ kind: "click", steps: [{ press: "Seven" }, { press: "Equals" }] });
     expect(decide(rt, { name: "act", arguments: '{"steps":[{"press":"正文"},{"type":"你好"},{"key":"return"}]}' })).toEqual({ kind: "click", steps: [{ press: "正文" }, { type: "你好" }, { key: "return" }] });
     expect(decide(rt, { name: "point_visually", arguments: '{"what":"蓝色按钮"}' })).toEqual({ kind: "liveCoords", what: "蓝色按钮" });
+    // Excel: goto steps go to the helper as they are (trimmed); an empty one is not a step.
+    expect(decide(rt, { name: "act", arguments: '{"steps":[{"goto":" A2 "},{"type":"张三"},{"key":"tab"}]}' })).toEqual({ kind: "click", steps: [{ goto: "A2" }, { type: "张三" }, { key: "tab" }] });
+    expect(decide(rt, { name: "act", arguments: '{"steps":[{"goto":""}]}' })).toEqual({ kind: "invalid", why: "步骤格式不对" });
+    expect(decide(rt, { name: "act", arguments: '{"steps":[{"choose":"金额","in":"Sort by #2"},{"press":"OK"}]}' })).toEqual({ kind: "click", steps: [{ choose: "金额", in: "Sort by #2" }, { press: "OK" }] });
     expect(decide(rt, { name: "handoff", arguments: '{"reason":"要读文件"}' })).toEqual({ kind: "codex", reason: "要读文件" });
     expect(decide(rt, { name: "not_an_action", arguments: "{}" })).toEqual({ kind: "answer" });
   });
@@ -83,4 +87,5 @@ describe("checkClick: nothing is pressed unless every name is in the list", () =
   it("accepts known names", () => expect(checkClick([{ press: "Seven" }, { press: "Multiply" }, { press: "Eight" }, { press: "Equals" }], ax)).toEqual({ ok: true }));
   it("rejects a guessed name, listing it", () => expect(checkClick([{ press: "7" }, { press: "Multiply" }], ax)).toEqual({ ok: false, unknown: ["7"] }));
   it("does not check typed text or keys against the list", () => expect(checkClick([{ type: "7" }, { key: "return" }], ax)).toEqual({ ok: true }));
+  it("checks the pop-up a choose step names, not the entry", () => expect(checkClick([{ choose: "金额", in: "Sort by #9" }, { choose: "任意", in: "Seven" }], ax)).toEqual({ ok: false, unknown: ["Sort by #9"] }));
 });

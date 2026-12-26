@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.2.4.2 (2026-12-26)
+
+### Fixed
+- **Buttons cut off at the edge of the screen**: a window that sticks out past its display (a new Office window
+  cascaded off the edge, Stage Manager pushing it right, a display that became smaller) is moved back inside the
+  display's visible area when Skydive reads it, and shrunk only when it is larger than that
+  (`skydive.window.fit` in the log). Full-screen and minimised windows are left alone.
+- **Typing with a Chinese input method selected**: real key presses went into Sogou Pinyin's composition and never
+  reached Excel. While the helper types it switches to the ASCII keyboard layout and switches back afterwards.
+- **Excel**: its text boxes accept an accessibility write or Confirm and ignore it, and the name box takes no
+  keyboard focus. Office text boxes now get real keys and a real Return; a new `goto` step goes to a cell or
+  selects a range through Edit > Find > Go To... (a cell being edited is committed first; a wrong address is refused
+  and the dialog closed).
+- **Pop-up buttons**: a new `choose` step picks an entry of a pop-up / combo box by its title (Excel's Sort dialog:
+  column and order; "A to Z" and "Smallest to Largest" count as the same order).
+- Combo boxes (name box, font, size) are typed over instead of appended to ("A1" + "C3" became "A1C3").
+- A failed request cancels a dialog it opened, instead of leaving it to grey out every menu; a greyed-out menu
+  command says which dialog is open.
+- The helper lost Excel's process ("no target app" / "no element list") after a dialog closed; it now looks the
+  process up in the workspace's list too.
+
+### Verified
+- `scripts/e2e-window-fit.mjs` (background, Excel not activated): right / bottom / left / larger than the display /
+  already inside — 5/5.
+- Excel (new workbook, typed requests through the installed app, all without Codex): headers, four cells, SUM,
+  AVERAGE — 4/4 (7–14 s each). Sort through the Sort dialog: helper run (李四 120 sorted first).
+
 ## 0.2.4.1 (2026-12-26)
 
 ### Fixed
