@@ -579,7 +579,7 @@ async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boole
     // "Open Calendar": the person wants to see it, so it comes to the front in every acting mode; only a request that
     // says 后台 / in the background keeps it behind (freefall's suite checks the app is in front, 2026-12-26).
     const activate = rules.activate || inst.front;
-    const r = await executor.send({ op: "open", name: inst.name, activate }, 12000);
+    const r = await executor.send({ op: "open", name: appAlias(inst.name), activate }, 12000);
     log("skydive.instant.open", { ok: r.ok, app: r.app, error: r.error, front: activate, ms: Date.now() - t0 });
     if (!r.ok) return null; // no app by that name ("打开蓝牙设置", "打开帮助中心"): silent acting / Codex as usual
     if (!activate) bgTarget = { pid: Number(r.pid), app: String(r.app), frontWas };
@@ -781,6 +781,18 @@ function plannerConfirm(what: string, why: string): Promise<boolean> {
   });
 }
 
+/** What people call an app, to the app on this Mac ("my code editor" opened nothing, 2026-12-26). */
+function appAlias(name: string): string {
+  const n = name.trim().toLowerCase().replace(/^(the|my)\s+/, "");
+  const first = (...apps: string[]) => apps.find((a) => existsSync(`/Applications/${a}.app`)) ?? name;
+  if (/^(code editor|editor|vs ?code|visual studio code|代码编辑器|编辑器)$/.test(n)) return first("Visual Studio Code", "Visual Studio Code - Insiders", "Cursor", "TextEdit");
+  if (/^(browser|web browser|浏览器)$/.test(n)) return first("Safari");
+  if (/^(mail|email|e-mail|邮件|邮箱)$/.test(n)) return "Mail";
+  if (/^(settings|system settings|系统设置|设置)$/.test(n)) return "System Settings";
+  if (/^(terminal|终端)$/.test(n)) return "Terminal";
+  return name;
+}
+
 /** `open "…"`: a link (already checked by the grammar) in the default browser / mail, a folder in Finder, else an app. */
 async function plannerOpen(target: string): Promise<{ ok: boolean; error?: string; app?: string }> {
   const t = target.trim();
@@ -789,7 +801,7 @@ async function plannerOpen(target: string): Promise<{ ok: boolean; error?: strin
   const home = os.homedir();
   const folder = t.startsWith("~") ? path.join(home, t.slice(1)) : t.startsWith("/") ? t : ["Desktop", "Documents", "Downloads", "Applications", "Pictures", "Music", "Movies", "Projects"].includes(t) ? path.join(t === "Applications" ? "/" : home, t) : null;
   if (folder && existsSync(folder) && statSync(folder).isDirectory()) return { ...(await sh(["-a", "Finder", folder])), app: "Finder" };
-  const r = await executor.send({ op: "open", name: t, activate: true }, 12000);
+  const r = await executor.send({ op: "open", name: appAlias(t), activate: true }, 12000);
   if (r.ok) bgTarget = null;
   return r.ok ? { ok: true, app: String(r.app) } : { ok: false, error: String(r.error ?? "no such app") };
 }

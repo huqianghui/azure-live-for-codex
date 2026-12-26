@@ -23,6 +23,17 @@ _editors = ["Visual Studio Code", "Visual Studio Code - Insiders"]
 vocab.EDITOR_APP = next((e for e in _editors if Path(f"/Applications/{e}.app").exists()), vocab.EDITOR_APP)
 
 
+def compat(cmd):
+    """macOS 27 compatibility, same meaning: inside `tell application "Calendar"`, a filtered reference
+    (`calendars whose name is …`) and a property of an event reference (`start date of e`) must be resolved with
+    `get` first, or AppleScript fails with -1700 and every calendar check is false (even the seeded Dentist event)."""
+    if cmd is None:
+        return None
+    return (cmd.replace("repeat with c in (calendars whose name is", "repeat with c in (get calendars whose name is")
+               .replace("of (start date of e)", "of (get start date of e)")
+               .replace("of (end date of e)", "of (get end date of e)"))
+
+
 def check_tree(node):
     """The check as a tree with leaves {"vm": cmd} or {"agent": word}."""
     name, params = vocab.split(node, "check")
@@ -30,7 +41,7 @@ def check_tree(node):
         return {name: [check_tree(n) for n in params]}
     if name == "not":
         return {"not": check_tree(params)}
-    cmd = vocab.guest_check(node)
+    cmd = compat(vocab.guest_check(node))
     return {"vm": cmd} if cmd is not None else {"agent": node}
 
 

@@ -56,7 +56,10 @@ export function scriptFor(a: AppleAction): { lines: string[] } | { error: string
       if (miss) return { error: miss };
       const sd = dateLines("sd", a.start);
       if (!sd) return { error: 'start must be "YYYY-MM-DD HH:MM"' };
-      return { lines: [...sd, ...findEvent(a.title), "set len to (end date of e) - (start date of e)", "set start date of e to sd", "set end date of e to sd + len", "end tell", 'return "moved"'] };
+      return { lines: [...sd, ...findEvent(a.title), "set len to (get end date of e) - (get start date of e)",
+        // Later: the end moves first; earlier: the start first — Calendar refuses an end before the start (-10025).
+        "if sd > (get start date of e) then", "set end date of e to sd + len", "set start date of e to sd", "else", "set start date of e to sd", "set end date of e to sd + len", "end if",
+        "end tell", 'return "moved"'] };
     }
     case "calendar.rename": {
       const miss = need("title", a.title) ?? need("to", a.to);
