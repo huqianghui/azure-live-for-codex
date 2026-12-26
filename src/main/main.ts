@@ -25,6 +25,7 @@ import { asksForConfirmation, assessRisk, CONFIRMED_NOTE, confirmAnswer, countdo
 import { parseInstant, type Instant, type LastScroll } from "./skydive/instant";
 import { guideMarks, guidePoint } from "./skydive/guide";
 import { skillFor } from "./skydive/appSkills";
+import { fitInside, initialBounds, minSizeFor, sameRect } from "../shared/fit";
 import { formatNotes, notesFor, notesLine, parseNotes } from "../shared/notes";
 import { maskFractions, PASSWORD_APP_BUNDLES, PASSWORD_PROCESS_NAMES, sameMasks, type MaskRect } from "../shared/masks";
 import { IPC, type UiCommand, type AppState, type OverlayMark, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
@@ -1368,11 +1369,13 @@ function nativeThemeBackground(): string {
 }
 
 function createWindow(): void {
+  // Sized for the display the pointer is on (where the user is looking), never wider or taller than its usable area.
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const min = minSizeFor(area);
   win = new BrowserWindow({
-    width: 1320,
-    height: 880,
-    minWidth: 980,
-    minHeight: 640,
+    ...initialBounds(area),
+    minWidth: min.width,
+    minHeight: min.height,
     title: "Azure Live for Codex",
     titleBarStyle: "hiddenInset",
     trafficLightPosition: { x: 18, y: 18 },
@@ -1395,20 +1398,25 @@ function createWindow(): void {
   else void win.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
   win.on("closed", () => (win = null));
   win.once("ready-to-show", () => keepOnScreen(win));
+  win.on("show", () => keepOnScreen(win));
+  // After a drag ends (macOS fires "moved" once, at the end): a window dropped onto a smaller display is made to fit.
+  win.on("moved", () => keepOnScreen(win, true));
 }
 
 /** Keep the main window inside the visible area of its display (owner, 2026-12-26: its left and right edges were cut
- *  off after the display changed). Only at start, on display changes and when shown — never while the user drags. */
-function keepOnScreen(w: BrowserWindow | null): void {
-  if (!w || w.isDestroyed()) return;
+ *  off). At start, when shown, on display changes, and after a drag that left it larger than its new display. */
+function keepOnScreen(w: BrowserWindow | null, onlyIfTooBig = false): void {
+  if (!w || w.isDestroyed() || w.isFullScreen()) return;
   const b = w.getBounds();
   const area = screen.getDisplayMatching(b).workArea;
-  const width = Math.min(b.width, area.width), height = Math.min(b.height, area.height);
-  const x = Math.min(Math.max(b.x, area.x), area.x + area.width - width);
-  const y = Math.min(Math.max(b.y, area.y), area.y + area.height - height);
-  if (x !== b.x || y !== b.y || width !== b.width || height !== b.height) {
-    w.setBounds({ x, y, width, height });
-    log("window.keptOnScreen", { from: b, to: { x, y, width, height } });
+  // A window the user pushed partly off a display on purpose stays there; only one larger than the display is fixed.
+  if (onlyIfTooBig && b.width <= area.width && b.height <= area.height) return;
+  const min = minSizeFor(area);
+  w.setMinimumSize(min.width, min.height);
+  const to = fitInside(b, area);
+  if (!sameRect(to, b)) {
+    w.setBounds(to);
+    log("window.keptOnScreen", { from: b, to, area });
   }
 }
 
