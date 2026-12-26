@@ -258,6 +258,8 @@ async function runCase(c) {
   await ensureApp();
   for (const cmd of c._steps) { const r = bash(cmd, 60000); if (r.status !== 0) { rec.setup_error = `${cmd.slice(0, 100)}: ${(r.stderr || "").slice(0, 160)}`; } }
   await sleep(800);
+  // Skydive must be ready, not still starting (its warm-up looked like the case being worked on, then "done").
+  for (let i = 0; i < 60; i++) { const x = await state(); if (x.skydive.active && x.skydive.phase !== "starting" && x.skydive.phase !== "acting") break; await sleep(500); }
   const mark = existsSync(LOG) ? statSync(LOG).size : 0;
   const before = await state();
   const tBefore = before.transcript.length ? before.transcript[before.transcript.length - 1].id : -1;

@@ -64,7 +64,7 @@ export const APP_SKILLS: AppSkill[] = [
 APP_SKILLS.push(
   {
     names: ["Notes", "备忘录"],
-    text: "备忘录：新建：press New Note（或 menu File > New Note），新备忘录已经获得焦点，直接 type 标题，key return，再 type 正文；不要再 press 列表里的备忘录行（列表已经变了）。改标题：打开那条备忘录，第一行就是标题。",
+    text: "Notes（备忘录）：新建：press New Note（或 menu File > New Note），新备忘录已经获得焦点，直接 type 标题，key return，再 type 正文；不要再 press 列表里的备忘录行（列表已经变了）。改标题：标题就是正文的第一行，没有单独的标题框——press 那条备忘录的行，再 focus 正文（textarea），press cmd+up 到开头，press shift+cmd+right 选中第一行，type 新标题（会替换选中的字）。往备忘录里加一行：focus 正文，press cmd+down 到末尾，press return，type 内容。",
   },
   {
     names: ["Finder", "访达"],
