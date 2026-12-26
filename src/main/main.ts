@@ -799,6 +799,16 @@ async function plannerOpen(target: string): Promise<{ ok: boolean; error?: strin
   const sh = (args: string[]) => new Promise<{ ok: boolean; error?: string }>((res) => execFile("/usr/bin/open", args, (e) => res(e ? { ok: false, error: String(e.message).slice(0, 120) } : { ok: true })));
   if (/^(https?|mailto):/i.test(t)) return sh([t]);
   const home = os.homedir();
+  const asPath = t.startsWith("~") ? path.join(home, t.slice(1)) : t.startsWith("/") ? t : null;
+  // A file: in the editor in front (the task's "in the code editor"), else its default app. Never something that runs
+  // or installs (an app, a script, a package or disk image).
+  if (asPath && existsSync(asPath) && statSync(asPath).isFile()) {
+    if (/\.(app|command|sh|zsh|bash|tool|pkg|mpkg|dmg|scpt|applescript|workflow|terminal|jar|py[cw]?|pl|rb)$/i.test(asPath) && !/\.py$/i.test(asPath)) return { ok: false, error: "open_path_refused: a program, script or installer" };
+    const editors = ["Visual Studio Code", "Visual Studio Code - Insiders", "Code - Insiders", "Code", "Cursor", "TextEdit", "Xcode", "Sublime Text", "BBEdit"];
+    const front = axList?.app ?? "";
+    const editor = editors.find((e) => front === e) ? (front === "Code - Insiders" ? "Visual Studio Code - Insiders" : front === "Code" ? "Visual Studio Code" : front) : null;
+    return { ...(await sh(editor ? ["-a", editor, asPath] : [asPath])), app: editor ?? "default app" };
+  }
   const folder = t.startsWith("~") ? path.join(home, t.slice(1)) : t.startsWith("/") ? t : ["Desktop", "Documents", "Downloads", "Applications", "Pictures", "Music", "Movies", "Projects"].includes(t) ? path.join(t === "Applications" ? "/" : home, t) : null;
   if (folder && existsSync(folder) && statSync(folder).isDirectory()) return { ...(await sh(["-a", "Finder", folder])), app: "Finder" };
   const r = await executor.send({ op: "open", name: appAlias(t), activate: true }, 12000);
