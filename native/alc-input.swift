@@ -230,11 +230,19 @@ func frontPid() -> pid_t? {
 /// How the last targetApp() chose: "frontmost" (LaunchServices now), "axfocus", "windows" (top-most window), or "none".
 var targetVia = "none"
 
+/// A utility that LaunchServices reports in front with only a status strip or panel (Typeless' "Status" window,
+/// 2026-12-26) is not the app the person works in: it needs a standard window to be the target.
+func hasStandardWindow(_ pid: pid_t) -> Bool {
+  let wins = (attr(AXUIElementCreateApplication(pid), "AXWindows") as? [AXUIElement]) ?? []
+  if wins.isEmpty { return true }  // no window at all (Finder on the desktop): still the app in front
+  return wins.contains { str($0, "AXSubrole") == "AXStandardWindow" || str($0, "AXSubrole") == "AXDialog" }
+}
+
 func targetApp(skip: pid_t) -> NSRunningApplication? {
   // 1. NSWorkspace's frontmost app: current now that the main thread runs a run loop (it used to stay at its first
   //    value). The AX question below returned nothing in the helper (2026-12-24), and the window-order guess then
   //    picked Firefox while the owner worked in Teams.
-  if let p = frontPid(), p != skip, p != getpid(), let f = runningApp(p), f.activationPolicy == .regular {
+  if let p = frontPid(), p != skip, p != getpid(), let f = runningApp(p), f.activationPolicy == .regular, hasStandardWindow(p) {
     targetVia = "frontmost"; return f
   }
   var pid: pid_t = 0

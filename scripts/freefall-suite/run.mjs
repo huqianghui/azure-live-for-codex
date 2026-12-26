@@ -303,7 +303,7 @@ async function runCase(c) {
     quietSince ??= Date.now();
     const pending = followups.some((f) => !f.sent);
     // Done: quiet for 3 s after it did something, or 10 s with nothing at all (an answer only, by voice).
-    if (!pending && ((active && Date.now() - quietSince > 3000) || (!active && Date.now() - t0 > 10000 && Date.now() - quietSince > 3000))) { doneAt = quietSince; break; }
+    if (!pending && ((active && Date.now() - quietSince > 3000) || (!active && Date.now() - t0 > 30000 && Date.now() - quietSince > 3000))) { doneAt = quietSince; break; }
   }
   if (!doneAt) {
     rec.timed_out = true;

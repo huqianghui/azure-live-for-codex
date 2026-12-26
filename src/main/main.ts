@@ -931,6 +931,8 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     if (handled !== null) return handled;
   }
   if (input === "text") {
+    // Feedback at once (freefall's first clock): the request is being worked on, before anything is read.
+    if (hop === 0 && skydive.state.active) skydive.acting(`在做：${text.slice(0, 40)}`);
     // A typed request: nothing was prepared while speaking; read the list now so it is current.
     lastWordAt = Date.now(); // the log's "since" then counts from the request
     prepared?.session.close();
@@ -938,7 +940,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     await refreshAxList(true);
     // An app that has just started (Mail, a minute after the reset) shows no window for a moment: an empty list
     // sent 8 Mail requests to Codex (2026-12-26). Read again for up to ~2 s before routing.
-    for (let i = 0; i < 3 && axList && axList.elements.length === 0; i++) {
+    for (let i = 0; i < 3 && axList && axList.elements.length === 0 && axList.window !== "Status" && !/^(Typeless|Raycast|Alfred)/.test(axList.app); i++) {
       await new Promise((r) => setTimeout(r, 700));
       await refreshAxList(true);
     }
