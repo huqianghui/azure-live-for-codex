@@ -1165,9 +1165,11 @@ function requireCodex(): CodexAppServer {
 async function ensureThread(): Promise<string> {
   if (skydive.state.active && skydive.state.threadId) return skydive.state.threadId;
   if (state.codex.threadId) return state.codex.threadId;
-  const cwd = state.settings.workspace;
-  if (!cwd) throw new Error("请先在界面上选择 Codex 的工作目录");
-  if (!existsSync(cwd)) throw new Error(`工作目录不存在：${cwd}`);
+  // A workspace that is gone (a test's /tmp project, a moved folder) must not stop every task: work in the home
+  // folder instead, as Skydive's own thread does (every request failed with "工作目录不存在", 2026-12-26).
+  const chosen = state.settings.workspace;
+  const cwd = skydiveCwd(chosen, existsSync, os.homedir());
+  if (chosen && cwd !== chosen) log("codex.workspace.missing", { workspace: chosen, using: cwd });
   const res = await requireCodex().request<any>("thread/start", {
     cwd,
     approvalPolicy: "on-request",
