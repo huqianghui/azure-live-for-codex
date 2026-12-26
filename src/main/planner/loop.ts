@@ -23,6 +23,8 @@ export interface PlannerDeps {
   status: (text: string) => void;
   skill: (app: string) => string;
   notes: (app: string) => string[];
+  /** The user's own task list (the planner's `task add / done`), kept by the app. */
+  tasks?: { list: () => { id: number; title: string; done: boolean }[]; add: (title: string) => number; done: (id: number) => boolean };
   stream: Stream;
   stopped: () => boolean;
   log: (event: string, data: Record<string, unknown>) => void;
@@ -55,7 +57,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
     if (!list) return end("failed", "读不到当前应用", turn - 1);
     const shot = await d.shot(list.pid).catch(() => null);
     const table = elementTable(list.elements, shot, `t${turn}`);
-    const text = turnText({ task, app: list.app, window: list.window, document: list.document, history, notes: d.notes(list.app), skill: d.skill(list.app), table: table.lines, turn })
+    const text = turnText({ task, app: list.app, window: list.window, document: list.document, history, notes: d.notes(list.app), skill: d.skill(list.app), table: table.lines, turn, tasks: d.tasks?.list() })
       + (verifyDone ? "\n\nYou wrote done after acting last turn: check this screenshot. If the task is complete, write done again; otherwise go on." : "");
     const parser = new LineParser({ width: shot?.w ?? null, height: shot?.h ?? null, elements: table.elements });
     const queue: Parsed[] = [];
@@ -170,6 +172,12 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
     case "wait": await ctx.sleep(Math.min(Number(c.args.ms), 10_000)); return { ok: true, note: "ok" };
     case "say": d.say(String(c.args.text)); return { ok: true, note: "said", final: { status: "asked", text: String(c.args.text) } };
     case "note": return { ok: true, note: "noted" };
+    case "task": {
+      if (!d.tasks) return { ok: false, note: "no task list here", stop: false };
+      if (c.args.op === "add") return { ok: true, note: `added #${d.tasks.add(String(c.args.text))}` };
+      if (c.args.op === "done") return d.tasks.done(Number(c.args.id)) ? { ok: true, note: "marked done" } : { ok: false, note: "no such task", stop: false };
+      return { ok: false, note: "task activate is not used here", stop: false };
+    }
     case "done": return { ok: true, note: "done", final: { status: "done", text: String(c.args.text) } };
     default: return { ok: false, note: `not supported here: ${c.verb}`, stop: false };
   }

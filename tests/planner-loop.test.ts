@@ -113,3 +113,14 @@ describe("planner gate: parity with freefall", () => {
     expect(press(["delete"]).kind).toBe("allow"); // backspace in a text field
   });
 });
+
+describe("planner task list", () => {
+  it("task add keeps the user's own list and answers from it", async () => {
+    const list: { id: number; title: string; done: boolean }[] = [];
+    const t = deps(['task add "renew passport"\ntask add "book the dentist"\ndone "Your list: renew passport, book the dentist"']);
+    t.d.tasks = { list: () => list, add: (title) => { list.push({ id: list.length + 1, title, done: false }); return list.length; }, done: () => true };
+    const r = await runPlanner("Add renew passport and book the dentist to my task list, then tell me what is on it", t.d);
+    expect(list.map((x) => x.title)).toEqual(["renew passport", "book the dentist"]);
+    expect(r).toMatchObject({ status: "done", turns: 1 });
+  });
+});

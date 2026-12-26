@@ -20,6 +20,7 @@ wait MS                   (max 10000)
 open "Name"               (open an app or a folder, or switch to an app: open "Safari", open "Downloads")
 open "https://example.com" or open "mailto:user@example.com?subject=Hi" (a draft only, never sends; encode spaces as %20)
 say "short reply"         (spoken to the user, keep it brief, in the user's language)
+task add "..." | task done ID   (the user's own task list — "my task list", "add X to my list"; shown below as Tasks:)
 note "text"               (remember something for later turns)
 handoff "reason"          (the task needs files, the terminal, several apps or long work: Codex takes it over)
 done "summary"            (the whole task is complete; for a question, the answer itself)
@@ -95,9 +96,14 @@ export function elementTable(els: AxElement[], shot: Shot | null, table: string,
 }
 
 /** The user turn: the task, what happened so far, the app's skill / the person's notes, the element table. */
-export function turnText(p: { task: string; app: string; window: string; document?: string; history: string[]; notes: string[]; skill: string; table: string[]; turn: number }): string {
+export function turnText(p: { task: string; app: string; window: string; document?: string; history: string[]; notes: string[]; skill: string; table: string[]; turn: number; now?: Date; tasks?: { id: number; title: string; done: boolean }[] }): string {
+  const now = p.now ?? new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][now.getDay()]} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
   return [
     `Task: ${p.task}`,
+    `Now: ${today} (local time; "tomorrow" is the day after this date)`,
+    p.tasks && p.tasks.length ? `Tasks:\n${p.tasks.map((t) => `#${t.id} [${t.done ? "done" : "open"}] ${t.title}`).join("\n")}` : "",
     `App: ${p.app}${p.window ? ` — window "${p.window.slice(0, 100)}"` : ""}${p.document ? ` — file ${p.document}` : ""}`,
     p.skill ? `How this app is used: ${p.skill}` : "",
     p.notes.length ? `The user's notes for this app: ${p.notes.join("; ")}` : "",

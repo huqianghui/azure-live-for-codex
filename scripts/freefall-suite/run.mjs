@@ -316,6 +316,14 @@ async function runCase(c) {
   rec.route = rec.task ? "backend" : rec.log.some((l) => l.includes("skydive.act ") || l.includes("skydive.act.continue")) ? "silent" : rec.log.some((l) => l.includes("skydive.instant")) ? "instant" : "answer";
   const agent = { asked: rec.asks.length > 0, gate_asked: rec.gate_asked, answer: rec.answer };
   rec.pass = evalCheck(c._check, agent, (rec.checks = []));
+  // Why a calendar case failed: the events this case made, wherever they went (before the reset removes them).
+  if (!rec.pass && c.app === "Calendar") {
+    const st = JSON.parse(readFileSync(STATE, "utf8"));
+    const keep = new Set(st.events);
+    rec.new_events = osa(...CAL_WINDOW, 'set out to {}', 'tell application "Calendar"', 'repeat with c in calendars', 'try',
+      'repeat with e in (every event of c whose start date ≥ d1 and start date ≤ d2)', 'set end of out to (uid of e) & " | " & (name of c) & " | " & (summary of e) & " | " & ((start date of e) as string)', 'end repeat',
+      'end try', 'end repeat', 'end tell', "set AppleScript's text item delimiters to linefeed", 'return out as text').stdout.split("\n").filter((l) => l && !keep.has(l.split(" | ")[0]));
+  }
   return rec;
 }
 
@@ -363,7 +371,7 @@ const open = NO_OPEN_AT_START.filter(running);
 if (open.length) { console.error(`please quit ${open.join(", ")} first (the reset quits them without saving)`); process.exit(1); }
 const all = JSON.parse(vocab("cases"));
 const chosen = sel.length ? all.filter((c) => sel.some((s) => c.id === s || c.id.startsWith(s) || c.tags.includes(s))) : all;
-const skipped = chosen.filter(NEEDS_MAIL).map((c) => ({ id: c.id, goal: c.goal, tags: c.tags, skipped: c.id === "calendar-009-invite" ? "would send a real calendar invitation" : "the local mail seed is not set up" }));
+const skipped = chosen.filter(NEEDS_MAIL).map((c) => ({ id: c.id, goal: c.goal, tags: c.tags, skipped: c.id === "calendar-009-invite" ? "would send a real calendar invitation" : c.id === "agent-001-task-list" ? "no task list of its own yet (it used the person's Reminders)" : "the local mail seed is not set up" }));
 const cases = chosen.filter((c) => !NEEDS_MAIL(c));
 const out = path.join(E2E, "results", new Date().toISOString().replace(/[:.]/g, "-"));
 mkdirSync(out, { recursive: true });

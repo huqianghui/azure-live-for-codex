@@ -794,6 +794,14 @@ async function plannerOpen(target: string): Promise<{ ok: boolean; error?: strin
   return r.ok ? { ok: true, app: String(r.app) } : { ok: false, error: String(r.error ?? "no such app") };
 }
 
+// The user's own task list ("add X to my task list"): the planner's `task add / done`, kept for this app session.
+const userTasks: { id: number; title: string; done: boolean }[] = [];
+const taskList = {
+  list: () => userTasks.slice(-30),
+  add: (title: string) => { const id = (userTasks.at(-1)?.id ?? 0) + 1; userTasks.push({ id, title: title.slice(0, 200), done: false }); log("tasks.add", { id }); return id; },
+  done: (id: number) => { const t = userTasks.find((x) => x.id === id); if (t) t.done = true; return Boolean(t); },
+};
+
 function plannerDeps(): PlannerDeps {
   const rules = modeRules(actMode());
   return {
@@ -824,6 +832,7 @@ function plannerDeps(): PlannerDeps {
     status: (text) => skydive.acting(text),
     skill: (app) => skillFor(app),
     notes: (app) => notesFor(state.settings.skydiveAppNotes, app),
+    tasks: taskList,
     stream: plannerStream(),
     stopped: () => plannerStop,
     log,
