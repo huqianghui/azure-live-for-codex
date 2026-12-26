@@ -1394,6 +1394,22 @@ function createWindow(): void {
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) void win.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
   else void win.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
   win.on("closed", () => (win = null));
+  win.once("ready-to-show", () => keepOnScreen(win));
+}
+
+/** Keep the main window inside the visible area of its display (owner, 2026-12-26: its left and right edges were cut
+ *  off after the display changed). Only at start, on display changes and when shown — never while the user drags. */
+function keepOnScreen(w: BrowserWindow | null): void {
+  if (!w || w.isDestroyed()) return;
+  const b = w.getBounds();
+  const area = screen.getDisplayMatching(b).workArea;
+  const width = Math.min(b.width, area.width), height = Math.min(b.height, area.height);
+  const x = Math.min(Math.max(b.x, area.x), area.x + area.width - width);
+  const y = Math.min(Math.max(b.y, area.y), area.y + area.height - height);
+  if (x !== b.x || y !== b.y || width !== b.width || height !== b.height) {
+    w.setBounds({ x, y, width, height });
+    log("window.keptOnScreen", { from: b, to: { x, y, width, height } });
+  }
 }
 
 function installMediaHandlers(): void {
@@ -1669,12 +1685,14 @@ if (!app.requestSingleInstanceLock()) {
     // As in Codex: Control+Space starts Skydive, and the same shortcut stops it (configurable).
     registerSkydiveShortcut();
     startMaskWatch();
+    for (const ev of ["display-metrics-changed", "display-removed", "display-added"] as const) screen.on(ev as any, () => setTimeout(() => keepOnScreen(win), 300));
     createTray();
     await discoverEnvironment();
     await startCodex();
   });
 
   app.on("activate", () => {
+    keepOnScreen(win);
     if (!win) createWindow();
   });
 

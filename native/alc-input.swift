@@ -474,6 +474,16 @@ func insertText(_ text: String, replace: Bool = false) -> Bool {
   let root = AXUIElementCreateApplication(cachePid)
   guard var el = (attr(root, "AXFocusedUIElement").map { $0 as! AXUIElement }) ?? lastEditable else { lastError = "no focused element"; return false }
   if isSecure(el) { lastError = "secure field"; return false }
+  // The focus is on something that is not a text box — Excel's grid after the name box's Return (2026-12-26: the
+  // write went nowhere and A1 stayed empty). A person just types: real keys, to this app only, in front.
+  let focusRole = str(el, "AXRole")
+  if text != "\n" && !EDITABLE.contains(focusRole) && focusRole != "AXSearchField" && !inWeb(el) && attr(root, "AXFocusedUIElement") != nil {
+    guard ensureFront() else { lastError = "the app did not come to the front"; return false }
+    if replace { keyToApp(0, .maskCommand); usleep(60_000); keyToApp(51); usleep(60_000) }
+    typeToApp(text)
+    usleep(200_000)
+    return true
+  }
   if inWeb(el) && text != "\n" {
     let box = lastEditable ?? el
     guard ensureFront() else { lastError = "the app did not come to the front"; return false }
@@ -528,8 +538,8 @@ func pressReturn() -> Bool {
   let root = AXUIElementCreateApplication(cachePid)
   if let el = (attr(root, "AXFocusedUIElement").map { $0 as! AXUIElement }) ?? lastEditable {
     let role = str(el, "AXRole")
-    // A web editor: a real Return key, to the target app only, in front (Teams sends on Return, 2026-12-24).
-    if inWeb(el) {
+    // A web editor or a grid (Excel): a real Return key, to the target app only, in front (Teams sends on Return).
+    if inWeb(el) || (!EDITABLE.contains(role) && role != "AXSearchField") {
       guard ensureFront() else { lastError = "the app did not come to the front"; return false }
       keyToApp(36)
       return true
