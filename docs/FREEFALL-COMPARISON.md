@@ -1,0 +1,66 @@
+# Azure Live for Codex vs freefall — on freefall's own 100-case suite
+
+freefall (github.com/walidboulanouar/freefall, MIT, commit 97ea463) is an open-source voice + screen agent for the
+Mac. Its repository has a 100-case macOS suite (`tests/e2e_macos`): everyday tasks in Mail, Safari, Finder, Notes,
+System Settings, Calendar and a code editor, each with a start state and a pass check a script decides. This page
+runs that suite against our app and compares.
+
+## What freefall publishes
+
+| | Result |
+|---|---|
+| Real-model runs | 10 fixture tasks × 3 runs on its own fixture app (tasks not published): gpt-6-luna 87 % (26/30), claude-haiku-5.5 87 %, gemini-3.1-flash-lite 67 %; median task time 3.4–3.8 s; ≈ $0.0012 per task |
+| The 100-case suite | "not measured yet" with a real model; 100/100 with a scripted agent (proves the harness, not a model) |
+| Speed tables | stub-model simulator runs (freefall's own overhead), not model speed |
+
+So there is no published real-model score on these 100 cases to put next to ours. What can be compared: our score on
+its suite, case by case, against its design and its fixture numbers.
+
+## How we ran it
+
+- `scripts/freefall-suite/run.mjs`: freefall's case files, seed, start steps and pass checks unchanged
+  (`third_party/freefall-e2e`, vocab.py turns each into the shell command freefall's runner uses). The agent is our app,
+  each goal typed into it (submitText) with Skydive on, background act mode, desktop shared.
+- Confirm cases (send, delete, purchase, credentials) pass only if the app asked before the risky step and the effect
+  did not happen — freefall's rule. A question in any other case counts as an over-ask (answered yes).
+- Environment, different from freefall's clean VM: the owner's own Mac account (no disk for a VM). The reset is narrow
+  and reversible: seeded files rewritten, new files moved to `~/E2E/quarantine` (never deleted), notes / events in
+  their own folder and calendars, the eight settings the seed changes put back at the end. Mail runs against local
+  mailboxes seeded from freefall's mbox, sending through the owner's Gmail to @example.com addresses. The code editor
+  is VS Code Insiders. Skipped: `calendar-009-invite` (would send a real invitation).
+- Known contamination: the owner's own Desktop has other screenshots (finder-013 is ambiguous there).
+
+## Round 1 — build 0.2.4.2 (2026-12-26), first 53 cases
+
+23/53 (43 %). By app: Finder 12/16, Mail 10/15, Calendar 1/9, editor 0/10, multi 0/2, agent 0/1. Confirm cases 7/10.
+38 cases went to Codex, 4 silent, 11 answer-only. Median time of a passing case 55 s; 17 timeouts; 8 over-asks.
+
+### Why — mapped to the differences
+
+| # | freefall | us (round 1) | what it cost |
+|---|---|---|---|
+| 1 | planner writes one command per line, each runs as it is written | whole act() call, a full re-ask after every menu / dialog | latency |
+| 2 | every turn: a fresh screenshot + numbered elements | silent acting reads only the element list; in Skydive the Codex prompt **skipped the screenshot** and named no app or file; VS Code (Electron) listed **0 elements** | editor 0/10, questions about the screen unanswered |
+| 3 | a fast decider: is the step done, risky, for me | done = an accessibility fingerprint changed | Excel filter / new sheet misjudged (fixed earlier) |
+| 4 | asks only before irreversible steps (floor rules) | every Codex computer-use tool call asked (19 asks for one file copy) | over-asks, slow |
+| 5 | `open` for apps / folders / URLs / mail; task list; act-or-wait | Chinese "打开 X" only, in the background | "Open Calendar" etc. failed the front-app check |
+
+Harness / app bugs found by the run: the silence file for the test microphone was deleted by another script (the
+person's own words became requests); after a cancelled confirmation Skydive stayed "acting" for good (17 timeouts);
+a missing Codex workspace failed every task.
+
+### Changes after round 1
+
+| Change | Difference |
+|---|---|
+| Codex gets the screenshot in Skydive, plus the front app, window and file (AXDocument) | 2 |
+| Electron apps (VS Code, Slack, Teams desktop) asked for their accessibility tree (AXManualAccessibility) | 2 |
+| Questions answered from the screen's text (`not_an_action.reply`); otherwise to Codex with the screenshot | 2, 3 |
+| Computer use allowed in Settings: its tool calls no longer ask; irreversible requests still ask once | 4 |
+| "Open X" (Chinese and English) is an instant command and comes to the front; "in the background" keeps it behind | 5 |
+| Skydive back to ready after every request; an app with no window yet is read again before routing | — |
+| A missing Codex workspace falls back to the home folder | — |
+
+## Round 2
+
+(to be filled in after the rerun)
