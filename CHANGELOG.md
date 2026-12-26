@@ -24,6 +24,10 @@
 - Combo boxes (name box, font, size) are typed over instead of appended to ("A1" + "C3" became "A1C3").
 - A failed request cancels a dialog it opened, instead of leaving it to grey out every menu; a greyed-out menu
   command says which dialog is open.
+- **A menu command ran twice**: when the change check saw nothing after a menu command (Excel's AutoFilter arrows, a
+  new sheet tab), the same steps ran again — the filter was switched back off, two sheets were added — and the
+  request still went to Codex. Steps that ran are never run again; a menu command already run for a request is
+  dropped if the model asks for it once more; a partly done request reports where it stopped.
 - The helper lost Excel's process ("no target app" / "no element list") after a dialog closed; it now looks the
   process up in the workspace's list too.
 
@@ -34,7 +38,7 @@
 - `scripts/e2e-window-fit.mjs` (background, Excel not activated): right / bottom / left / larger than the display /
   already inside — 5/5.
 - Excel (new workbook, typed requests through the installed app, all without Codex): headers, four cells, SUM,
-  AVERAGE — 4/4 (7–14 s each). Sort through the Sort dialog: helper run (李四 120 sorted first).
+  AVERAGE, sort ascending through the Sort dialog, AutoFilter on, new sheet — **7/7** (7–15 s each).
 
 ## 0.2.4.1 (2026-12-26)
 

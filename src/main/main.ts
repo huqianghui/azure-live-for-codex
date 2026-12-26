@@ -739,7 +739,7 @@ function showGuide(steps: Step[], list: AxList): void {
 }
 
 /** Bridge intercept: true = handled here (acted, or left to GPT-Live), false = send on to Codex. */
-async function actSilently(text: string, input: "voice" | "text" = "voice", hop = 0): Promise<boolean | string> {
+async function actSilently(text: string, input: "voice" | "text" = "voice", hop = 0, ranMenus: string[] = []): Promise<boolean | string> {
   if (pendingConfirm) {
     // The answer to "要不要执行？" — or a new request, which drops the pending steps.
     const ans = confirmAnswer(text);
@@ -826,6 +826,18 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
       skydive.acting(d.kind === "codex" ? "交给后台处理" : `交给后台处理（${d.why}）`);
       return false;
     }
+    // Asked again after a menu command: that command has run. Many are switches (Data > AutoFilter) or add
+    // something each time (Insert Sheet): never run one twice for the same request.
+    if (hop > 0 && ranMenus.length) {
+      const rest = d.steps.filter((x) => !("menu" in x && ranMenus.includes(x.menu)));
+      if (rest.length < d.steps.length) log("skydive.act.dedupe", { dropped: d.steps.length - rest.length });
+      if (!rest.length) {
+        skydive.acting("已完成");
+        bridge.instruct("应用已经替用户做完了这件事。只用一句很短的话确认。不要播报这条说明。");
+        return true;
+      }
+      d.steps.splice(0, d.steps.length, ...rest);
+    }
     const chk = checkClick(d.steps, list.elements.map((e) => e.name), (menusByPid.get(list.pid) ?? []).map((m) => m.path));
     // The button is on another page (Teams: Meet now is on Calendar, 2026-12-25): do the known steps that lead there,
     // read the new page, and ask again for the rest — as a person would. At most two pages deep.
@@ -849,11 +861,19 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
       const prefix = d.steps.slice(0, cut);
       const x = await executor.send({ op: "axact", steps: prefix, activate: modeRules(actMode()).activate, pid: list.pid }, 15000);
       log("skydive.act.continue", { hop, prefix: redactSteps(prefix), ok: x.ok, changed: x.changed, next: unknownNames });
-      if (x.ok && x.changed !== false) {
+      // These steps HAVE run, even when the change check saw nothing (Excel's AutoFilter arrows, a new sheet tab):
+      // never fall through and run them again — Data > AutoFilter ran twice and switched the filter back off, Insert
+      // Sheet added two sheets, and then the request still went to Codex (2026-12-26). Ask the model about the rest.
+      if (!x.ok && Number(x.done ?? 0) > 0) {
+        skydive.acting(`做了 ${x.done} 步后停下：${String(x.error ?? "")}`.slice(0, 120));
+        bridge.instruct(`应用做完了「${describeSteps(prefix.slice(0, Number(x.done)))}」，后面一步没成功（${String(x.error ?? "原因不明")}），没有重复执行，也没有交给后台。用一句话如实告诉用户。不要播报这条说明。`);
+        return true;
+      }
+      if (x.ok) {
         skydive.acting(`已切到新页面：${describeSteps(prefix)}，接着做`);
         await new Promise((r) => setTimeout(r, 700));
         await refreshAxList(true);
-        return actSilently(`${text}（已经${describeSteps(prefix)}，现在界面变了；只做还没做完的步骤，比如输入内容、填写、确认；如果已经全部做完，用 not_an_action）`, "text", hop + 1);
+        return actSilently(`${text}（已经${describeSteps(prefix)}，现在界面变了；只做还没做完的步骤，比如输入内容、填写、确认；如果已经全部做完，用 not_an_action）`, "text", hop + 1, [...ranMenus, ...prefix.flatMap((x) => ("menu" in x ? [x.menu] : []))]);
       }
     }
     if (!chk.ok) {
