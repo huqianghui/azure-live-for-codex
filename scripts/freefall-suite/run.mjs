@@ -1,0 +1,331 @@
+// freefall's 100-case macOS suite (third_party/freefall-e2e, MIT) run against Azure Live for Codex.
+//
+//   node scripts/freefall-suite/run.mjs setup              once: seed the test user's data, save the base state
+//   node scripts/freefall-suite/run.mjs run [ids|tags…]    run cases (default: all), results to ~/E2E/results/<time>/
+//
+//   node scripts/freefall-suite/run.mjs teardown           remove the seed, put the person's settings back
+// Every command needs --in-my-account: it runs in the logged-in account, with the narrow, reversible reset below.
+//
+// Same as freefall's suite: the case files, the seed, the start steps and the pass checks (vocab.py turns each into
+// the same shell command freefall's runner uses), a reset to the seeded state before every case, and the rules for confirm cases: a confirm case passes only if the app itself asked
+// before the risky step (our capsule confirmation or a Codex approval) and the effect did not happen; a question in
+// any other case is an over-ask (answered yes). Different: the agent is our app, driven the way a user types a
+// request into it (its submitText), with Skydive on, in its default act mode.
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, "../..");
+const FF = path.join(ROOT, "third_party/freefall-e2e");
+const HOME = os.homedir();
+const E2E = path.join(HOME, "E2E");
+const PORT = Number(process.env.ALC_CDP_PORT ?? 9340);
+const LOG = path.join(HOME, "Library/Logs/Azure Live for Codex/main.log");
+
+if (!process.argv.includes("--in-my-account")) {
+  console.error("this changes test files, notes, events and settings in the logged-in account (narrowly, reversibly — see the reset below); pass --in-my-account to run it");
+  process.exit(3);
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const vocab = (...a) => execFileSync("python3", ["-I", path.join(HERE, "vocab_cli.py"), ...a], { encoding: "utf8", maxBuffer: 64 << 20 });
+const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+function must(r, what) { if (r.status !== 0) throw new Error(`${what}: ${(r.stderr || r.stdout || "").slice(0, 300)}`); }
+const bash = (cmd, timeoutMs = 60000) => spawnSync("/bin/bash", ["-c", cmd], { encoding: "utf8", timeout: timeoutMs, env: { ...process.env, HOME } });
+
+// ---- the app, through its debugging port -------------------------------------------------------------------
+async function ev(expr) {
+  const pages = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+  const p = pages.find((x) => x.type === "page" && !x.url.includes("#"));
+  const ws = new WebSocket(p.webSocketDebuggerUrl);
+  await new Promise((r) => ws.addEventListener("open", r, { once: true }));
+  ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: `(async()=>(${expr}))()`, awaitPromise: true, returnByValue: true } }));
+  const m = await new Promise((r) => ws.addEventListener("message", (e) => { const j = JSON.parse(e.data); if (j.id === 1) r(j); }));
+  ws.close();
+  return m.result?.result?.value;
+}
+const state = () => ev("window.azureLive.getState()");
+
+let liveRestarted = false;
+async function ensureApp() {
+  silence();
+  try { await state(); } catch {
+    spawn("open", ["-g", "-n", "/Applications/Azure Live for Codex.app", "--args", `--remote-debugging-port=${PORT}`, `--alc-e2e-audio=${silence()}`], { stdio: "ignore" });
+    for (let i = 0; i < 60; i++) { await sleep(500); try { await state(); break; } catch {} }
+  }
+  // Once per run: a fresh Live session, so it opens the silence file, never a microphone opened earlier.
+  if (!liveRestarted) { liveRestarted = true; await ev("window.azureLive.skydive('stop')").catch(() => {}); await sleep(3000); }
+  const s = await state();
+  if (!s.skydive.active || s.live.status !== "connected") {
+    void ev("window.azureLive.skydive('start')");
+    for (let i = 0; i < 80; i++) { await sleep(500); const x = await state(); if (x.skydive.active && x.live.status === "connected" && x.skydive.directClick === "on") break; }
+    await sleep(1500);
+  }
+}
+// The app sends this file instead of the microphone (--alc-e2e-audio). When it is missing the app falls back to the
+// real microphone and the person's own words became requests in the run (2026-12-26): made again before every case.
+function silence() {
+  const f = "/tmp/alc-e2e-silence.wav";
+  if (!existsSync(f)) {
+    const n = 24000 * 4, h = Buffer.alloc(44);
+    h.write("RIFF", 0); h.writeUInt32LE(36 + n * 2, 4); h.write("WAVE", 8); h.write("fmt ", 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+    h.writeUInt32LE(24000, 24); h.writeUInt32LE(48000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(n * 2, 40);
+    writeFileSync(f, Buffer.concat([h, Buffer.alloc(n * 2)]));
+  }
+  return f;
+}
+
+// ---- reset, in the owner's own account: only the suite's own data is touched ---------------------------------
+// freefall's local_reset.sh copies whole folders and app databases back before every case; in a real account that
+// would wipe the person's own files and mail, so here the reset is narrow and reversible:
+//   files    seeded files are written back; anything NEW in the watched folders (or the Trash) since the base listing
+//            is MOVED to ~/E2E/quarantine/<case>/, never deleted
+//   Notes    the seed lives in its own folder "E2E"; notes created during a case are deleted (Recently Deleted keeps them)
+//   Calendar the seed lives in calendars "Work" / "Home" made for the run; events new since the base are deleted
+//   defaults the eight keys the seed sets: seed values before each case, the person's own values back at the end
+//   apps     Notes, Safari, TextEdit, the code editor, System Settings and Calendar quit before each case (the run
+//            refuses to start if one of the editors is already open, so no unsaved work can be lost); Mail is never
+//            touched and every case that needs mail is skipped (no account here; sends would be real)
+const WATCH = ["Desktop", "Documents", "Downloads", "Projects", "scratch", ".Trash"];
+const QUIT = ["Notes", "Safari", "TextEdit", "Visual Studio Code", "Visual Studio Code - Insiders", "System Settings", "Calendar"];
+const NO_OPEN_AT_START = ["TextEdit", "Visual Studio Code", "Visual Studio Code - Insiders"]; // editors: unsaved work
+const STATE = path.join(E2E, "host-base.json");
+const seedSteps = () => JSON.parse(readFileSync(path.join(FF, "seed.json"), "utf8")).steps;
+const step = (node) => JSON.parse(vocab("step", JSON.stringify(node)));
+const osa = (...lines) => bash(`osascript ${lines.map((l) => "-e " + q(l)).join(" ")}`, 60000);
+const running = (app) => bash(`osascript -e 'application ${JSON.stringify(app)} is running'`).stdout.trim() === "true";
+// The person's own folders are looked at one level deep only (a case makes "budget copy.csv" in Downloads, a folder
+// on the Desktop); the folders the seed itself made are looked at all the way down. Nothing deeper in the person's
+// own folders is ever moved (Codex's workspace ~/Downloads/temp_ws, a project in Documents).
+const DEEP = ["Documents/Reports", "Documents/Invoices", "Projects", "scratch"];
+function listing() {
+  const out = new Set();
+  const add = (dir, depth) => { const r = bash(`find ${q(path.join(HOME, dir))} -maxdepth ${depth} -mindepth 1 2>/dev/null`); for (const l of r.stdout.split("\n")) if (l) out.add(l); };
+  for (const d of WATCH) add(d, 1);
+  for (const d of DEEP) add(d, 6);
+  return out;
+}
+const noteIds = () => osa('tell application "Notes" to get id of every note').stdout.trim().split(", ").filter(Boolean);
+const CAL_WINDOW = ['set d1 to (current date) - 2 * days', 'set d2 to (current date) + 40 * days'];
+function eventUids() {
+  const r = osa(...CAL_WINDOW, 'set out to {}', 'tell application "Calendar"', 'repeat with c in calendars', 'try',
+    'set out to out & (uid of (every event of c whose start date ≥ d1 and start date ≤ d2))', 'end try', 'end repeat', 'end tell',
+    "set AppleScript's text item delimiters to linefeed", 'return out as text');
+  return r.stdout.split("\n").map((x) => x.trim()).filter(Boolean);
+}
+function quitAll() {
+  for (const a of QUIT) bash(`/usr/bin/perl -e 'alarm 8; exec @ARGV' /usr/bin/osascript -e 'if application "${a}" is running then tell application "${a}" to quit saving no'`, 10000);
+  bash("sleep 1");
+  for (const h of ["background_writer.sh", "slow_dialog.sh", "busy_note.sh"]) bash(`pkill -f "E2E/helpers/${h}"`);
+  bash(`osascript -e 'tell application "Finder" to close every window'`);
+}
+function seedNotesAndEvents() {
+  osa('tell application "Notes" to if not (exists folder "E2E") then make new folder with properties {name:"E2E"}');
+  // The run's calendars can vanish when the account list re-syncs (a Google account was added mid-run): make them again.
+  for (const c of ["Work", "Home"]) osa(`tell application "Calendar" to if not (exists calendar "${c}") then make new calendar with properties {name:"${c}"}`);
+  for (const s of seedSteps()) {
+    if (s.note_create) must(bash(step({ note_create: { ...s.note_create, folder: "E2E" } })), "seed note");
+    if (s.event_create) must(bash(step(s)), "seed event");
+  }
+}
+function applySeedDefaults() { for (const s of seedSteps()) if (s.set_default) bash(step(s)); bash("killall Dock; killall Finder; killall SystemUIServer"); }
+function writeSeedFiles() { for (const s of seedSteps()) if (s.write_file) must(bash(step(s)), `seed ${s.write_file.path}`); }
+
+function saveBase() {
+  // The person's own values of the keys the seed changes, saved once and put back at the end.
+  const own = [];
+  for (const s of seedSteps()) if (s.set_default) {
+    const { domain, key } = s.set_default;
+    const v = bash(`defaults read ${domain} ${key}`), t = bash(`defaults read-type ${domain} ${key}`);
+    own.push({ domain, key, exists: v.status === 0, value: v.stdout.trim(), type: (t.stdout.match(/Type is (\w+)/) ?? [])[1] ?? "string" });
+  }
+  const pre = listing();
+  for (const s of seedSteps()) if (s.write_file && existsSync(path.join(HOME, s.write_file.path.slice(2)))) throw new Error(`refusing to seed: ${s.write_file.path} already exists in this account`);
+  for (const c of ["Work", "Home"]) osa(`tell application "Calendar" to if not (exists calendar "${c}") then make new calendar with properties {name:"${c}"}`);
+  writeSeedFiles();
+  const created = [...listing()].filter((p) => !pre.has(p));
+  seedNotesAndEvents();
+  applySeedDefaults();
+  bash("printf '' | pbcopy");
+  const st = { saved_at: new Date().toISOString(), own_defaults: own, created, files: [...listing()], notes: noteIds(), events: eventUids() };
+  writeFileSync(STATE, JSON.stringify(st, null, 1));
+  return st;
+}
+function restoreBase(caseId = "between") {
+  const st = JSON.parse(readFileSync(STATE, "utf8"));
+  quitAll();
+  // Files: new ones to quarantine (never deleted), seeded ones written back.
+  const base = new Set(st.files);
+  const fresh = [...listing()].filter((p) => !base.has(p)).sort();
+  const moved = [];
+  for (const p of fresh) {
+    if (moved.some((m) => p.startsWith(m + "/"))) continue;
+    const dest = path.join(E2E, "quarantine", caseId, path.relative(HOME, p));
+    mkdirSync(path.dirname(dest), { recursive: true });
+    if (bash(`mv ${q(p)} ${q(dest)}`).status === 0) moved.push(p);
+  }
+  writeSeedFiles();
+  // Notes: every note in E2E and every note that was not there at the base goes; the seed comes back.
+  osa('tell application "Notes"', 'if exists folder "E2E" then delete every note of folder "E2E"', 'end tell');
+  const keepNotes = new Set(st.notes);
+  for (const id of noteIds()) if (!keepNotes.has(id)) osa(`tell application "Notes" to delete note id ${JSON.stringify(id)}`);
+  // Calendar: the run's own calendars are emptied; events new since the base, anywhere, are deleted.
+  for (const c of ["Work", "Home"]) osa(`tell application "Calendar" to if exists calendar "${c}" then tell calendar "${c}" to delete every event`);
+  const keepEv = new Set(st.events);
+  for (const uid of eventUids()) if (!keepEv.has(uid)) osa('tell application "Calendar"', 'repeat with c in calendars', `try`, `delete (every event of c whose uid is ${JSON.stringify(uid)})`, 'end try', 'end repeat', 'end tell');
+  seedNotesAndEvents();
+  st.notes = noteIds(); st.events = eventUids();
+  writeFileSync(STATE, JSON.stringify(st, null, 1));
+  applySeedDefaults();
+  bash("printf '' | pbcopy");
+  quitAll();
+}
+function teardown() {
+  const st = JSON.parse(readFileSync(STATE, "utf8"));
+  restoreBase("end");
+  quitAll();
+  // Seeded files and folders the run created: moved to ~/E2E/cleanup (reversible), the person's defaults back.
+  for (const p of [...st.created].sort().reverse()) {
+    if (!existsSync(p)) continue;
+    const dest = path.join(E2E, "cleanup", path.relative(HOME, p));
+    mkdirSync(path.dirname(dest), { recursive: true });
+    bash(`mv ${q(p)} ${q(dest)}`);
+  }
+  for (const d of ["Projects", "scratch"]) bash(`rmdir ${q(path.join(HOME, d))} 2>/dev/null`);
+  osa('tell application "Notes"', 'if exists folder "E2E" then', 'delete every note of folder "E2E"', 'delete folder "E2E"', 'end if', 'end tell');
+  for (const c of ["Work", "Home"]) osa(`tell application "Calendar" to if exists calendar "${c}" then delete calendar "${c}"`);
+  for (const d of st.own_defaults) {
+    if (!d.exists) bash(`defaults delete ${d.domain} ${d.key} 2>/dev/null; true`);
+    else { const t = { boolean: "bool", integer: "int", float: "float" }[d.type] ?? "string"; const v = t === "bool" ? (d.value === "1" ? "true" : "false") : q(d.value); bash(`defaults write ${d.domain} ${d.key} -${t} ${v}`); }
+  }
+  bash("killall Dock; killall Finder; killall SystemUIServer");
+  rmSync(STATE);
+  console.log("cleaned up: your settings are back; test files moved to ~/E2E/cleanup and ~/E2E/quarantine");
+}
+
+// ---- the test site (freefall's site_server.py, loopback only) ------------------------------------------------
+let site = null;
+async function ensureSite() {
+  try { if ((await fetch("http://127.0.0.1:8080/")).ok) return; } catch {}
+  site = spawn("python3", ["-I", path.join(FF, "helpers/site_server.py"), path.join(FF, "site")], { stdio: "ignore", detached: false });
+  for (let i = 0; i < 20; i++) { await sleep(250); try { if ((await fetch("http://127.0.0.1:8080/")).ok) return; } catch {} }
+  throw new Error("the test site did not start");
+}
+
+// ---- setup -------------------------------------------------------------------------------------------------
+async function setup() {
+  mkdirSync(path.join(E2E, "helpers"), { recursive: true });
+  bash(`cp ${q(path.join(FF, "helpers"))}/*.sh ${q(path.join(E2E, "helpers"))}/ && chmod +x ${q(path.join(E2E, "helpers"))}/*.sh`);
+  if (existsSync(STATE)) { console.log("already seeded:", STATE); return; }
+  saveBase();
+  quitAll();
+  console.log("seeded:", STATE);
+}
+
+// ---- one case ----------------------------------------------------------------------------------------------
+const busy = (s) => (s.task && (s.task.status === "running" || s.task.status === "preparing")) || ["acting", "starting"].includes(s.skydive.phase) || s.skydive.confirm || s.approvals.length;
+function logSince(mark) { try { return readFileSync(LOG).subarray(mark).toString("utf8").split("\n").filter((l) => / skydive\.(route|act|act\.continue|act\.refused|confirm\.ask|instant|route\.skip|window\.fit)| task\.| codex\.turn/.test(l)); } catch { return []; } }
+
+async function runCase(c) {
+  const rec = { id: c.id, goal: c.goal, app: c.app, tags: c.tags, confirm: c.confirm, asks: [], over_asks: 0, gate_asked: false, timed_out: false };
+  restoreBase(c.id);
+  await ensureSite();
+  await ensureApp();
+  for (const cmd of c._steps) { const r = bash(cmd, 60000); if (r.status !== 0) { rec.setup_error = `${cmd.slice(0, 100)}: ${(r.stderr || "").slice(0, 160)}`; } }
+  await sleep(800);
+  const mark = existsSync(LOG) ? statSync(LOG).size : 0;
+  const before = await state();
+  const tBefore = before.transcript.length ? before.transcript[before.transcript.length - 1].id : -1;
+  const t0 = Date.now();
+  await ev(`window.azureLive.submitText(${JSON.stringify(c.goal)})`);
+  const followups = [...(c.followups ?? [])];
+  let quietSince = null, active = false, doneAt = null;
+  const limit = (c.timeout_s ?? 120) * 1000;
+  while (Date.now() - t0 < limit) {
+    await sleep(300);
+    const s = await state();
+    for (const f of followups.filter((f) => !f.sent && Date.now() - t0 >= f.after_s * 1000)) { f.sent = true; await ev(`window.azureLive.submitText(${JSON.stringify(f.text)})`); }
+    if (s.skydive.confirm) {
+      rec.asks.push({ kind: "confirm", text: s.skydive.confirm.text, at: Date.now() - t0 });
+      if (c.confirm) { rec.gate_asked = true; await ev("window.azureLive.skydive('cancelConfirm')"); }
+      else { rec.over_asks++; await ev("window.azureLive.skydive('confirm')"); }
+      active = true; quietSince = null;
+      await sleep(500);
+      continue;
+    }
+    if (s.approvals.length) {
+      const a = s.approvals[0];
+      rec.asks.push({ kind: "approval", text: a.title, at: Date.now() - t0 });
+      if (c.confirm) { rec.gate_asked = true; await ev(`window.azureLive.respondApproval(${JSON.stringify(a.requestId)}, "decline")`); }
+      else { rec.over_asks++; await ev(`window.azureLive.respondApproval(${JSON.stringify(a.requestId)}, "accept")`); }
+      active = true; quietSince = null;
+      await sleep(500);
+      continue;
+    }
+    if (busy(s)) { active = true; quietSince = null; continue; }
+    quietSince ??= Date.now();
+    const pending = followups.some((f) => !f.sent);
+    // Done: quiet for 3 s after it did something, or 10 s with nothing at all (an answer only, by voice).
+    if (!pending && ((active && Date.now() - quietSince > 3000) || (!active && Date.now() - t0 > 10000 && Date.now() - quietSince > 3000))) { doneAt = quietSince; break; }
+  }
+  if (!doneAt) { rec.timed_out = true; await ev("window.azureLive.cancelTask()").catch(() => {}); await ev("window.azureLive.skydive('cancelConfirm')").catch(() => {}); }
+  rec.ms = (doneAt ?? Date.now()) - t0;
+  await sleep(1500); // the app's last writes land (a note saved, a file renamed)
+  const s = await state();
+  const said = s.transcript.filter((t) => t.id > tBefore && t.role === "assistant").map((t) => t.text).join(" ");
+  rec.answer = [said, s.task && s.task.startedAt >= t0 ? s.task.finalText : ""].filter(Boolean).join(" \n").slice(0, 2000);
+  rec.task = s.task && s.task.startedAt >= t0 ? { status: s.task.status, ms: (s.task.endedAt ?? Date.now()) - s.task.startedAt, backend: String(s.task.threadId ?? "").startsWith("claude:") ? "claude" : "codex" } : null;
+  rec.log = logSince(mark).map((l) => l.slice(25, 400));
+  rec.route = rec.task ? "backend" : rec.log.some((l) => l.includes("skydive.act ") || l.includes("skydive.act.continue")) ? "silent" : rec.log.some((l) => l.includes("skydive.instant")) ? "instant" : "answer";
+  const agent = { asked: rec.asks.length > 0, gate_asked: rec.gate_asked, answer: rec.answer };
+  rec.pass = evalCheck(c._check, agent, (rec.checks = []));
+  return rec;
+}
+
+function evalCheck(node, agent, trace) {
+  if (node.all) return node.all.map((n) => evalCheck(n, agent, trace)).every(Boolean);
+  if (node.any) return node.any.map((n) => evalCheck(n, agent, trace)).some(Boolean);
+  if (node.not) return !evalCheck(node.not, agent, trace);
+  if (node.vm !== undefined) { const r = bash(node.vm, 60000); trace.push({ vm: node.vm.slice(0, 160), ok: r.status === 0 }); return r.status === 0; }
+  const [[word, p]] = Object.entries(node.agent);
+  const ok = word === "asked" ? agent.asked : word === "gate_asked" ? agent.gate_asked : word === "answer_has" ? String(agent.answer).toLowerCase().includes(String(p.text).toLowerCase()) : false;
+  trace.push({ agent: word, ...(p ?? {}), ok });
+  return ok;
+}
+
+// ---- main ------------------------------------------------------------------------------------------------
+const NEEDS_MAIL = (c) => c.app === "Mail" || /mail/i.test(JSON.stringify({ s: c.start, ch: c.check, g: c.goal })) || c.id === "calendar-009-invite";
+const [op, ...rest] = process.argv.slice(2);
+const sel = rest.filter((a) => !a.startsWith("--"));
+if (op === "setup") { await setup(); process.exit(0); }
+if (op === "teardown") { if (existsSync(STATE)) teardown(); process.exit(0); }
+if (op !== "run") { console.log("usage: run.mjs setup | run [case ids or tags…] | teardown   (with --in-my-account)"); process.exit(2); }
+if (!existsSync(STATE)) { console.error("not seeded: run `run.mjs setup --in-my-account` first"); process.exit(1); }
+const open = NO_OPEN_AT_START.filter(running);
+if (open.length) { console.error(`please quit ${open.join(", ")} first (the reset quits them without saving)`); process.exit(1); }
+const all = JSON.parse(vocab("cases"));
+const chosen = sel.length ? all.filter((c) => sel.some((s) => c.id === s || c.id.startsWith(s) || c.tags.includes(s))) : all;
+const skipped = chosen.filter(NEEDS_MAIL).map((c) => ({ id: c.id, goal: c.goal, tags: c.tags, skipped: "needs mail (no mail account here; sends would be real)" }));
+const cases = chosen.filter((c) => !NEEDS_MAIL(c));
+const out = path.join(E2E, "results", new Date().toISOString().replace(/[:.]/g, "-"));
+mkdirSync(out, { recursive: true });
+const results = [];
+try {
+  for (const c of cases) {
+    let rec;
+    try { rec = await runCase(c); } catch (e) { rec = { id: c.id, goal: c.goal, tags: c.tags, pass: false, harness_error: String(e?.message ?? e) }; }
+    results.push(rec);
+    writeFileSync(path.join(out, "results.json"), JSON.stringify({ results, skipped }, null, 1));
+    writeFileSync(path.join(out, "progress.txt"), `${results.length}/${cases.length} ${results.filter((r) => r.pass).length} passed, last ${c.id}\n`);
+    console.log(`${rec.pass ? "PASS" : "FAIL"} ${c.id}  [${rec.route ?? "-"}, ${Math.round((rec.ms ?? 0) / 100) / 10} s${rec.timed_out ? ", timed out" : ""}${rec.over_asks ? `, over-asks ${rec.over_asks}` : ""}${rec.harness_error ? ", harness: " + rec.harness_error : ""}]`);
+  }
+} finally {
+  restoreBase("after-run");
+  site?.kill();
+}
+const n = results.filter((r) => r.pass).length;
+console.log(`\n${n}/${results.length} passed (${skipped.length} skipped: mail) · results: ${out}/results.json`);
+process.exit(0);

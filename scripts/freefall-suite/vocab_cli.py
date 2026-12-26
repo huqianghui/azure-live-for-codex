@@ -1,0 +1,62 @@
+"""Shell commands for freefall's e2e case words (third_party/freefall-e2e/vocab.py, MIT).
+
+  python3 -I vocab_cli.py step  '<json>'   -> the guest shell command of a start/seed step
+  python3 -I vocab_cli.py check '<json>'   -> {"vm": [...commands], "agent": [...agent words]} for a check tree
+  python3 -I vocab_cli.py seed             -> the seed steps as commands, one JSON string per line
+  python3 -I vocab_cli.py dump             -> every case's steps and checks as commands (for review)
+
+The commands run as the test user in its own macOS session; the case files, the seed and the words are
+freefall's own, unchanged, so a pass means what it means in freefall's suite.
+"""
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+FF = HERE.parent.parent / "third_party" / "freefall-e2e"
+sys.path.insert(0, str(FF))
+import vocab  # noqa: E402
+
+# The suite's "Code editor": freefall's image has Visual Studio Code; this Mac has the Insiders build. Only the
+# open / quit commands name the app (the checks read files), so the Insiders build stands in when it is the one here.
+_editors = ["Visual Studio Code", "Visual Studio Code - Insiders"]
+vocab.EDITOR_APP = next((e for e in _editors if Path(f"/Applications/{e}.app").exists()), vocab.EDITOR_APP)
+
+
+def check_tree(node):
+    """The check as a tree with leaves {"vm": cmd} or {"agent": word}."""
+    name, params = vocab.split(node, "check")
+    if name in ("all", "any"):
+        return {name: [check_tree(n) for n in params]}
+    if name == "not":
+        return {"not": check_tree(params)}
+    cmd = vocab.guest_check(node)
+    return {"vm": cmd} if cmd is not None else {"agent": node}
+
+
+def main():
+    op = sys.argv[1]
+    if op == "step":
+        print(json.dumps(vocab.guest_step(json.loads(sys.argv[2]))))
+    elif op == "check":
+        print(json.dumps(check_tree(json.loads(sys.argv[2]))))
+    elif op == "seed":
+        for s in json.loads((FF / "seed.json").read_text())["steps"]:
+            print(json.dumps(vocab.guest_step(s)))
+    elif op == "cases":
+        out = []
+        for f in sorted((FF / "cases").glob("*.json")):
+            c = json.loads(f.read_text())
+            out.append({**c, "_steps": [vocab.guest_step(s) for s in c["start"]["steps"]], "_check": check_tree(c["check"]),
+                        "_task_checks": [check_tree(t) for t in c.get("task_checks", [])]})
+        print(json.dumps(out, ensure_ascii=False))
+    elif op == "dump":
+        for f in sorted((FF / "cases").glob("*.json")):
+            c = json.loads(f.read_text())
+            print("##", c["id"], "|", c["goal"])
+            for s in c["start"]["steps"]:
+                print("  step:", vocab.guest_step(s))
+            print("  check:", json.dumps(check_tree(c["check"]), ensure_ascii=False))
+
+
+main()

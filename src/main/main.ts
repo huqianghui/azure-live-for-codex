@@ -1229,6 +1229,14 @@ function onServerRequest(req: ServerRequest): void {
       }
       const groupKey = `mcp:${meta.connector_id ?? p.serverName ?? "?"}`;
       const persist: string[] = Array.isArray(meta.persist) ? meta.persist : [];
+      // Computer use is allowed in Settings: each of its tool calls (read the app, click, press a key) no longer asks.
+      // Duplicating one file asked 19 times (2026-12-26, freefall's suite); what cannot be undone already asked once
+      // for the whole request before it reached Codex (send, delete, buy …), the way freefall's gate asks only then.
+      const highRisk = /high|critical/i.test(String(meta.riskLevel ?? ""));
+      if (isComputerUse && state.settings.allowComputerUse && !highRisk) {
+        codex?.respond(req.id, { action: "accept", content: formDefaults(p), ...(persist.includes("session") ? { _meta: { persist: "session" } } : {}) });
+        return;
+      }
       if (sessionAllowed.has(groupKey)) {
         codex?.respond(req.id, { action: "accept", content: formDefaults(p), _meta: { persist: "session" } });
         return;
