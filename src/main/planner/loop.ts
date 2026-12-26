@@ -32,6 +32,8 @@ export interface PlannerDeps {
   sleep?: (ms: number) => Promise<void>;
   /** Run one of the vetted AppleScript actions (appleActions.ts); its result text goes to the model. */
   script?: (lines: string[]) => Promise<{ ok: boolean; out?: string; error?: string }>;
+  /** The user's home folder, for ~/ paths in script actions. */
+  home?: string;
 }
 export type PlannerResult = { status: "done" | "handoff" | "asked" | "stopped" | "failed" | "limit"; text: string; turns: number; ms: number; usage: Usage; lines: number };
 
@@ -186,7 +188,7 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
       if (!d.script) return { ok: false, note: "script actions are not available here", stop: false };
       const a = parseAction(String(c.args.json));
       if ("error" in a) return { ok: false, note: `rejected: ${a.error}`, stop: false };
-      const sc = scriptFor(a as AppleAction);
+      const sc = scriptFor(a as AppleAction, d.home ?? "/");
       if ("error" in sc) return { ok: false, note: `rejected: ${sc.error}`, stop: false };
       const r = await d.script(sc.lines);
       return r.ok ? { ok: true, note: `ok${r.out ? `: ${r.out.slice(0, 600)}` : ""}`, acted: (a as AppleAction).do !== "calendar.find" } : { ok: false, note: `failed: ${(r.error ?? "").slice(0, 200)}`, stop: true };

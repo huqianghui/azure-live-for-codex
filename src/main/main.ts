@@ -855,6 +855,7 @@ function plannerDeps(): PlannerDeps {
     skill: (app) => skillFor(app),
     notes: (app) => notesFor(state.settings.skydiveAppNotes, app),
     tasks: taskList,
+    home: os.homedir(),
     // The vetted AppleScript actions (planner/appleActions.ts), run by this app (its Automation permission).
     script: (lines) => new Promise((res) => {
       execFile("/usr/bin/osascript", lines.flatMap((l) => ["-e", l]), { timeout: 15000 }, (e, out, err) => {

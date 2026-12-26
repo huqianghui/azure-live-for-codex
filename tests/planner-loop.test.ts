@@ -149,3 +149,14 @@ describe("planner AppleScript actions", () => {
     expect(r.status).toBe("done");
   });
 });
+
+import { homePath } from "../src/main/planner/appleActions";
+describe("finder actions stay in the home folder", () => {
+  it("paths", () => {
+    expect(homePath("~/Documents/Reports", "/Users/a")).toBe("/Users/a/Documents/Reports");
+    expect(homePath("~/../etc", "/Users/a")).toBeNull();
+    expect(homePath("/etc/hosts", "/Users/a")).toBeNull();
+    expect(scriptFor({ do: "finder.newFolder", in: "~/Documents", name: "Taxes" }, "/Users/a")).toMatchObject({ lines: expect.arrayContaining(['make new folder at (POSIX file "/Users/a/Documents" as alias) with properties {name:"Taxes"}']) });
+    expect(scriptFor({ do: "finder.rename", path: "~/x", to: "a/b" }, "/Users/a")).toEqual({ error: "finder.rename needs a new name without /" });
+  });
+});

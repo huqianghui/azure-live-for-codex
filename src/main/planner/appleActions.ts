@@ -13,7 +13,12 @@ export type AppleAction =
   | { do: "notes.append"; title: string; text: string }
   | { do: "mail.flag"; subject: string; flagged?: boolean }
   | { do: "mail.read"; subject: string; read?: boolean }
-  | { do: "mail.move"; subject: string; mailbox: string };
+  | { do: "mail.move"; subject: string; mailbox: string }
+  | { do: "finder.newFolder"; in: string; name: string }
+  | { do: "finder.duplicate"; path: string }
+  | { do: "finder.move"; path: string; to: string; create?: boolean }
+  | { do: "finder.rename"; path: string; to: string }
+  | { do: "finder.reveal"; path: string };
 
 export const ACTION_HELP = `script {"do":"calendar.add","title":"…","calendar":"Home","start":"YYYY-MM-DD HH:MM","minutes":30}
 script {"do":"calendar.move","title":"…","start":"YYYY-MM-DD HH:MM"}      (keeps its length)
@@ -21,7 +26,11 @@ script {"do":"calendar.rename","title":"…","to":"…"}
 script {"do":"calendar.find","title":"…"}                                  (lists matching events of the next 30 days)
 script {"do":"notes.add","title":"…","body":"…"}   script {"do":"notes.rename","title":"…","to":"…"}   script {"do":"notes.append","title":"…","text":"…"}
 script {"do":"mail.flag","subject":"…"}   script {"do":"mail.read","subject":"…","read":true}   script {"do":"mail.move","subject":"…","mailbox":"Receipts"}
-- Prefer these over clicking in Calendar, Notes and Mail: one line, exact, fast. Titles and subjects as the user or the screen gives them (a part is enough).
+script {"do":"finder.newFolder","in":"~/Documents","name":"Taxes"}   script {"do":"finder.duplicate","path":"~/Downloads/budget.csv"}
+script {"do":"finder.move","path":"~/Downloads/a.txt","to":"~/Documents","create":true}   script {"do":"finder.rename","path":"~/Desktop/a.txt","to":"b.txt"}
+script {"do":"finder.reveal","path":"~/Projects/web"}                    (open its folder in Finder with it selected)
+- Paths start with ~/ (the user's home). Several files: one line each.
+- Prefer these over clicking in Calendar, Notes, Mail and Finder: one line, exact, fast. Titles and subjects as the user or the screen gives them (a part is enough).
 - They never delete or send: for that use the app's own controls (the user is asked first).`;
 
 /** An AppleScript string literal. */
@@ -36,8 +45,17 @@ function dateLines(v: string, when: string): string[] | null {
   return [`set ${v} to current date`, `set day of ${v} to 1`, `set year of ${v} to ${y}`, `set month of ${v} to ${mo}`, `set day of ${v} to ${d}`, `set hours of ${v} to ${h}`, `set minutes of ${v} to ${mi}`, `set seconds of ${v} to 0`];
 }
 
+/** A path under the user's home as an absolute POSIX path for `home`, or null (outside it, or with ..). */
+export function homePath(p: string, home: string): string | null {
+  const t = String(p ?? "").trim();
+  if (!t.startsWith("~/") && t !== "~") return null;
+  const parts = t.slice(1).split("/").filter(Boolean);
+  if (parts.some((x) => x === ".." || x === ".")) return null;
+  return [home.replace(/\/$/, ""), ...parts].join("/");
+}
+
 /** The script for an action, or an error to show the model. */
-export function scriptFor(a: AppleAction): { lines: string[] } | { error: string } {
+export function scriptFor(a: AppleAction, home = "/Users/me"): { lines: string[] } | { error: string } {
   const need = (k: string, v: unknown) => (typeof v === "string" && v.trim() ? null : `${a.do} needs "${k}"`);
   switch (a.do) {
     case "calendar.add": {
@@ -104,6 +122,22 @@ export function scriptFor(a: AppleAction): { lines: string[] } | { error: string
         `set ms to (every message of mb whose subject contains ${asStr(a.subject)})`, "if ms is not {} then", "set found to item 1 of ms", "exit repeat", "end if", "end try", "end repeat",
         "if found is not missing value then exit repeat", "end repeat", "end if",
         'if found is missing value then error "no message about " & ' + asStr(a.subject), "set m to found", set, "end tell", 'return "ok"'] };
+    }
+    case "finder.newFolder":
+    case "finder.duplicate":
+    case "finder.move":
+    case "finder.rename":
+    case "finder.reveal": {
+      const src = homePath(a.do === "finder.newFolder" ? a.in : a.path, home);
+      if (!src) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
+      const item = (p: string) => `(POSIX file ${asStr(p)} as alias)`;
+      if (a.do === "finder.newFolder") return a.name?.trim() && !a.name.includes("/") ? { lines: ['tell application "Finder"', `make new folder at ${item(src)} with properties {name:${asStr(a.name)}}`, "end tell", 'return "made"'] } : { error: "finder.newFolder needs a name without /" };
+      if (a.do === "finder.duplicate") return { lines: ['tell application "Finder"', `set d to duplicate ${item(src)}`, "end tell", 'return "duplicated: " & (name of d)'] };
+      if (a.do === "finder.reveal") return { lines: ['tell application "Finder"', `reveal ${item(src)}`, "activate", "end tell", 'return "shown"'] };
+      if (a.do === "finder.rename") return a.to?.trim() && !a.to.includes("/") ? { lines: ['tell application "Finder"', `set name of ${item(src)} to ${asStr(a.to)}`, "end tell", 'return "renamed"'] } : { error: "finder.rename needs a new name without /" };
+      const dst = homePath(a.to, home);
+      if (!dst) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
+      return { lines: [...(a.create ? [`do shell script "mkdir -p " & quoted form of ${asStr(dst)}`] : []), 'tell application "Finder"', `move ${item(src)} to ${item(dst)}`, "end tell", 'return "moved"'] };
     }
     default:
       return { error: `unknown action ${(a as { do?: string }).do}` };

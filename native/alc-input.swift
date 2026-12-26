@@ -233,9 +233,15 @@ var targetVia = "none"
 /// A utility that LaunchServices reports in front with only a status strip or panel (Typeless' "Status" window,
 /// 2026-12-26) is not the app the person works in: it needs a standard window to be the target.
 func hasStandardWindow(_ pid: pid_t) -> Bool {
-  let wins = (attr(AXUIElementCreateApplication(pid), "AXWindows") as? [AXUIElement]) ?? []
+  let root = AXUIElementCreateApplication(pid)
+  var wins = (attr(root, "AXWindows") as? [AXUIElement]) ?? []
+  if let f = attr(root, "AXFocusedWindow") { wins.append(f as! AXUIElement) }
   if wins.isEmpty { return true }  // no window at all (Finder on the desktop): still the app in front
-  return wins.contains { str($0, "AXSubrole") == "AXStandardWindow" || str($0, "AXSubrole") == "AXDialog" }
+  // A dialog counts when it is a real one: Typeless' "Status" is a 1×1 AXDialog.
+  return wins.contains { w in
+    let sub = str(w, "AXSubrole"), f = frame(w)
+    return sub == "AXStandardWindow" || (sub == "AXDialog" && f.width >= 200 && f.height >= 60)
+  }
 }
 
 func targetApp(skip: pid_t) -> NSRunningApplication? {
