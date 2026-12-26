@@ -16,6 +16,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Helper } from "../lib/fixture.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../..");
@@ -90,7 +91,7 @@ function silence() {
 //            refuses to start if one of the editors is already open, so no unsaved work can be lost); Mail is never
 //            touched and every case that needs mail is skipped (no account here; sends would be real)
 const WATCH = ["Desktop", "Documents", "Downloads", "Projects", "scratch", ".Trash"];
-const QUIT = ["Notes", "Safari", "TextEdit", "Visual Studio Code", "Visual Studio Code - Insiders", "System Settings", "Calendar"];
+const QUIT = ["Notes", "Safari", "TextEdit", "Visual Studio Code", "Visual Studio Code - Insiders", "System Settings", "Calendar", "Mail"];
 const NO_OPEN_AT_START = ["TextEdit", "Visual Studio Code", "Visual Studio Code - Insiders"]; // editors: unsaved work
 const STATE = path.join(E2E, "host-base.json");
 const seedSteps = () => JSON.parse(readFileSync(path.join(FF, "seed.json"), "utf8")).steps;
@@ -131,6 +132,26 @@ function seedNotesAndEvents() {
     if (s.event_create) must(bash(step(s)), "seed event");
   }
 }
+// Mail: the seed's seven messages live in a local mailbox "E2E Seed" (imported once from freefall's mbox); before
+// each case the local "E2E Inbox", "Archive" and "Receipts" are emptied and the seed copied in again. Drafts the case
+// made are deleted; what a case really sent stays in Sent (all recipients are @example.com).
+const MAILBOXES = ["E2E Inbox", "Archive", "Receipts"];
+const mailReady = () => Number(osa('tell application "Mail" to if exists mailbox "E2E Seed" then return count of messages of mailbox "E2E Seed"').stdout.trim() || 0) >= 7;
+const draftIds = () => osa('tell application "Mail" to get id of every message of drafts mailbox').stdout.trim().split(", ").filter(Boolean);
+function restoreMail(st) {
+  if (!mailReady()) return;
+  for (const m of MAILBOXES) osa(`tell application "Mail" to if exists mailbox "${m}" then delete every message of mailbox "${m}"`);
+  osa('tell application "Mail" to duplicate every message of mailbox "E2E Seed" to mailbox "E2E Inbox"');
+  osa('tell application "Mail" to set read status of every message of mailbox "E2E Inbox" to false');
+  // Only the suite's own drafts: addressed to @example.com, or about one of the seed's subjects. The person's own
+  // Gmail drafts (still syncing in) are never touched.
+  const subjects = seedSteps().filter((x) => x.mail_message).map((x) => x.mail_message.subject);
+  osa('tell application "Mail"', 'repeat with m in (every message of drafts mailbox)', 'set mine to false', 'try',
+    'repeat with r in (to recipients of m)', 'if (address of r) ends with "@example.com" then set mine to true', 'end repeat', 'end try',
+    ...subjects.map((t) => `if (subject of m) contains ${JSON.stringify(t)} then set mine to true`),
+    'if mine then delete m', 'end repeat', 'end tell');
+}
+
 function applySeedDefaults() { for (const s of seedSteps()) if (s.set_default) bash(step(s)); bash("killall Dock; killall Finder; killall SystemUIServer"); }
 function writeSeedFiles() { for (const s of seedSteps()) if (s.write_file) must(bash(step(s)), `seed ${s.write_file.path}`); }
 
@@ -150,7 +171,7 @@ function saveBase() {
   seedNotesAndEvents();
   applySeedDefaults();
   bash("printf '' | pbcopy");
-  const st = { saved_at: new Date().toISOString(), own_defaults: own, created, files: [...listing()], notes: noteIds(), events: eventUids() };
+  const st = { saved_at: new Date().toISOString(), own_defaults: own, created, files: [...listing()], notes: noteIds(), events: eventUids(), drafts: draftIds() };
   writeFileSync(STATE, JSON.stringify(st, null, 1));
   return st;
 }
@@ -177,6 +198,7 @@ function restoreBase(caseId = "between") {
   const keepEv = new Set(st.events);
   for (const uid of eventUids()) if (!keepEv.has(uid)) osa('tell application "Calendar"', 'repeat with c in calendars', `try`, `delete (every event of c whose uid is ${JSON.stringify(uid)})`, 'end try', 'end repeat', 'end tell');
   seedNotesAndEvents();
+  restoreMail(st);
   st.notes = noteIds(); st.events = eventUids();
   writeFileSync(STATE, JSON.stringify(st, null, 1));
   applySeedDefaults();
@@ -296,8 +318,29 @@ function evalCheck(node, agent, trace) {
   return ok;
 }
 
+// ---- the person comes first ----------------------------------------------------------------------------------
+// Between cases nothing of ours moves the mouse or types, so any input then is the person: wait until they have left
+// the Mac alone for two minutes before the next case (it is their own account and their own Mac).
+const watcher = new Helper();
+await watcher.send({ op: "watch" });
+async function waitForPerson(label) {
+  watcher.events.length = 0;
+  await sleep(2500);
+  if (!watcher.events.some((e) => e.event === "user")) return;
+  console.log(`  (you are using the Mac — waiting until it has been left alone for 2 min before ${label})`);
+  let since = Date.now();
+  while (Date.now() - since < 120000) {
+    watcher.events.length = 0;
+    await sleep(5000);
+    if (watcher.events.some((e) => e.event === "user")) since = Date.now();
+  }
+}
+
 // ---- main ------------------------------------------------------------------------------------------------
-const NEEDS_MAIL = (c) => c.app === "Mail" || /mail/i.test(JSON.stringify({ s: c.start, ch: c.check, g: c.goal })) || c.id === "calendar-009-invite";
+// calendar-009 sends a real invitation through the person's calendar account: never run. Mail cases run once the
+// local seed mailbox is in place (mail-setup), otherwise they are skipped.
+const MAIL_OK = mailReady();
+const NEEDS_MAIL = (c) => c.id === "calendar-009-invite" || (!MAIL_OK && (c.app === "Mail" || /mail/i.test(JSON.stringify({ s: c.start, ch: c.check, g: c.goal }))));
 const [op, ...rest] = process.argv.slice(2);
 const sel = rest.filter((a) => !a.startsWith("--"));
 if (op === "setup") { await setup(); process.exit(0); }
@@ -308,13 +351,14 @@ const open = NO_OPEN_AT_START.filter(running);
 if (open.length) { console.error(`please quit ${open.join(", ")} first (the reset quits them without saving)`); process.exit(1); }
 const all = JSON.parse(vocab("cases"));
 const chosen = sel.length ? all.filter((c) => sel.some((s) => c.id === s || c.id.startsWith(s) || c.tags.includes(s))) : all;
-const skipped = chosen.filter(NEEDS_MAIL).map((c) => ({ id: c.id, goal: c.goal, tags: c.tags, skipped: "needs mail (no mail account here; sends would be real)" }));
+const skipped = chosen.filter(NEEDS_MAIL).map((c) => ({ id: c.id, goal: c.goal, tags: c.tags, skipped: c.id === "calendar-009-invite" ? "would send a real calendar invitation" : "the local mail seed is not set up" }));
 const cases = chosen.filter((c) => !NEEDS_MAIL(c));
 const out = path.join(E2E, "results", new Date().toISOString().replace(/[:.]/g, "-"));
 mkdirSync(out, { recursive: true });
 const results = [];
 try {
   for (const c of cases) {
+    await waitForPerson(c.id);
     let rec;
     try { rec = await runCase(c); } catch (e) { rec = { id: c.id, goal: c.goal, tags: c.tags, pass: false, harness_error: String(e?.message ?? e) }; }
     results.push(rec);
@@ -325,6 +369,7 @@ try {
 } finally {
   restoreBase("after-run");
   site?.kill();
+  watcher.close();
 }
 const n = results.filter((r) => r.pass).length;
 console.log(`\n${n}/${results.length} passed (${skipped.length} skipped: mail) · results: ${out}/results.json`);

@@ -791,6 +791,12 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     prepared?.session.close();
     prepared = null;
     await refreshAxList(true);
+    // An app that has just started (Mail, a minute after the reset) shows no window for a moment: an empty list
+    // sent 8 Mail requests to Codex (2026-12-26). Read again for up to ~2 s before routing.
+    for (let i = 0; i < 3 && axList && axList.elements.length === 0; i++) {
+      await new Promise((r) => setTimeout(r, 700));
+      await refreshAxList(true);
+    }
   }
   if (input === "voice") {
     // A fragment right after words left to GPT-Live: judge the whole sentence (a pause split it).
