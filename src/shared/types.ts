@@ -302,7 +302,7 @@ export interface RendererApi {
   onShortcut(cb: (name: "toggleVoice") => void): () => void;
   /** Skydive: enter / leave; the main window renderer also receives UI commands from the capsule. */
   /** `source` says who asked (logged), e.g. "capsule-esc"; a stop with no source came from a script or IPC. */
-  skydive(cmd: "start" | "stop" | "toggleMic" | "showMain" | "confirm" | "cancelConfirm", source?: string): Promise<void>;
+  skydive(cmd: "start" | "stop" | "toggleMic" | "showMain" | "confirm" | "cancelConfirm" | "fit", source?: string): Promise<void>;
   /** Voice preview: a short audio-only session in `voice` that greets once. */
   createPreviewSession(req: { sdp: string; voice: string }): Promise<CreateSessionResult>;
   onUiCommand(cb: (cmd: UiCommand) => void): () => void;

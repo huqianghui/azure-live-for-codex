@@ -3,6 +3,12 @@
 ## 0.2.4.2 (2026-12-26)
 
 ### Fixed
+- **Skydive capsule: buttons cut off and not clickable.** A long line (a command, a path, a long request) made
+  the capsule wider than its window and pushed the mic / stop / 执行 / 取消 / 允许 buttons out of it, and the window
+  had a fixed height (76 / 196 pt), so a wrapped confirmation or a confirmation plus an approval cut the buttons off
+  at the bottom. The capsule is now never wider than its window, its window is as tall as its content (kept on the
+  display), buttons never shrink (they wrap), and long text shows two lines — a click shows all of it.
+- The main window's approval dialog: long commands scroll inside the dialog and the buttons stay at its bottom.
 - **Buttons cut off at the edge of the screen**: a window that sticks out past its display (a new Office window
   cascaded off the edge, Stage Manager pushing it right, a display that became smaller) is moved back inside the
   display's visible area when Skydive reads it, and shrunk only when it is larger than that
@@ -22,6 +28,9 @@
   process up in the workspace's list too.
 
 ### Verified
+- Capsule, rendered with a long confirmation and a long approval at 540 and 380 pt (headless Chrome): every
+  button inside the window, 8/8 layouts; installed app: window height follows the content (76 → 338 → 76 pt).
+  Not yet looked at: the main window's approval dialog with a long command.
 - `scripts/e2e-window-fit.mjs` (background, Excel not activated): right / bottom / left / larger than the display /
   already inside — 5/5.
 - Excel (new workbook, typed requests through the installed app, all without Codex): headers, four cells, SUM,

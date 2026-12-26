@@ -129,7 +129,6 @@ function pushState(): void {
     const snap = snapshot();
     win?.webContents.send(IPC.state, snap);
     capsule?.webContents.send(IPC.state, snap);
-    if (capsule && !capsule.isDestroyed()) capsule.setSize(CAPSULE_W, snap.approvals.length || snap.skydive.confirm ? 196 : 76);
     updateTray();
   }, 80);
 }
@@ -1041,6 +1040,18 @@ function showCapsule(): void {
   capsule!.showInactive();
 }
 
+/** The capsule is as tall as its content (reported by the page), never taller than the display, and stays on it. */
+function fitCapsule(contentHeight: number): void {
+  if (!capsule || capsule.isDestroyed() || !Number.isFinite(contentHeight) || contentHeight <= 0) return;
+  const b = capsule.getBounds();
+  const area = screen.getDisplayMatching(b).workArea;
+  const width = Math.min(CAPSULE_W, area.width - 16);
+  const height = Math.min(Math.max(76, Math.ceil(contentHeight)), area.height - 16);
+  const x = Math.min(Math.max(b.x, area.x + 8), area.x + area.width - width - 8);
+  const y = Math.min(Math.max(b.y, area.y + 8), area.y + area.height - height - 8);
+  if (b.width !== width || b.height !== height || b.x !== x || b.y !== y) capsule.setBounds({ x, y, width, height });
+}
+
 function createCapsule(): void {
   const area = screen.getPrimaryDisplay().workArea;
   capsule = new BrowserWindow({
@@ -1669,6 +1680,7 @@ function registerIpc(): void {
     else if (cmd === "stop") await stopSkydive(String(source ?? "ipc").slice(0, 40));
     else if (cmd === "toggleMic") uiCommand({ type: "toggleMic" });
     else if (cmd === "confirm" || cmd === "cancelConfirm") await answerConfirm(cmd === "confirm", "capsule");
+    else if (cmd === "fit" && e.sender === capsule?.webContents) fitCapsule(Number(source));
     else if (cmd === "showMain") { if (!win) createWindow(); win!.show(); win!.focus(); }
   });
 

@@ -173,6 +173,14 @@ button:disabled { opacity: 0.4; cursor: default; }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; }
 .dialog-head h3 { margin: 0; font-size: 17px; font-weight: 600; }
 .dialog pre { white-space: pre-wrap; background: var(--code); padding: 10px; border-radius: 10px; margin: 0; font-size: 12.5px; }
+/* Approval / confirmation dialogs: a long command or path stays inside the dialog (it scrolls), and the buttons
+   stay at the bottom of the dialog, always visible and clickable (2026-12-26). */
+.dialog { grid-template-columns: minmax(0, 1fr); }
+.dialog > * { min-width: 0; }
+.dialog p, .dialog pre { overflow-wrap: anywhere; }
+.dialog pre { max-height: 34vh; overflow: auto; }
+.dialog > .row.end { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 10px 20px 20px; background: var(--bg); }
+.dialog > .row.end > .btn { flex: none; white-space: nowrap; }
 .btn { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 7px 16px; }
 .btn:hover:not(:disabled) { background: var(--hover); }
 .btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
@@ -225,11 +233,21 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
 .chip.azure { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: var(--accent-soft); }
 
 /* ---- Skydive capsule window ---- */
-html.capsule-window, html.capsule-window body, html.capsule-window #root { background: transparent; overflow: hidden; }
-.capsule-root { padding: 6px; display: grid; gap: 6px; }
+html.capsule-window, html.capsule-window body, html.capsule-window #root { background: transparent; overflow: hidden; margin: 0; }
+.capsule-root { padding: 6px; display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); box-sizing: border-box; width: 100%; }
+/* Never wider than the window: a long line (a command, a file path) once made the grid as wide as the text and
+   pushed the mic / stop / 允许 buttons out of the window (2026-12-26). */
+.capsule-root > * { min-width: 0; box-sizing: border-box; }
 .capsule { -webkit-app-region: drag; display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 10px 0 14px; border-radius: 30px; background: rgba(20, 24, 32, 0.88); color: #f2f5f8; backdrop-filter: blur(18px); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.08); }
 .capsule > button { -webkit-app-region: no-drag; }
-.capsule-text { flex: 1; font-size: 13.5px; }
+.capsule-text { flex: 1; min-width: 0; font-size: 13.5px; }
+.capsule > .cap-btn, .capsule > .cap-tag, .capsule > .mini-orb { flex: none; }
+/* Long text: two lines, then a click shows all of it. Buttons never shrink and wrap to the next line instead. */
+.cap-detail { cursor: pointer; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.45; }
+.cap-detail.open { display: block; -webkit-line-clamp: unset; max-height: 40vh; overflow-y: auto; }
+.cap-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.cap-actions .hint { flex: 1 1 180px; min-width: 0; }
+.cap-actions .cap-pill { flex: none; white-space: nowrap; }
 .mini-orb { width: 28px; height: 28px; border-radius: 50%; flex: none; background: radial-gradient(circle at 35% 30%, #50e6ff, #0078d4 60%, #243a5e); }
 .mini-orb.acting, .mini-orb.starting { animation: breathe 1.2s ease-in-out infinite; }
 .mini-orb.blocked, .mini-orb.error { background: radial-gradient(circle at 35% 30%, #ffb4a8, #d13438 60%, #6b1215); }
