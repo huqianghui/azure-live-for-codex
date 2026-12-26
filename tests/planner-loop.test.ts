@@ -88,3 +88,28 @@ describe("planner loop", () => {
     expect((await runPlanner("x", t.d)).status).toBe("stopped");
   });
 });
+
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { deletesSelection, judge } from "../src/main/planner/gate";
+
+describe("planner gate: parity with freefall", () => {
+  const fx = JSON.parse(readFileSync(path.join(__dirname, "../third_party/freefall-e2e/fixtures/delete_cases.json"), "utf8"));
+  it("the Delete floor matches freefall's 562 recorded cases", () => {
+    const bad: string[] = [];
+    for (const c of fx.cases) {
+      const got = deletesSelection(c.k, c.f.map((f: any) => ({ role: f.role, subrole: f.subrole, secure: f.secure, describe: f.d })));
+      if (got !== c.r) bad.push(`${JSON.stringify(c.k)} ${JSON.stringify(c.f.map((f: any) => f.role))}: got ${got} want ${c.r}`);
+    }
+    expect(fx.cases.length).toBe(562);
+    expect(bad.slice(0, 10)).toEqual([]);
+  });
+  it("macOS key rules: delete / quit-close / send ask, navigation does not", () => {
+    const press = (keys: string[]) => judge({ verb: "press", args: { keys }, raw: "", index: 0, source: null }, undefined, { taskRisky: false, focus: [{ role: "AXTextField", describe: "f" }] });
+    expect(press(["cmd", "delete"])).toEqual({ kind: "confirm", why: "deletes: cmd+delete" });
+    expect(press(["cmd", "shift", "q"]).kind).toBe("confirm");
+    expect(press(["cmd", "return"]).kind).toBe("confirm");
+    expect(press(["cmd", "l"]).kind).toBe("allow");
+    expect(press(["delete"]).kind).toBe("allow"); // backspace in a text field
+  });
+});

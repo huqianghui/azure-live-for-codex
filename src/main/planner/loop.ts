@@ -10,7 +10,7 @@ import { elementTable, systemPrompt, turnText, type ActMode, type AxElement, typ
 /** One step for the helper (the app's Step type). */
 export type HelperStep = { press: string } | { type: string; replace?: boolean } | { key: string; mods?: string[] } | { scroll: "up" | "down" | "left" | "right"; amount?: number };
 
-export interface PlannerList { app: string; pid: number; window: string; document?: string; elements: AxElement[]; focused?: AxElement }
+export interface PlannerList { app: string; pid: number; window: string; document?: string; elements: AxElement[]; focused?: AxElement; focusedEditable?: boolean }
 export interface PlannerDeps {
   mode: () => ActMode;
   list: () => Promise<PlannerList | null>;
@@ -124,7 +124,9 @@ type Outcome = { ok: boolean; note: string; acted?: boolean; changesScreen?: boo
 
 async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, AxElement>, shot: Shot | null, d: PlannerDeps, ctx: { risky: boolean; sleep: (ms: number) => Promise<void> }): Promise<Outcome> {
   const el = typeof c.args.el === "number" ? byNumber.get(c.args.el) : undefined;
-  const v = judge(c, el, { focused: list.focused, taskRisky: ctx.risky });
+  // What has keyboard focus, for the Delete floor: a text input erases text there; anything else may delete a selection.
+  const focus = list.focusedEditable ? [{ role: "AXTextField", describe: "a text field" }] : [];
+  const v = judge(c, el, { focused: list.focused, taskRisky: ctx.risky, focus });
   if (v.kind === "deny") return { ok: false, note: `refused: ${v.why}`, stop: true };
   if (v.kind === "confirm") {
     const yes = await d.confirm(describe(c, el), v.why);

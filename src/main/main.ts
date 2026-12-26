@@ -802,7 +802,7 @@ function plannerDeps(): PlannerDeps {
       await refreshAxList(true);
       for (let i = 0; i < 3 && axList && axList.elements.length === 0; i++) { await new Promise((r) => setTimeout(r, 600)); await refreshAxList(true); }
       if (!axList) return null;
-      return { app: axList.app, pid: axList.pid, window: axList.window, document: axList.document, elements: axList.elements as any };
+      return { app: axList.app, pid: axList.pid, window: axList.window, document: axList.document, elements: axList.elements as any, focusedEditable: axList.focusedEditable };
     },
     shot: async (pid) => {
       // A password manager's window never goes to a model (the masks for shared frames, src/shared/masks.ts).
