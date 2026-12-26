@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.4.1 (2026-12-26)
+
+### Fixed
+- **The main window was cut off on both sides** on a display narrower than 1320 pt (larger-text scaling, a smaller
+  external display): it is now sized for the display it opens on, refit when shown, after a drag onto a smaller
+  display and when displays change; the minimum size never exceeds the display. The top bar shrinks instead of being
+  cut off.
+- Word comments: after any menu command the app reads the window again and finishes the rest (Insert > Comment, then
+  type, then Post comment) — Word 6/6 in a new document.
+
 ## 0.2.4.0 (2026-12-26)
 
 Everyday apps: Teams, Outlook, Word, Excel, PowerPoint — tested in the owner's own apps (Office in new documents only).
