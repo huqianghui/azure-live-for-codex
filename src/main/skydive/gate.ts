@@ -33,7 +33,7 @@ export function modeRules(mode: ActMode | undefined): ModeRules {
 
 // ---- S1: logs -----------------------------------------------------------------------------------
 
-export type LoggedStep = { press: string } | { type: string } | { key: string } | { scroll: string };
+export type LoggedStep = { press: string } | { type: string } | { key: string } | { scroll: string } | { pick: string } | { expect: string } | { menu: string };
 
 /** Typed text becomes `[输入 N 字]`; names of pressed elements and keys stay (they are the UI, not the user's data). */
 export function redactSteps(steps: Step[]): LoggedStep[] {
@@ -62,8 +62,12 @@ export interface Risk {
   reasons: string[];
 }
 
+/** "给自己发 hello world", "发一条消息", "发个文件": sending without the word 发送. */
+const SEND_PHRASE = /给.{0,10}发|发(一|个|条|封|张|段|句)|发(消息|信息|邮件|文件|图片)/;
+
 function riskWords(text: string): string[] {
   const out = RISK_ZH.filter((w) => text.includes(w));
+  if (SEND_PHRASE.test(text) && !out.includes("发送")) out.push("发送");
   const en = RISK_EN.exec(text);
   if (en?.[1]) out.push(en[1].toLowerCase());
   return out;
@@ -77,7 +81,10 @@ function riskWords(text: string): string[] {
 export function assessRisk(request: string, steps: Step[]): Risk {
   if (steps.some((s) => "type" in s) && PASSWORD.test(request)) return { level: "refuse", reasons: ["密码"] };
   const reasons = new Set<string>(riskWords(request));
-  for (const s of steps) if ("press" in s) for (const w of riskWords(s.press)) reasons.add(w);
+  for (const s of steps) {
+    if ("press" in s) for (const w of riskWords(s.press)) reasons.add(w);
+    if ("menu" in s) for (const w of riskWords(s.menu.split(">").pop() ?? s.menu)) reasons.add(w);
+  }
   return reasons.size ? { level: "confirm", reasons: [...reasons] } : { level: "none", reasons: [] };
 }
 
@@ -86,13 +93,32 @@ export function wantsPassword(request: string): boolean {
   return PASSWORD.test(request) && /输入|填|键入|打上|敲|type|enter|fill|put/i.test(request);
 }
 
-const YES = /^(确认|确定|执行|可以|好的?|是的?|对|行|没问题|发吧|删吧|继续|yes|ok|okay|go)[。！!.，, ]*$/i;
+// One or more yes-words, nothing else: "确认", "可以了，继续吧", "跟他发送", "发吧", "就是他，发送".
+/** Sending a message or a mail (owner, 2026-12-25): a 3 s countdown that runs unless cancelled. Deleting, paying,
+ *  quitting, closing and the rest still wait for a yes. */
+export const SEND_COUNTDOWN_MS = 3000;
+export function countdownOnly(reasons: string[]): boolean {
+  return reasons.length > 0 && reasons.every((r) => r === "发送" || r === "发出" || r === "发给" || r === "send" || r === "post");
+}
+
+const YES_WORD = "确认|确定|执行|可以了?|好的?|是的?|对|行|没问题|继续|发送|发出去|发了?|删吧|删除吧|就这样|就是他|就是这个|yes|ok|okay|go|send";
+const YES = new RegExp(`^(?:(?:${YES_WORD})(?:吧|了|啊|呀|呢)?)+$`, "i");
 const NO = /^(取消|不要|不用|算了|别|停|先别|不|no|cancel|stop)/i;
 
 /** The user's answer to a pending confirmation: yes, no, or something else (a new request; the pending one is dropped). */
 export function confirmAnswer(text: string): "yes" | "no" | "other" {
-  const t = text.trim().replace(/^(嗯|那|那就|请)/, "");
-  if (YES.test(t)) return "yes";
+  let t = text.trim().replace(/[\s。！!.，,、?？~～…]+/g, "");
+  for (let i = 0; i < 3; i++) t = t.replace(/^(嗯|那|那就|请|帮我|跟他|给他|给她|跟她|你)/, "");
+  if (!t) return "other";
   if (NO.test(t)) return "no";
+  if (YES.test(t)) return "yes";
   return "other";
 }
+
+/** Codex stopped and asked the user ("已输入，尚未发送", "请确认…"): its next yes goes back to Codex. */
+export function asksForConfirmation(codexText: string): boolean {
+  return /尚未发送|还没(有)?发送|未发送|请(你)?确认|需要你确认|等你确认|确认后|要不要|是否(要|需要)?(发送|执行|提交|删除|继续)|\?$|？$/.test(codexText.trim());
+}
+
+/** The words that tell Codex the app already asked: it must not stop to ask again. */
+export const CONFIRMED_NOTE = "（用户已经确认执行这一步，直接执行，不要再停下来确认。）";

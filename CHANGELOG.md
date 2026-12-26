@@ -1,5 +1,75 @@
 # Changelog
 
+## 0.2.4.0 (2026-12-26)
+
+Everyday apps: Teams, Outlook, Word, Excel, PowerPoint — tested in the owner's own apps (Office in new documents only).
+
+### Added
+- **Menu commands**: every command an app has, by its menu path ("Insert > Table...", "Format > Style...") read from
+  the app's own menu bar (Word 294, Excel 322, Teams 132); a step can run one. Irreversible ones still confirm.
+- **App skills** for Teams, Outlook, Word, Excel, PowerPoint: where things are and how a person does them, given to the
+  model that picks the steps and to Codex.
+- **Next page / dialog**: when the button is on another page (Teams: Meet now on Calendar) or a menu opens a dialog or
+  pane, the app does the steps that lead there, reads the new window, and asks again for the rest.
+- **Claude (Claude Code) as a second backend** next to Codex: automatic (documents → Claude, code → Codex), a setting,
+  or said in the request. Default is Codex until Claude is verified on the owner's work.
+- Sending runs after a **3 s countdown** (说“取消”停下); deleting, paying, quitting, closing still need a yes.
+- The capsule says who works for how long ("Codex 在做 · 45 秒 · …"); after 60 s Live asks whether to keep waiting.
+- "直接做好 / 批量" → the backend; "我看着 / 一步步" → never quietly to the backend. Errors in plain words.
+- 全选 / 撤销 as instant commands.
+
+### Fixed
+- The front app is asked from LaunchServices each time: the long-running helper's NSWorkspace stayed at Firefox while
+  Teams, Word, Excel and Outlook were in front, and one request was typed into Firefox's address bar.
+- Unnamed fields take the name of their label (Word's Insert Table columns / rows).
+- Native editors that refuse accessibility writes (Word's page, Excel's formula bar) get real keys to that app only.
+- A focused control's Space only counts when the window changed; web controls without actions are clicked (Teams Calls).
+- Claude: a missing working folder or a failed start is reported instead of a task that never ends.
+
+### Verified
+- Teams: chat to self, Calls, back to Chat. Word (new document): paragraph, 2×2 table, Heading 1, track changes —
+  all without Codex (5–12 s each). Not yet: Word comments, Excel, PowerPoint, Outlook, Meet now, Claude.
+
+## 0.2.3.2 (2026-12-24)
+
+Microsoft Teams, verified in the owner's Teams (messages to the owner's own chat, each checked on a screenshot).
+
+### Fixed
+- Web apps (Teams) see no text or keys while in the background, and no accessibility writes even in front:
+  the app brings them forward for typing (owner's choice), checks they really are in front, and sends real keys to
+  that app's process only — never to whatever is in front (a Return once reached the terminal).
+- One way of typing per field: setting the value and typing again sent "hello worldhello world".
+- Opening a chat: press, focus + Return, or a real click (pointer put back), each checked by the window showing that
+  name; a chat that opened wrong stops everything before typing (it once opened another person's chat).
+- Finding a person by name: search → click the suggestion under the box (↓ + Return picked a filter chip) → check.
+- Chat messages are sent with Return (Teams' Send button ignores accessibility presses).
+- A confirmed step with no effect is reported as not done, not retried through Codex.
+- Sending without the word 发送 (给自己发…, 发一条…) also waits for confirmation.
+
+### Verified in Teams
+- A (row click): one "hello world (A)"; B (search + pick): one "hello world (B)", 3.0 s; full app flow
+  ("给自己发 hello world" → capsule confirmation → "确认"): one "hello world", 1.5 s.
+- `alc-fixture-web` (Teams-like page in WKWebView): self chat, wrong-chat trap, replace — 3/3; A/B 3/3 each.
+
+## 0.2.3.1 (2026-12-24)
+
+From the owner's Teams attempt ("给自己发 hello world") and a read-only check of Outlook, Word, Excel, PowerPoint,
+Teams, Chrome, Edge, Firefox and Obsidian.
+
+### Fixed
+- **One confirmation, asked by the app.** A request for Codex that cannot be undone is confirmed on the capsule
+  first and Codex is told the user already confirmed; when Codex itself stops to ask ("已输入，尚未发送"), the same
+  bar appears and the spoken yes ("确认", "可以了，继续吧", "跟他发送") goes back to Codex instead of to GPT-Live.
+- A fragment spoken while the previous request was still being routed ("…输入 hello world" | "，跟他发送")
+  joins the task that request started instead of being answered by GPT-Live.
+- **The app the user works in**: the helper asks NSWorkspace (it now runs a run loop) before the accessibility
+  focus and the window order; the window-order guess had picked Firefox while the owner used Teams.
+  `skydive.target` logs which app, how it was chosen, and the window title.
+- **Teams-like apps**: named controls that take focus but declare no action (Teams: Chat, Calls, New message,
+  Send, the chat list) are in the list; they are pressed by AXPress, else focus + Space / Return. Teams: 0 → 177.
+- Lists are capped at 400 elements, on-screen first (Outlook exposes 1290).
+- gpt-realtime is told that a name with "(You)" is the user ("给自己发").
+
 ## 0.2.3.0 (2026-12-24)
 
 Features borrowed from the open-source freefall, checked against our own code first

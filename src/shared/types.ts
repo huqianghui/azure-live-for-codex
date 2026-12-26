@@ -44,6 +44,9 @@ export interface Settings {
   skydiveAppNotes: Record<string, string[]>;
   /** Black out password manager windows in shared desktop frames and keyframes. */
   maskPasswordApps: boolean;
+  /** Which backend works on delegated tasks: auto (documents → Claude, code → Codex), or always one of them.
+   *  "让 Claude / 用 Codex" in the request always wins. */
+  backend: "auto" | "codex" | "claude";
 }
 
 export type SkydiveActMode = "background" | "drive" | "dryRun" | "guide";
@@ -218,7 +221,7 @@ export interface SkydiveState {
   /** Fast channel state: "on", or why it is off. */
   directClick?: "on" | "needs-permission" | "off" | "unavailable";
   /** Steps that cannot be undone, waiting for the user's yes (capsule buttons or a spoken 确认 / 取消). */
-  confirm?: { text: string; expiresAt: number } | null;
+  confirm?: { text: string; expiresAt: number; /** Runs by itself at expiresAt unless cancelled (sending). */ auto?: boolean } | null;
 }
 
 export interface AppState {

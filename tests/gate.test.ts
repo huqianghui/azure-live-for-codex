@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assessRisk, confirmAnswer, modeRules, redactSteps, redactText, wantsPassword } from "../src/main/skydive/gate";
+import { asksForConfirmation, assessRisk, confirmAnswer, modeRules, redactSteps, redactText, wantsPassword } from "../src/main/skydive/gate";
 import { decide, route, type RouteInput } from "../src/main/skydive/route";
 import { DelegationBridge, type BridgeDeps } from "../src/main/bridge/delegationBridge";
 
@@ -32,6 +32,9 @@ describe("S4: what cannot be undone waits for the user", () => {
     ["English password", "type my password hunter2", [{ type: "hunter2" }], "refuse"],
     ["search is fine", "搜索 freefall", [{ press: "搜索框" }, { type: "freefall", replace: true }, { key: "return" }], "none"],
     ["'closest' is not 'close'", "find the closest store", [{ press: "Search" }], "none"],
+    ["给自己发 hello world (no 发送 in the request, return instead of Send)", "给自己发 hello world", [{ press: "Type a message" }, { type: "hello world" }, { key: "return" }], "confirm"],
+    ["发一条消息", "帮我发一条消息说我晚点到", [{ type: "我晚点到" }, { key: "return" }], "confirm"],
+    ["发现 is not sending", "我发现这个按钮不对", [{ press: "Back" }], "none"],
   ];
   for (const [name, req, steps, level] of rows) it(name, () => expect(assessRisk(req, steps).level).toBe(level));
 
@@ -48,6 +51,18 @@ describe("S4: what cannot be undone waits for the user", () => {
     for (const y of ["确认", "确定。", "执行", "好的", "可以", "嗯确认", "OK"]) expect(confirmAnswer(y)).toBe("yes");
     for (const n of ["取消", "不要", "算了", "别发了", "no"]) expect(confirmAnswer(n)).toBe("no");
     for (const o of ["帮我打开设置", "确认一下现在几点"]) expect(confirmAnswer(o)).toBe("other");
+  });
+
+  it("the answers the owner actually gave in Teams (2026-12-24 log) count as yes", () => {
+    for (const y of ["可以了,继续吧", ",跟他发送", "就是他", "发送", "发吧", "确认，发送"]) expect(confirmAnswer(y), y).toBe("yes");
+    for (const o of ["怎么没有点击发送呢", "就是他,Jiawei Chen输入hello world", "我现在在用你,你怎么操作"]) expect(confirmAnswer(o), o).toBe("other");
+  });
+
+  it("knows when Codex stopped to ask", () => {
+    expect(asksForConfirmation("已在当前 Teams 聊天中输入“hello world”，尚未发送。\n\n保留：Microsoft Teams")).toBe(true);
+    expect(asksForConfirmation("当前 Teams 聊天显示的是 Jiawei Chen，请确认这就是你说的夏伟吗？")).toBe(true);
+    expect(asksForConfirmation("已发送。")).toBe(false);
+    expect(asksForConfirmation("计算器显示 56")).toBe(false);
   });
 });
 
@@ -87,6 +102,10 @@ describe("S3: the model can ask for a replacement", () => {
   it("replace survives decide()", () => {
     const d = decide(rt, { name: "act", arguments: JSON.stringify({ steps: [{ press: "搜索框" }, { type: "新", replace: true }] }) });
     expect(d).toEqual({ kind: "click", steps: [{ press: "搜索框" }, { type: "新", replace: true }] });
+  });
+  it("a pick is always followed by a check of the opened chat", () => {
+    const d = decide(rt, { name: "act", arguments: JSON.stringify({ steps: [{ press: "Search" }, { type: "张三" }, { pick: "张三" }, { press: "Type a message" }, { type: "你好" }, { key: "return" }] }) });
+    expect(d).toEqual({ kind: "click", steps: [{ press: "Search" }, { type: "张三" }, { pick: "张三" }, { expect: "张三" }, { press: "Type a message" }, { type: "你好" }, { key: "return" }] });
   });
   it("the model cannot send modifier keys or scrolls (only instant commands do)", () => {
     expect(decide(rt, { name: "act", arguments: JSON.stringify({ steps: [{ key: "q", mods: ["cmd"] }] }) }).kind).toBe("invalid");
@@ -146,5 +165,68 @@ describe("E1: Esc twice stops everything", () => {
     });
     expect(done).toEqual(["steps", "confirm", "task"]);
     expect(msg).toContain("no live session");
+  });
+});
+
+describe("a fragment that arrives while the previous request is still routed joins its task", () => {
+  it("“…输入 hello world” then “，跟他发送”: one task, the second is a follow-up", async () => {
+    const turns: any[] = [], steers: any[] = [];
+    let now = 0, release: (() => void) | null = null;
+    const deps: BridgeDeps = {
+      sendLive: () => undefined,
+      ensureThread: async () => "t",
+      startTurn: async (p) => (turns.push(p), { turnId: "u1" }),
+      steerTurn: async (p) => void steers.push(p),
+      interruptTurn: async () => undefined,
+      captureKeyframe: async () => null,
+      resolveModelAndEffort: () => ({ model: null, effort: null }),
+      readOnly: () => true,
+      sendKeyframes: () => false,
+      onChange: () => undefined,
+      now: () => now,
+      sleep: async (ms) => void (now += ms),
+      newId: () => "x",
+      autoRoute: () => true,
+      // The first request takes a while to route (realtime decision), then goes to Codex.
+      intercept: async (text) => (text.includes("hello") ? await new Promise<boolean>((r) => (release = () => r(false))) : false),
+    };
+    const b = new DelegationBridge(deps);
+    b.handleLiveEvent("s", { type: "session.started", session: { id: "s" } });
+    const first = b.submitText("就是他，输入 hello world");
+    const second = b.submitText("，跟他发送");
+    for (let i = 0; i < 100 && !release; i++) await Promise.resolve(); // the first request is being routed now
+    (release as unknown as () => void)();
+    await Promise.all([first, second]);
+    expect(turns).toHaveLength(1);
+    expect(steers).toHaveLength(1);
+    expect(steers[0].text).toContain("跟他发送");
+  });
+});
+
+import { checkClick as check } from "../src/main/skydive/route";
+describe("menu commands", () => {
+  const rt2 = route({ skydive: true, input: "text", sharing: "none", axElements: 20, setting: "auto", canAct: true, realtime: true });
+  it("the model can run a menu command that the app has, and only those", () => {
+    const d = decide(rt2, { name: "act", arguments: JSON.stringify({ steps: [{ menu: "Insert > Table..." }] }) });
+    expect(d).toEqual({ kind: "click", steps: [{ menu: "Insert > Table..." }] });
+    expect(check([{ menu: "Insert > Table..." }], [], ["Insert > Table...", "Insert > Comment"])).toEqual({ ok: true });
+    expect(check([{ menu: "Insert > Rocket" }], [], ["Insert > Table..."])).toEqual({ ok: false, unknown: ["Insert > Rocket"] });
+  });
+  it("a menu command that cannot be undone waits for confirmation", () => {
+    expect(assessRisk("退出 Word", [{ menu: "Word > Quit Word" }]).level).toBe("confirm");
+    expect(assessRisk("插入一个表格", [{ menu: "Insert > Table..." }]).level).toBe("none");
+  });
+});
+
+import { countdownOnly } from "../src/main/skydive/gate";
+describe("sending runs after a 3 s countdown; the rest waits for a yes", () => {
+  it("send / 发送 only → countdown", () => {
+    expect(countdownOnly(assessRisk("给自己发 hello world", [{ type: "hello world" }, { key: "return" }]).reasons)).toBe(true);
+    expect(countdownOnly(assessRisk("回复他", [{ press: "Send" }]).reasons)).toBe(true);
+  });
+  it("delete, pay, quit, close, or a mix → a yes is needed", () => {
+    expect(countdownOnly(assessRisk("删除这封邮件", [{ press: "Delete" }]).reasons)).toBe(false);
+    expect(countdownOnly(assessRisk("发送并删除草稿", [{ press: "Send" }]).reasons)).toBe(false);
+    expect(countdownOnly(assessRisk("帮我付款", [{ press: "Pay" }]).reasons)).toBe(false);
   });
 });

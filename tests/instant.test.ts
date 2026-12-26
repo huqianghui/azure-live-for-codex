@@ -22,6 +22,8 @@ describe("I1: instant commands need no model", () => {
     expect(steps("按回车")).toEqual([{ key: "return" }]);
     expect(steps("刷新一下")).toEqual([{ key: "r", mods: ["cmd"] }]);
     expect(steps("按 Esc")).toEqual([{ key: "escape" }]);
+    expect(steps("全选")).toEqual([{ key: "a", mods: ["cmd"] }]);
+    expect(steps("撤销")).toEqual([{ key: "z", mods: ["cmd"] }]);
   });
   it("repeat only right after a scroll", () => {
     const last = { dir: "down" as const, amount: 0.2, at: 1000 };

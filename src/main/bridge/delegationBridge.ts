@@ -41,7 +41,7 @@ export interface BridgeDeps {
    * Resolve true when it was handled (acted, or left to Live); false sends it on to Codex as before.
    * Not called while a Codex task is running: follow-ups still steer that task.
    */
-  intercept?(text: string, input: "voice" | "text"): Promise<boolean>;
+  intercept?(text: string, input: "voice" | "text"): Promise<boolean | string>;
   /** The user is speaking (every input-transcript delta); lets the app prepare ahead of the request. */
   onUserSpeech?(): void;
   /**
@@ -278,15 +278,32 @@ export class DelegationBridge {
     }, this.opts.settleQuietMs + (this.deps.autoRouteDelayMs?.() ?? 700));
   }
 
+  /** Requests are offered one at a time: a fragment that arrives while the previous one is still being routed
+   *  ("…输入 hello world" | "，跟他发送", 2026-12-24) waits, then joins the task that one started as a follow-up. */
+  private offerChain: Promise<void> = Promise.resolve();
+
   /** Give the intercept a chance first; anything it does not handle becomes a Codex task. */
-  private async offer(text: string, delegationId: string | null, input: "voice" | "text"): Promise<void> {
+  private offer(text: string, delegationId: string | null, input: "voice" | "text"): Promise<void> {
+    const run = this.offerChain.then(() => this.offerNow(text, delegationId, input));
+    this.offerChain = run.catch(() => undefined);
+    return run;
+  }
+
+  private async offerNow(text: string, delegationId: string | null, input: "voice" | "text"): Promise<void> {
+    const active = this.task && this.isActive(this.task) ? this.task : null;
+    if (active) {
+      if (delegationId) active.delegationIds.push(delegationId);
+      return void (await this.steer(active, text, delegationId));
+    }
     if (this.deps.intercept) {
-      let handled = false;
+      let handled: boolean | string = false;
       try {
         handled = await this.deps.intercept(text, input);
       } catch {
         handled = false;
       }
+      // A string: not handled here, but the Codex task gets this text instead (e.g. "用户已确认…").
+      if (typeof handled === "string") return void (await this.startTask(handled, delegationId));
       if (handled) {
         if (delegationId) this.send({ type: "session.thinking.append", delegation_id: delegationId, content: "这个请求已经由应用直接完成了。" });
         this.deps.onChange();
@@ -528,6 +545,11 @@ export class DelegationBridge {
     this.send({ type: "session.instructions.append", delegation_id: null, content });
   }
 
+  /** Start a Codex task the app has prepared itself (a request the user confirmed on the capsule). */
+  async runTask(text: string): Promise<void> {
+    await this.startTask(text, null);
+  }
+
   /** Record an informational step on the current task (shown in the UI only). */
   noteStep(text: string): void {
     if (this.task) this.step(this.task, "info", text, true);
@@ -564,7 +586,7 @@ export class DelegationBridge {
     }
     t.status = "completed";
     this.step(t, "info", "后台任务完成", true);
-    this.speakResult(t, t.finalText ? `后台 Codex 的结论：${t.finalText}` : "后台任务完成了，但没有返回文字结论。");
+    this.speakResult(t, t.finalText ? `后台${String(t.threadId ?? "").startsWith("claude:") ? " Claude" : " Codex"} 的结论：${t.finalText}` : "后台任务完成了，但没有返回文字结论。");
   }
 
   private speakResult(t: Task, text: string): void {

@@ -57,10 +57,15 @@ export function mergeEnv(current: NodeJS.ProcessEnv, login: Record<string, strin
 
 /** Find the real codex binary. Skips terminal-multiplexer shims that only work inside their terminal. */
 export function findCodex(override: string, envPath: string | undefined): string | null {
+  return findCli("codex", override, envPath);
+}
+
+/** A command-line tool on the login PATH (codex, claude), skipping terminal shims (cmux puts one first on PATH). */
+export function findCli(name: string, override: string, envPath: string | undefined): string | null {
   if (override) return existsSync(override) ? override : null;
   const dirs = (envPath ?? "").split(":").filter((d) => d && !/cmux|shims?$/i.test(d));
   for (const d of [...dirs, "/opt/homebrew/bin", "/usr/local/bin", path.join(os.homedir(), ".local/bin")]) {
-    const p = path.join(d, "codex");
+    const p = path.join(d, name);
     if (existsSync(p)) return p;
   }
   return null;
