@@ -3,7 +3,8 @@
 import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, screen, session, shell, systemPreferences, Tray } from "electron";
 import { ClaudeBackend, chooseBackend } from "./claude/claudeBackend";
 import { randomUUID } from "node:crypto";
-import { appendFileSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, statSync } from "node:fs";
+import { execFile } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { CodexAppServer } from "./codex/appServer";
@@ -19,6 +20,8 @@ import { InputExecutor } from "./skydive/inputExecutor";
 import { EscDetector, emergencyStop } from "./skydive/stopWatch";
 import { resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive/modelChoice";
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
+import { runPlanner, type HelperStep, type PlannerDeps } from "./planner/loop";
+import { azureStream } from "./planner/model";
 import { ActSession, checkDeployment, nodeWs, realtimeUrl, type AxList } from "./skydive/realtimeAct";
 import { AppLedger, type RunningApp } from "./skydive/cleanup";
 import { asksForConfirmation, assessRisk, CONFIRMED_NOTE, confirmAnswer, countdownOnly, modeRules, redactSteps, SEND_COUNTDOWN_MS, wantsPassword } from "./skydive/gate";
@@ -47,6 +50,8 @@ const DEFAULT_SETTINGS: Settings = {
   skydiveDirectClick: true,
   skydiveRoute: "auto",
   skydiveRealtimeModel: "gpt-realtime-2.1",
+  skydivePlanner: true,
+  skydivePlannerModel: "gpt-6.1-terra",
   skydiveShortcut: "Control+Space",
   skydiveActMode: "background",
   skydiveAppNotes: {},
@@ -256,7 +261,7 @@ executor.onEvent((ev) => {
 async function stopEverything(source: string): Promise<void> {
   log("skydive.emergencyStop", { source });
   await emergencyStop({
-    stopSteps: () => executor.post({ op: "stopnow" }),
+    stopSteps: () => { plannerStop = true; executor.post({ op: "stopnow" }); },
     cancelConfirm: () => clearConfirm("emergency stop"),
     interruptSpeech: () => uiCommand({ type: "interrupt" }),
     cancelTask: async () => {
@@ -462,13 +467,17 @@ const CONFIRM_MS = 30000;
  *  told the user already confirmed), or Codex itself waiting ("已输入，尚未发送") — the yes goes back to Codex. */
 type Pending =
   | { kind: "steps"; steps: Step[]; list: AxList; text: string; timer: NodeJS.Timeout }
-  | { kind: "codex"; request: string; text: string; timer: NodeJS.Timeout };
+  | { kind: "codex"; request: string; text: string; timer: NodeJS.Timeout }
+  /** The planner waits on this answer before it runs the line (or stops). */
+  | { kind: "planner"; text: string; timer: NodeJS.Timeout; resolve: (yes: boolean) => void };
 let pendingConfirm: Pending | null = null;
 
 function clearConfirm(why?: string): void {
   if (!pendingConfirm) return;
   clearTimeout(pendingConfirm.timer);
   if (why) log("skydive.confirm.end", { why });
+  // A planner waiting on this question: anything but a yes (no, Esc, a new request, the timeout) is a no.
+  if (pendingConfirm.kind === "planner" && !String(why ?? "").startsWith("yes")) pendingConfirm.resolve(false);
   pendingConfirm = null;
   axBusy = false;
   skydive.setConfirm(null);
@@ -501,6 +510,7 @@ async function answerConfirm(yes: boolean, source: string): Promise<boolean | st
   const p = pendingConfirm;
   if (!p) return false;
   clearConfirm(yes ? `yes (${source})` : `no (${source})`);
+  if (p.kind === "planner") { p.resolve(yes); if (yes) skydive.acting("已确认，接着做"); return true; }
   if (!yes) {
     skydive.acting("已取消");
     skydive.settle();
@@ -752,6 +762,98 @@ function showGuide(steps: Step[], list: AxList): void {
 }
 
 /** Bridge intercept: true = handled here (acted, or left to GPT-Live), false = send on to Codex. */
+
+// ---- the planner loop (freefall's design; src/main/planner) -------------------------------------------------
+let plannerStop = false;
+let plannerRunning = false;
+const plannerStream = () => azureStream(codexCfg!.baseUrl!, apiKey!, () => state.settings.skydivePlannerModel || "gpt-6.1-terra");
+
+/** Ask on the capsule and wait (30 s → no), the way a confirmation for steps does. */
+function plannerConfirm(what: string, why: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    clearConfirm("replaced");
+    const timer = setTimeout(() => { clearConfirm("timeout"); skydive.acting("没有等到确认，已取消"); }, CONFIRM_MS);
+    pendingConfirm = { kind: "planner", text: what, timer, resolve };
+    log("skydive.confirm.ask", { reasons: [why], planner: true });
+    skydive.setConfirm({ text: what, expiresAt: Date.now() + CONFIRM_MS });
+    skydive.acting(`等你确认：${what}`);
+    bridge.instruct(`这一步做了就撤不回：${what}。用一句话问用户要不要执行（说“确认”就执行，说“取消”就放弃），用户确认前不要说已经完成。不要播报这条说明。`);
+  });
+}
+
+/** `open "…"`: a link (already checked by the grammar) in the default browser / mail, a folder in Finder, else an app. */
+async function plannerOpen(target: string): Promise<{ ok: boolean; error?: string; app?: string }> {
+  const t = target.trim();
+  const sh = (args: string[]) => new Promise<{ ok: boolean; error?: string }>((res) => execFile("/usr/bin/open", args, (e) => res(e ? { ok: false, error: String(e.message).slice(0, 120) } : { ok: true })));
+  if (/^(https?|mailto):/i.test(t)) return sh([t]);
+  const home = os.homedir();
+  const folder = t.startsWith("~") ? path.join(home, t.slice(1)) : t.startsWith("/") ? t : ["Desktop", "Documents", "Downloads", "Applications", "Pictures", "Music", "Movies", "Projects"].includes(t) ? path.join(t === "Applications" ? "/" : home, t) : null;
+  if (folder && existsSync(folder) && statSync(folder).isDirectory()) return { ...(await sh(["-a", "Finder", folder])), app: "Finder" };
+  const r = await executor.send({ op: "open", name: t, activate: true }, 12000);
+  if (r.ok) bgTarget = null;
+  return r.ok ? { ok: true, app: String(r.app) } : { ok: false, error: String(r.error ?? "no such app") };
+}
+
+function plannerDeps(): PlannerDeps {
+  const rules = modeRules(actMode());
+  return {
+    mode: () => (actMode() === "drive" ? "drive" : "background"),
+    list: async () => {
+      await refreshAxList(true);
+      for (let i = 0; i < 3 && axList && axList.elements.length === 0; i++) { await new Promise((r) => setTimeout(r, 600)); await refreshAxList(true); }
+      if (!axList) return null;
+      return { app: axList.app, pid: axList.pid, window: axList.window, document: axList.document, elements: axList.elements as any };
+    },
+    shot: async (pid) => {
+      // A password manager's window never goes to a model (the masks for shared frames, src/shared/masks.ts).
+      if (state.settings.maskPasswordApps && axList && PASSWORD_PROCESS_NAMES.some((n) => axList!.app.toLowerCase().includes(n.toLowerCase()))) return null;
+      const r = await executor.send({ op: "shot", pid }, 8000);
+      return r.ok ? { w: Number(r.w), h: Number(r.h), x: Number(r.x), y: Number(r.y), sw: Number(r.sw), sh: Number(r.sh), jpeg: String(r.jpeg) } : null;
+    },
+    act: async (pid, steps: HelperStep[]) => {
+      const r = await executor.send({ op: "axact", steps, activate: rules.activate, pid }, 15000);
+      return { ok: Boolean(r.ok), error: r.error ? String(r.error) : undefined, refused: r.refused ? String(r.refused) : undefined };
+    },
+    open: (target) => plannerOpen(target),
+    click: async (x, y, count, button) => {
+      const r = await executor.send({ op: "click", x: Math.round(x), y: Math.round(y), count, right: button === "right", avoidPid: process.pid, onlyTarget: true });
+      return { ok: Boolean(r.ok), error: r.error ? String(r.error) : r.refused ? String(r.refused) : undefined };
+    },
+    confirm: plannerConfirm,
+    say: (text) => bridge.instruct(`用一两句话告诉用户：${text}。不要播报这条说明。`),
+    status: (text) => skydive.acting(text),
+    skill: (app) => skillFor(app),
+    notes: (app) => notesFor(state.settings.skydiveAppNotes, app),
+    stream: plannerStream(),
+    stopped: () => plannerStop,
+    log,
+  };
+}
+
+/** The planner does the request; false: hand it to Codex (handoff, no progress, limits). */
+async function plannerAct(text: string): Promise<boolean | string> {
+  plannerStop = false;
+  plannerRunning = true;
+  skydive.acting(`在做：${text.slice(0, 40)}`);
+  try {
+    const r = await runPlanner(text, plannerDeps());
+    log("skydive.planner", { status: r.status, turns: r.turns, ms: r.ms, lines: r.lines, input: r.usage.input, output: r.usage.output, cached: r.usage.cached });
+    if (r.status === "done") {
+      skydive.acting(r.text.slice(0, 80) || "已完成");
+      bridge.instruct(`应用已经替用户做完了：${r.text}。用一两句话告诉用户结果（是问题就直接说答案）。不要播报这条说明。`);
+      return true;
+    }
+    if (r.status === "asked" || r.status === "stopped") return true;
+    skydive.acting(r.status === "handoff" ? `交给 Codex：${r.text.slice(0, 40)}` : `交给 Codex（${r.text.slice(0, 40)}）`);
+    return handToCodex(text);
+  } catch (e) {
+    log("skydive.planner.error", { error: String(e).slice(0, 200) });
+    return handToCodex(text);
+  } finally {
+    plannerRunning = false;
+  }
+}
+
 /** After a request: ready again unless a confirmation waits or a backend task runs. */
 function settleSkydive(): void {
   const t = bridge.task;
@@ -802,6 +904,13 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     // A fragment right after words left to GPT-Live: judge the whole sentence (a pause split it).
     const prev = answered.filter((a) => Date.now() - a.at < MERGE_MS);
     if (prev.length) { text = prev.map((a) => a.text).join("") + text; answered = []; }
+  }
+  // The planner loop (screenshot + numbered elements, line by line, gate, settle) does every request in the modes
+  // that act, when it can see an app; dry run / guide keep the older path (they only show the steps).
+  if (state.settings.skydivePlanner && hop === 0 && skydive.state.active && executorTrusted && modeRules(actMode()).acts && codexCfg?.baseUrl && apiKey && !plannerRunning) {
+    prepared?.session.close(); prepared = null;
+    if (input === "voice") answered = [];
+    return plannerAct(text);
   }
   const rt = (input === "voice" ? prepared?.rt : null) ?? skydiveRoute(input);
   if (rt.chooser !== "realtime" || !axList) {
@@ -1078,6 +1187,7 @@ async function enableFastActions(): Promise<void> {
 async function stopSkydive(source = "unknown"): Promise<void> {
   // Who stopped it: an unexplained stop in an e2e run could not be traced (Control+Space is also the input-source switch).
   log("skydive.stop", { phase: skydive.state.phase, source });
+  plannerStop = true;
   executor.post({ op: "stopnow" });
   hideOverlay();
   stopTakeoverWatch();
@@ -1538,7 +1648,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];

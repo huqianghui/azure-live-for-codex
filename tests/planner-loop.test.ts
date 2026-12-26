@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { runPlanner, type HelperStep, type PlannerDeps } from "../src/main/planner/loop";
+import type { Stream } from "../src/main/planner/model";
+
+const ELS = [
+  { name: "New Note", role: "AXButton", x: 100, y: 50, w: 40, h: 20 },
+  { name: "Send", role: "AXButton", x: 200, y: 50, w: 40, h: 20 },
+  { name: "Search", role: "AXTextField", x: 300, y: 50, w: 120, h: 20 },
+];
+
+function deps(turns: string[], over: Partial<PlannerDeps> = {}) {
+  const acts: HelperStep[][] = [];
+  const asked: string[] = [];
+  const said: string[] = [];
+  let i = 0;
+  const stream: Stream = async (_t, onDelta) => {
+    const text = turns[Math.min(i++, turns.length - 1)]!;
+    for (const ch of text.match(/.{1,5}/gs) ?? []) onDelta(ch); // streamed in small pieces
+    return { usage: { input: 1000, output: 20, cached: 0 }, firstMs: 10, ms: 20 };
+  };
+  const d: PlannerDeps = {
+    mode: () => "background",
+    list: async () => ({ app: "Notes", pid: 42, window: "Notes", elements: ELS }),
+    shot: async () => ({ w: 1000, h: 500, x: 0, y: 0, sw: 1000, sh: 500, jpeg: "x" }),
+    act: async (_pid, steps) => { acts.push(steps); return { ok: true }; },
+    open: async () => ({ ok: true, app: "Notes" }),
+    click: async () => ({ ok: true }),
+    confirm: async (what) => { asked.push(what); return false; },
+    say: (t) => said.push(t),
+    status: () => {},
+    skill: () => "",
+    notes: () => [],
+    stream,
+    stopped: () => false,
+    log: () => {},
+    sleep: async () => {},
+    ...over,
+  };
+  return { d, acts, asked, said, turns: () => i };
+}
+
+describe("planner loop", () => {
+  it("runs each line as it comes, then verifies done on the next screenshot", async () => {
+    const t = deps(['press #1\ntype "Gift ideas"\npress return\ndone "made it"', 'done "Made a note called Gift ideas"']);
+    const r = await runPlanner("Make a new note called Gift ideas", t.d);
+    expect(t.acts).toEqual([[{ press: "New Note" }], [{ type: "Gift ideas" }], [{ key: "return" }]]);
+    expect(r).toMatchObject({ status: "done", text: "Made a note called Gift ideas", turns: 2 });
+    expect(r.usage.input).toBe(2000);
+  });
+  it("a risky element asks first; no means nothing runs", async () => {
+    const t = deps(["press #2"]);
+    const r = await runPlanner("Reply to Bob and send it", t.d);
+    expect(t.asked).toEqual(["按下「Send」"]);
+    expect(t.acts).toEqual([]);
+    expect(r.status).toBe("asked");
+  });
+  it("a yes runs it", async () => {
+    const t = deps(["press #2", 'done "sent"'], { confirm: async () => true });
+    const r = await runPlanner("send it", t.d);
+    expect(t.acts).toEqual([[{ press: "Send" }]]);
+    expect(r.status).toBe("done");
+  });
+  it("cmd+q and cmd+delete ask", async () => {
+    const t = deps(["press cmd+delete"]);
+    await runPlanner("move the file to the trash", t.d);
+    expect(t.asked).toEqual(["按 cmd+delete"]);
+  });
+  it("handoff goes to Codex", async () => {
+    const t = deps(['handoff "needs the terminal"']);
+    expect(await runPlanner("count lines in all python files", t.d)).toMatchObject({ status: "handoff", text: "needs the terminal" });
+  });
+  it("background mode refuses pointer clicks and says why", async () => {
+    let seen = "";
+    const t = deps(["click 120 60", 'press #1\ndone "ok"', 'done "ok"'], { stream: undefined as any });
+    let i = 0;
+    t.d.stream = async (turn, onDelta) => { if (i === 1) seen = turn.text; onDelta(["click 120 60", "press #1", 'done "ok"'][Math.min(i++, 2)]!); return { usage: null, firstMs: 1, ms: 1 }; };
+    const r = await runPlanner("new note", t.d);
+    expect(seen).toContain("click 120 60 → refused: pointer clicks are off in background mode");
+    expect(r.status).toBe("done");
+  });
+  it("a question is answered with done", async () => {
+    const t = deps(['done "The blue mug costs 12 EUR."']);
+    expect(await runPlanner("How much is the blue mug?", t.d)).toMatchObject({ status: "done", text: "The blue mug costs 12 EUR.", turns: 1 });
+  });
+  it("stops when asked to", async () => {
+    let stop = false;
+    const t = deps(['press #1\npress #3\ntype "x"'], { act: async () => { stop = true; return { ok: true }; }, stopped: () => stop });
+    expect((await runPlanner("x", t.d)).status).toBe("stopped");
+  });
+});

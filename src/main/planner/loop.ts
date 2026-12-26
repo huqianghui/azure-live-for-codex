@@ -1,0 +1,182 @@
+// The planner loop (freefall's design, src/freefall/brain/loop.py, MIT): every turn the model gets the target app's
+// screenshot and its numbered accessibility elements, writes a few command lines, and each line runs the moment it
+// is complete — through the gate first. After the turn the screen settles and the next turn sees the result, until
+// the model writes done, hands off to Codex, needs the user, or the limits are reached.
+import { judge, taskIsRisky } from "./gate";
+import { LineParser, type Command, type Parsed } from "./lines";
+import type { Stream, Usage } from "./model";
+import { elementTable, systemPrompt, turnText, type ActMode, type AxElement, type Shot } from "./prompt";
+
+/** One step for the helper (the app's Step type). */
+export type HelperStep = { press: string } | { type: string; replace?: boolean } | { key: string; mods?: string[] } | { scroll: "up" | "down" | "left" | "right"; amount?: number };
+
+export interface PlannerList { app: string; pid: number; window: string; document?: string; elements: AxElement[]; focused?: AxElement }
+export interface PlannerDeps {
+  mode: () => ActMode;
+  list: () => Promise<PlannerList | null>;
+  shot: (pid: number) => Promise<Shot | null>;
+  act: (pid: number, steps: HelperStep[]) => Promise<{ ok: boolean; error?: string; refused?: string }>;
+  open: (target: string, front: boolean) => Promise<{ ok: boolean; error?: string; app?: string }>;
+  click: (x: number, y: number, count: number, button: string) => Promise<{ ok: boolean; error?: string }>;
+  confirm: (what: string, why: string) => Promise<boolean>;
+  say: (text: string) => void;
+  status: (text: string) => void;
+  skill: (app: string) => string;
+  notes: (app: string) => string[];
+  stream: Stream;
+  stopped: () => boolean;
+  log: (event: string, data: Record<string, unknown>) => void;
+  sleep?: (ms: number) => Promise<void>;
+}
+export type PlannerResult = { status: "done" | "handoff" | "asked" | "stopped" | "failed" | "limit"; text: string; turns: number; ms: number; usage: Usage; lines: number };
+
+const MAX_TURNS = 12;
+const MAX_MS = 150_000;
+const SETTLE_MS = 450;
+
+export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerResult> {
+  const sleep = d.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+  const t0 = Date.now();
+  const usage: Usage = { input: 0, output: 0, cached: 0 };
+  const history: string[] = [];
+  const risky = taskIsRisky(task);
+  let lines = 0;
+  let verifyDone = false;
+  const end = (status: PlannerResult["status"], text: string, turns: number): PlannerResult => {
+    const r = { status, text, turns, ms: Date.now() - t0, usage, lines };
+    d.log("planner.end", { status, turns, ms: r.ms, lines, input: usage.input, output: usage.output, cached: usage.cached });
+    return r;
+  };
+
+  for (let turn = 1; turn <= MAX_TURNS; turn++) {
+    if (d.stopped()) return end("stopped", "", turn - 1);
+    if (Date.now() - t0 > MAX_MS) return end("limit", "时间到了，还没做完", turn - 1);
+    const list = await d.list();
+    if (!list) return end("failed", "读不到当前应用", turn - 1);
+    const shot = await d.shot(list.pid).catch(() => null);
+    const table = elementTable(list.elements, shot, `t${turn}`);
+    const text = turnText({ task, app: list.app, window: list.window, document: list.document, history, notes: d.notes(list.app), skill: d.skill(list.app), table: table.lines, turn })
+      + (verifyDone ? "\n\nYou wrote done after acting last turn: check this screenshot. If the task is complete, write done again; otherwise go on." : "");
+    const parser = new LineParser({ width: shot?.w ?? null, height: shot?.h ?? null, elements: table.elements });
+    const queue: Parsed[] = [];
+    let wake: (() => void) | null = null;
+    const ctrl = new AbortController();
+    let streamDone = false;
+    let handoffReason: string | null = null;
+    let rawBuf = "";
+    // `handoff "…"` is ours, not in freefall's grammar: caught from the raw text.
+    const onDelta = (delta: string) => {
+      rawBuf += delta;
+      const m = /(?:^|\n)\s*handoff\s+"([^"]*)"/i.exec(rawBuf);
+      if (m && handoffReason === null) { handoffReason = m[1] ?? ""; ctrl.abort(); }
+      for (const p of parser.feed(delta)) queue.push(p);
+      wake?.();
+    };
+    const call = d.stream({ system: systemPrompt(d.mode()), text, image: shot?.jpeg ?? null }, onDelta, ctrl.signal)
+      .then((r) => { if (r.usage) { usage.input += r.usage.input; usage.output += r.usage.output; usage.cached += r.usage.cached; } d.log("planner.turn", { turn, firstMs: r.firstMs, ms: r.ms, elements: table.lines.length, shot: Boolean(shot), input: r.usage?.input, output: r.usage?.output }); })
+      .catch((e) => { if (!ctrl.signal.aborted) throw e; })
+      .finally(() => { for (const p of parser.flush()) queue.push(p); streamDone = true; wake?.(); });
+
+    let acted = false, changed = false, finished: { status: PlannerResult["status"]; text: string } | null = null;
+    try {
+      while (!finished) {
+        if (!queue.length) {
+          if (streamDone) break;
+          await new Promise<void>((r) => { wake = r; });
+          wake = null;
+          continue;
+        }
+        const p = queue.shift()!;
+        lines++;
+        if ("rejected" in p) { history.push(`${p.raw} → rejected: ${p.reason}`); continue; }
+        if (d.stopped()) { ctrl.abort(); finished = { status: "stopped", text: "" }; break; }
+        const out = await runCommand(p, list, table.byNumber, shot, d, { risky, sleep });
+        history.push(`${p.raw} → ${out.note}`);
+        d.log("planner.line", { turn, verb: p.verb, ok: out.ok, note: out.note.slice(0, 80) });
+        if (out.final) {
+          // done right after acting in the same turn: look at the result first (freefall's step check).
+          if (out.final.status === "done" && acted && !verifyDone) { verifyDone = true; history.push("(done was written after acting: verify next turn)"); ctrl.abort(); break; }
+          finished = out.final;
+          ctrl.abort();
+          break;
+        }
+        if (out.acted) { acted = true; verifyDone = false; }
+        if (out.changesScreen) { changed = true; ctrl.abort(); break; } // a big change: stop this turn, look again
+        if (!out.ok && out.stop) { ctrl.abort(); break; }
+      }
+      await call;
+    } catch (e) {
+      d.log("planner.error", { turn, error: String(e).slice(0, 200) });
+      return end("failed", String((e as Error).message ?? e), turn);
+    }
+    if (finished) return end(finished.status, finished.text, turn);
+    if (handoffReason !== null) return end("handoff", handoffReason, turn);
+    if (!acted && !changed && !verifyDone) {
+      // A turn with nothing done: once more with the rejection in view, then give up to Codex.
+      if (history.slice(-3).every((h) => h.includes("rejected")) && turn >= 2) return end("handoff", "规划没有给出能执行的步骤", turn);
+    }
+    await sleep(changed ? SETTLE_MS * 2 : SETTLE_MS);
+  }
+  return end("limit", "步数到了上限，还没做完", MAX_TURNS);
+}
+
+type Outcome = { ok: boolean; note: string; acted?: boolean; changesScreen?: boolean; stop?: boolean; final?: { status: PlannerResult["status"]; text: string } };
+
+async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, AxElement>, shot: Shot | null, d: PlannerDeps, ctx: { risky: boolean; sleep: (ms: number) => Promise<void> }): Promise<Outcome> {
+  const el = typeof c.args.el === "number" ? byNumber.get(c.args.el) : undefined;
+  const v = judge(c, el, { focused: list.focused, taskRisky: ctx.risky });
+  if (v.kind === "deny") return { ok: false, note: `refused: ${v.why}`, stop: true };
+  if (v.kind === "confirm") {
+    const yes = await d.confirm(describe(c, el), v.why);
+    if (!yes) return { ok: false, note: "the user said no", final: { status: "asked", text: "已取消，没有执行" } };
+  }
+  const helper = async (steps: HelperStep[], changes = false): Promise<Outcome> => {
+    const r = await d.act(list.pid, steps);
+    if (r.refused === "stopped" || r.refused === "user") return { ok: false, note: r.refused, final: { status: "stopped", text: "" } };
+    if (r.refused === "secure") return { ok: false, note: "refused: password field", stop: true };
+    return r.ok ? { ok: true, note: "ok", acted: true, changesScreen: changes } : { ok: false, note: r.refused === "changed" ? "stale_target" : `failed: ${r.error ?? "?"}`, stop: true };
+  };
+  switch (c.verb) {
+    case "el_press": return el ? helper([{ press: el.name }], /^(AXRow|AXCell|AXTab|AXLink|AXMenuItem)$/.test(el.role)) : { ok: false, note: "stale_target", stop: true };
+    case "el_focus": return el ? helper([{ press: el.name }]) : { ok: false, note: "stale_target", stop: true };
+    case "el_type": return el ? helper([{ press: el.name }, { type: String(c.args.text) }]) : { ok: false, note: "stale_target", stop: true };
+    case "type": return helper([{ type: String(c.args.text) }]);
+    case "press": {
+      const keys = (c.args.keys as string[]).map((k) => (k === "option" ? "alt" : k === "control" ? "ctrl" : k === "forwarddelete" ? "delete" : k));
+      const mods = keys.filter((k) => ["cmd", "shift", "alt", "ctrl", "fn"].includes(k));
+      const key = keys.filter((k) => !mods.includes(k)).pop();
+      if (!key) return { ok: false, note: "a modifier alone does nothing", stop: false };
+      return helper([mods.length ? { key, mods } : { key }], key === "return" || mods.includes("cmd"));
+    }
+    case "scroll": {
+      const dy = Number(c.args.dy), dx = Number(c.args.dx);
+      const dir = Math.abs(dy) >= Math.abs(dx) ? (dy > 0 ? "down" : "up") : dx > 0 ? "right" : "left";
+      return helper([{ scroll: dir, amount: Math.min(1, Math.max(0.05, Math.max(Math.abs(dy), Math.abs(dx)) / 1000)) }]);
+    }
+    case "click":
+    case "double": {
+      if (d.mode() === "background") return { ok: false, note: "refused: pointer clicks are off in background mode, use #N", stop: false };
+      if (!shot) return { ok: false, note: "no screenshot this turn", stop: true };
+      const x = shot.x + (Number(c.args.x) * shot.sw) / shot.w, y = shot.y + (Number(c.args.y) * shot.sh) / shot.h;
+      const r = await d.click(x, y, c.verb === "double" ? 2 : Number(c.args.count ?? 1), String(c.args.button ?? "left"));
+      return r.ok ? { ok: true, note: "ok", acted: true, changesScreen: true } : { ok: false, note: `failed: ${r.error}`, stop: true };
+    }
+    case "open": {
+      const r = await d.open(String(c.args.text), true);
+      return r.ok ? { ok: true, note: `ok${r.app ? ` (${r.app})` : ""}`, acted: true, changesScreen: true } : { ok: false, note: `failed: ${r.error}`, stop: true };
+    }
+    case "wait": await ctx.sleep(Math.min(Number(c.args.ms), 10_000)); return { ok: true, note: "ok" };
+    case "say": d.say(String(c.args.text)); return { ok: true, note: "said", final: { status: "asked", text: String(c.args.text) } };
+    case "note": return { ok: true, note: "noted" };
+    case "done": return { ok: true, note: "done", final: { status: "done", text: String(c.args.text) } };
+    default: return { ok: false, note: `not supported here: ${c.verb}`, stop: false };
+  }
+}
+
+function describe(c: Command, el?: AxElement): string {
+  if (c.verb === "el_press" && el) return `按下「${el.name}」`;
+  if (c.verb === "el_type" && el) return `在「${el.name}」里输入`;
+  if (c.verb === "press") return `按 ${(c.args.keys as string[]).join("+")}`;
+  if (c.verb === "type") return "输入文字";
+  return c.raw;
+}

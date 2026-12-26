@@ -37,6 +37,11 @@ export interface Settings {
   skydiveRoute: "auto" | "live" | "codex";
   /** Azure deployment for silent acting (gpt-realtime family, text output); empty = off. */
   skydiveRealtimeModel: string;
+  /** The planner loop (freefall's design: screenshot + numbered elements, one command per line, gate, settle) acts
+   *  for every request that is not an instant command; off: the older one-shot silent acting. */
+  skydivePlanner: boolean;
+  /** Azure deployment for the planner (Responses API with images). */
+  skydivePlannerModel: string;
   /** How Skydive acts: background (default: the app in use stays in front, the pointer is not used), drive (real
    *  pointer and keyboard, the app is brought to the front), dryRun (show the steps, do nothing), guide (point, never act). */
   skydiveActMode: SkydiveActMode;
