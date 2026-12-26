@@ -835,8 +835,12 @@ function plannerDeps(): PlannerDeps {
     tasks: taskList,
     // The vetted AppleScript actions (planner/appleActions.ts), run by this app (its Automation permission).
     script: (lines) => new Promise((res) => {
-      execFile("/usr/bin/osascript", lines.flatMap((l) => ["-e", l]), { timeout: 15000 }, (e, out, err) =>
-        res(e ? { ok: false, error: String(err || e.message).trim().slice(0, 200) } : { ok: true, out: String(out).trim() }));
+      execFile("/usr/bin/osascript", lines.flatMap((l) => ["-e", l]), { timeout: 15000 }, (e, out, err) => {
+        // The script's own error (stderr), or that it waited too long (a permission prompt nobody answered).
+        const why = e ? ((e as NodeJS.ErrnoException & { killed?: boolean }).killed ? "timed out (a permission prompt may be waiting)" : String(err || "").trim() || String(e.message).split("\n").pop() || "failed") : "";
+        if (e) log("planner.script.error", { error: why.slice(0, 300) });
+        res(e ? { ok: false, error: why.slice(0, 300) } : { ok: true, out: String(out).trim() });
+      });
     }),
     stream: plannerStream(),
     stopped: () => plannerStop,
