@@ -876,7 +876,10 @@ async function plannerAct(text: string): Promise<boolean | string> {
   plannerRunning = true;
   skydive.acting(`在做：${text.slice(0, 40)}`);
   try {
-    const r = await runPlanner(text, plannerDeps());
+    // An overall cap on top of the planner's own limits: nothing may keep a request (and those after it) waiting.
+    let capTimer: NodeJS.Timeout | null = null;
+    const cap = new Promise<never>((_, rej) => { capTimer = setTimeout(() => { plannerStop = true; rej(new Error("planner: over 125 s")); }, 125_000); });
+    const r = await Promise.race([runPlanner(text, plannerDeps()), cap]).finally(() => { if (capTimer) clearTimeout(capTimer); });
     log("skydive.planner", { status: r.status, turns: r.turns, ms: r.ms, lines: r.lines, input: r.usage.input, output: r.usage.output, cached: r.usage.cached });
     if (r.status === "done") {
       skydive.acting(r.text.slice(0, 80) || "已完成");
@@ -947,9 +950,16 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
   }
   // The planner loop (screenshot + numbered elements, line by line, gate, settle) does every request in the modes
   // that act, when it can see an app; dry run / guide keep the older path (they only show the steps).
-  if (state.settings.skydivePlanner && hop === 0 && skydive.state.active && executorTrusted && modeRules(actMode()).acts && codexCfg?.baseUrl && apiKey && !plannerRunning) {
+  if (state.settings.skydivePlanner && hop === 0 && skydive.state.active && executorTrusted && modeRules(actMode()).acts && codexCfg?.baseUrl && apiKey) {
     prepared?.session.close(); prepared = null;
     if (input === "voice") answered = [];
+    // A new request while one still runs: the newest wins (the old one is stopped first, never left half-alive).
+    if (plannerRunning) {
+      plannerStop = true;
+      executor.post({ op: "stopnow" });
+      for (let i = 0; i < 30 && plannerRunning; i++) await new Promise((r) => setTimeout(r, 100));
+      log("skydive.planner.replaced", { stillRunning: plannerRunning });
+    }
     return plannerAct(text);
   }
   const rt = (input === "voice" ? prepared?.rt : null) ?? skydiveRoute(input);

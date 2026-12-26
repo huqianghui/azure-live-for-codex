@@ -258,6 +258,14 @@ async function runCase(c) {
   await ensureApp();
   for (const cmd of c._steps) { const r = bash(cmd, 60000); if (r.status !== 0) { rec.setup_error = `${cmd.slice(0, 100)}: ${(r.stderr || "").slice(0, 160)}`; } }
   await sleep(800);
+  // A Codex task still running from the last case would take this goal as a steer to itself (finder-002 did nothing,
+  // 2026-12-26): cancel it and wait until it is over.
+  for (let i = 0; i < 40; i++) {
+    const x = await state();
+    if (!(x.task && (x.task.status === "running" || x.task.status === "preparing"))) break;
+    if (i === 0) await ev("window.azureLive.cancelTask()").catch(() => {});
+    await sleep(500);
+  }
   // Skydive must be ready, not still starting (its warm-up looked like the case being worked on, then "done").
   for (let i = 0; i < 60; i++) { const x = await state(); if (x.skydive.active && x.skydive.phase !== "starting" && x.skydive.phase !== "acting") break; await sleep(500); }
   const mark = existsSync(LOG) ? statSync(LOG).size : 0;
