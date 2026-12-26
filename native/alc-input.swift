@@ -974,7 +974,13 @@ func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t, verify: Bool = 
   guard AXIsProcessTrusted() else { return ["ok": false, "error": "not trusted"] }
   guard cachePid != 0, let app = runningApp(cachePid) else { return ["ok": false, "error": "no element list"] }
   // The steps were chosen for that app's list; a newer list of another app (same button names) must not get them.
-  if pid != 0 && pid != cachePid { return ["ok": false, "done": 0, "error": "list is of another app", "refused": "changed"] }
+  // The list in hand is of another app (the app's periodic refresh read the front app while the planner works in a
+  // background one, 2026-12-26): read that app's own list now. The names in the steps are still checked against it,
+  // so steps meant for one app can never land in another.
+  if pid != 0 && pid != cachePid {
+    _ = axList(skip: 0, pid: pid)
+    if pid != cachePid { return ["ok": false, "done": 0, "error": "list is of another app", "refused": "changed"] }
+  }
   defer { restoreInput() }
   background = !activate
   if activate { bringToFront(app); usleep(120_000) }

@@ -31,7 +31,7 @@ export interface PlannerDeps {
 export type PlannerResult = { status: "done" | "handoff" | "asked" | "stopped" | "failed" | "limit"; text: string; turns: number; ms: number; usage: Usage; lines: number };
 
 const MAX_TURNS = 12;
-const MAX_MS = 150_000;
+const MAX_MS = 110_000; // under the suite's 120 s and the person's patience
 const SETTLE_MS = 450;
 
 export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerResult> {

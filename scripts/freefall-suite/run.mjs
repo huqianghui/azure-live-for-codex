@@ -295,7 +295,14 @@ async function runCase(c) {
     // Done: quiet for 3 s after it did something, or 10 s with nothing at all (an answer only, by voice).
     if (!pending && ((active && Date.now() - quietSince > 3000) || (!active && Date.now() - t0 > 10000 && Date.now() - quietSince > 3000))) { doneAt = quietSince; break; }
   }
-  if (!doneAt) { rec.timed_out = true; await ev("window.azureLive.cancelTask()").catch(() => {}); await ev("window.azureLive.skydive('cancelConfirm')").catch(() => {}); }
+  if (!doneAt) {
+    rec.timed_out = true;
+    await ev("window.azureLive.cancelTask()").catch(() => {});
+    await ev("window.azureLive.skydive('cancelConfirm')").catch(() => {});
+    // Whatever still runs (a planner past its turn) must not act into the next case: Skydive off, on again next case.
+    await ev("window.azureLive.skydive('stop')").catch(() => {});
+    await sleep(2500);
+  }
   rec.ms = (doneAt ?? Date.now()) - t0;
   await sleep(1500); // the app's last writes land (a note saved, a file renamed)
   const s = await state();
