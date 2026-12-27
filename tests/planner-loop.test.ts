@@ -160,3 +160,27 @@ describe("finder actions stay in the home folder", () => {
     expect(scriptFor({ do: "finder.rename", path: "~/x", to: "a/b" }, "/Users/a")).toEqual({ error: "finder.rename needs a new name without /" });
   });
 });
+
+import { settle } from "../src/main/planner/loop";
+describe("planner settle (act or wait)", () => {
+  const el = (name: string, role = "AXButton") => ({ name, role, x: 0, y: 0, w: 1, h: 1 });
+  const fake = (frames: { names: string[]; busy?: boolean }[]) => {
+    let t = 0, i = 0;
+    return {
+      now: () => t,
+      sleep: async (ms: number) => { t += ms; },
+      d: { stopped: () => false, list: async () => { const f = frames[Math.min(i++, frames.length - 1)]!; t += 50; return { app: "A", pid: 1, window: "w", elements: [...f.names.map((n) => el(n)), ...(f.busy ? [el("", "AXProgressIndicator")] : [])] }; } },
+    };
+  };
+  it("waits for the reaction, then for the screen to be still", async () => {
+    const f = fake([{ names: ["a"] }, { names: ["a"] }, { names: ["a", "b"] }, { names: ["a", "b", "c"] }, { names: ["a", "b", "c"] }, { names: ["a", "b", "c"] }, { names: ["a", "b", "c"] }]);
+    const before = "A|w|1|a";
+    expect(await settle(f.d, before, f.sleep, f.now)).toBe("still");
+    expect(f.now()).toBeGreaterThan(500);
+  });
+  it("keeps waiting while something loads, up to the bound", async () => {
+    const f = fake([{ names: ["a"], busy: true }]);
+    expect(await settle(f.d, null, f.sleep, f.now)).toBe("bound");
+    expect(f.now()).toBeGreaterThanOrEqual(2500);
+  });
+});

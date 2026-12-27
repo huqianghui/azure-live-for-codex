@@ -39,7 +39,33 @@ export type PlannerResult = { status: "done" | "handoff" | "asked" | "stopped" |
 
 const MAX_TURNS = 12;
 const MAX_MS = 110_000; // under the suite's 120 s and the person's patience
-const SETTLE_MS = 450;
+// Act or wait (freefall's settle.py, local judge): after acting, poll the window until it is still — the same
+// list for QUIET_MS, no busy / progress indicator — at most REACT_MS for a first reaction plus EXTRA_MS.
+const QUIET_MS = 300;
+const REACT_MS = 1500;
+const EXTRA_MS = 1000;
+const POLL_MS = 150;
+const BUSY = /^(AXBusyIndicator|AXProgressIndicator)$/;
+const signature = (l: PlannerList) => `${l.app}|${l.window}|${l.elements.length}|${l.elements.slice(0, 60).map((e) => e.name).join("\u0001")}`;
+
+/** Wait until the screen settled after acting (or the bound); returns why it stopped waiting. */
+export async function settle(d: Pick<PlannerDeps, "list" | "stopped">, before: string | null, sleep: (ms: number) => Promise<void>, now = () => Date.now()): Promise<"still" | "bound" | "stopped" | "gone"> {
+  const t0 = now();
+  let last: string | null = null, stableSince = t0, reacted = false;
+  while (now() - t0 < REACT_MS + EXTRA_MS) {
+    if (d.stopped()) return "stopped";
+    const l = await d.list();
+    if (!l) return "gone";
+    const sig = signature(l);
+    const busy = l.elements.some((e) => BUSY.test(e.role));
+    if (before !== null && sig !== before) reacted = true;
+    if (sig !== last) { last = sig; stableSince = now(); }
+    // Still: unchanged for QUIET_MS and nothing loading — once the app reacted, or the reaction window is over.
+    else if (!busy && now() - stableSince >= QUIET_MS && (reacted || before === null || now() - t0 >= REACT_MS)) return "still";
+    await sleep(POLL_MS);
+  }
+  return "bound";
+}
 
 export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerResult> {
   const sleep = d.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
@@ -128,7 +154,10 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       // A turn with nothing done: once more with the rejection in view, then give up to Codex.
       if (history.slice(-3).every((h) => h.includes("rejected")) && turn >= 2) return end("handoff", "规划没有给出能执行的步骤", turn);
     }
-    await sleep(changed ? SETTLE_MS * 2 : SETTLE_MS);
+    if (acted || changed) {
+      const why = await settle(d, signature(list), sleep);
+      if (why !== "still") d.log("planner.settle", { turn, why });
+    }
   }
   return end("limit", "步数到了上限，还没做完", MAX_TURNS);
 }

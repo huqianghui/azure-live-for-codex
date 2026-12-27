@@ -154,7 +154,8 @@ func frame(_ e: AXUIElement) -> CGRect {
   return CGRect(origin: p, size: z)
 }
 
-let ROLES: Set<String> = ["AXButton", "AXRadioButton", "AXCheckBox", "AXLink", "AXMenuButton", "AXPopUpButton", "AXRow", "AXCell", "AXTab", "AXMenuItem", "AXTextField", "AXTextArea", "AXComboBox", "AXSwitch", "AXDisclosureTriangle", "AXImage", "AXStaticText"]
+// Busy and progress indicators too (freefall's settle): the planner sees "loading", and the loop waits for them.
+let ROLES: Set<String> = ["AXBusyIndicator", "AXProgressIndicator", "AXButton", "AXRadioButton", "AXCheckBox", "AXLink", "AXMenuButton", "AXPopUpButton", "AXRow", "AXCell", "AXTab", "AXMenuItem", "AXTextField", "AXTextArea", "AXComboBox", "AXSwitch", "AXDisclosureTriangle", "AXImage", "AXStaticText"]
 let EDITABLE: Set<String> = ["AXTextField", "AXTextArea", "AXComboBox"]
 
 /// What a person would read: title, description, short value, identifier. A row is named by the text inside it.
