@@ -352,6 +352,8 @@ function evalCheck(node, agent, trace) {
 const watcher = new Helper();
 await watcher.send({ op: "watch" });
 async function waitForPerson(label) {
+  // The person said the Mac is free (a background tool can post input events that look like them): run on.
+  if (process.argv.includes("--mac-is-free")) return;
   watcher.events.length = 0;
   await sleep(2500);
   if (!watcher.events.some((e) => e.event === "user")) return;

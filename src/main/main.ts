@@ -1204,7 +1204,7 @@ async function startSkydive(): Promise<void> {
   const effort = resolveSkydiveEffort(state.settings.skydiveEffort, model, state.codex.models);
   log("skydive.model", { model, effort });
   // Desktop taken by another agent: say so in the capsule, and do not open a session for nothing.
-  const st = await lease.status().catch(() => null);
+  const st = await lease.reclaimStale().catch(() => null);
   if (st?.busy) return void (await skydive.start(model, effort));
   // Like Codex: voice on, the whole desktop shared, while the executor warms up in parallel.
   uiCommand({ type: "startVoice", shareDesktop: true });

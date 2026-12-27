@@ -152,3 +152,25 @@ describe("Skydive thread working directory", () => {
     expect(skydiveCwd(null, () => true, "/Users/me")).toBe("/Users/me");
   });
 });
+
+describe("desktop lease: our own stale lease is released, another agent's is not", () => {
+  const runner = (owner: string) => {
+    const calls: string[][] = [];
+    let busy = true;
+    return { calls, r: { run: async (args: string[]) => { calls.push(args); if (args[0] === "native-end") busy = false; return JSON.stringify(args[0] === "status" ? { busy, owner, lease: "abcdef0123456789abcd" } : { lease: "feedfacefeedface0000" }); } } };
+  };
+  it("a dead azure-live-skydive pid", async () => {
+    const t = runner("azure-live-skydive-4899");
+    const st = await new DesktopLease(t.r, "azure-live-skydive-1").reclaimStale(() => false);
+    expect(t.calls).toContainEqual(["native-end", "--lease", "abcdef0123456789abcd"]);
+    expect(st.busy).toBe(false);
+  });
+  it("another agent, or ours still alive", async () => {
+    for (const [owner, alive] of [["jev-agent", false], ["azure-live-skydive-4899", true]] as const) {
+      const t = runner(owner);
+      const st = await new DesktopLease(t.r, "azure-live-skydive-1").reclaimStale(() => alive);
+      expect(t.calls.some((c) => c[0] === "native-end")).toBe(false);
+      expect(st.busy).toBe(true);
+    }
+  });
+});

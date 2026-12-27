@@ -46,6 +46,12 @@ export function parseLeaseOutput(out: string): { busy?: boolean; owner?: string 
   }
 }
 
+/** The process is alive (kill 0 succeeds, or it exists but is not ours). */
+export function pidAlive(pid: number, kill: (pid: number, sig: 0) => void = (p, sg) => process.kill(p, sg)): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; }
+}
+
 export class DesktopLease {
   private held: string | null = null;
 
@@ -64,11 +70,25 @@ export class DesktopLease {
     return { available: true, busy: Boolean(p.busy), owner: p.owner ?? null, lease: p.lease ?? null };
   }
 
+  /** Our own lease left by an app process that is gone (quit or replaced while Skydive was on) is released: every
+   *  request went to Codex as "desktop busy (azure-live-skydive-4899)" after a reinstall (2026-12-27). Another
+   *  agent's lease is never touched. Returns the status after. */
+  async reclaimStale(alive: (pid: number) => boolean = pidAlive): Promise<LeaseStatus> {
+    const st = await this.status();
+    if (!this.runner) return st;
+    const ours = /^azure-live-skydive-(\d+)$/.exec(st.owner ?? "");
+    if (st.busy && ours && st.lease && Number(ours[1]) !== process.pid && !alive(Number(ours[1]))) {
+      await this.runner.run(["native-end", "--lease", st.lease]).catch(() => undefined);
+      return this.status();
+    }
+    return st;
+  }
+
   /** Take the desktop for the session. Throws with the holder's name when someone else has it. */
   async acquire(): Promise<string | null> {
     if (!this.runner) return null;
     if (this.held) return this.held;
-    const st = await this.status();
+    const st = await this.reclaimStale();
     if (st.busy && st.lease !== this.held) throw new Error(`桌面正被其他任务占用（${st.owner ?? "未知"}），等它结束后再开始 Skydive。`);
     const out = await this.runner.run(["native-begin", "--owner", this.owner]);
     const p = parseLeaseOutput(out);
