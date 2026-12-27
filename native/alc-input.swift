@@ -347,6 +347,18 @@ func fitWindow(_ w: AXUIElement) -> [String: Any]? {
 
 extension CGRect { var area: CGFloat { isNull ? 0 : width * height } }
 
+/// The window the list was read from: a key that presses what has focus checks it is still the one in front.
+var cacheWindow: (title: String, subrole: String) = ("", "")
+
+/// freefall's dialog race: a dialog that opened after the list was read takes Return / Space as a press of its
+/// default button ("Delete 3 items?"). The key is refused; the planner reads the dialog next turn.
+func dialogOpenedSinceList() -> Bool {
+  guard let w = attr(AXUIElementCreateApplication(cachePid), "AXFocusedWindow").map({ $0 as! AXUIElement }) else { return false }
+  let sub = str(w, "AXSubrole"), title = str(w, "AXTitle")
+  let isDialog = sub == "AXDialog" || sub == "AXSystemDialog" || str(w, "AXRole") == "AXSheet" || kids(w).contains { str($0, "AXRole") == "AXSheet" }
+  return isDialog && (title != cacheWindow.title || sub != cacheWindow.subrole)
+}
+
 var electronAsked = Set<pid_t>()
 func isElectron(_ app: NSRunningApplication) -> Bool {
   guard let url = app.bundleURL else { return false }
@@ -420,6 +432,7 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0) -> 
     r.items = Array((on + off).prefix(MAX_ITEMS))
   }
   cache = [:]; cachePid = app.processIdentifier; lastEditable = nil
+  cacheWindow = (title: str(w, "AXTitle"), subrole: str(w, "AXSubrole"))
   for (n, role, e) in r.items { cache[n] = (e, role) }
   let elements: [[String: Any]] = r.items.map { (n, role, e) in
     let f = frame(e)
@@ -1040,6 +1053,7 @@ func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t, verify: Bool = 
       if let t = st["type"] as? String { return insertText(t, replace: (st["replace"] as? Bool) ?? false) }
       if let k = st["key"] as? String {
         let mods = (st["mods"] as? [String]) ?? []
+        if mods.isEmpty && (k == "return" || k == "space") && dialogOpenedSinceList() { lastError = "a dialog opened since the list was read"; return false }
         if mods.isEmpty && k == "return" { return pressReturn() }
         return sendKey(k, mods)
       }

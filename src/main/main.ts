@@ -262,7 +262,7 @@ executor.onEvent((ev) => {
 async function stopEverything(source: string): Promise<void> {
   log("skydive.emergencyStop", { source });
   await emergencyStop({
-    stopSteps: () => { plannerStop = true; executor.post({ op: "stopnow" }); },
+    stopSteps: () => { plannerStop = true; plannerQueue.length = 0; executor.post({ op: "stopnow" }); },
     cancelConfirm: () => clearConfirm("emergency stop"),
     interruptSpeech: () => uiCommand({ type: "interrupt" }),
     cancelTask: async () => {
@@ -784,6 +784,8 @@ function showGuide(steps: Step[], list: AxList): void {
 // ---- the planner loop (freefall's design; src/main/planner) -------------------------------------------------
 let plannerStop = false;
 let plannerRunning = false;
+/** Requests that came while the planner worked, in order. */
+const plannerQueue: string[] = [];
 const plannerStream = () => azureStream(codexCfg!.baseUrl!, apiKey!, () => state.settings.skydivePlannerModel || "gpt-6.1-terra");
 
 /** Ask on the capsule and wait (30 s → no), the way a confirmation for steps does. */
@@ -927,6 +929,11 @@ async function plannerAct(text: string): Promise<boolean | string> {
     return handToCodex(text);
   } finally {
     plannerRunning = false;
+    // The next queued request, unless Skydive was stopped meanwhile.
+    if (plannerQueue.length && skydive.state.active && !plannerStop) {
+      const next = plannerQueue.shift()!;
+      setTimeout(() => void plannerAct(next).then(() => settleSkydive()), 300);
+    } else if (plannerStop) plannerQueue.length = 0;
   }
 }
 
@@ -997,12 +1004,20 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
   if (state.settings.skydivePlanner && hop === 0 && skydive.state.active && executorTrusted && modeRules(actMode()).acts && codexCfg?.baseUrl && apiKey) {
     prepared?.session.close(); prepared = null;
     if (input === "voice") answered = [];
-    // A new request while one still runs: the newest wins (the old one is stopped first, never left half-alive).
+    // A new request while one still runs (freefall's queue): "取消 / 停" stops it and drops the queue; anything else
+    // waits its turn and runs when the current one is done.
     if (plannerRunning) {
-      plannerStop = true;
-      executor.post({ op: "stopnow" });
-      for (let i = 0; i < 30 && plannerRunning; i++) await new Promise((r) => setTimeout(r, 100));
-      log("skydive.planner.replaced", { stillRunning: plannerRunning });
+      if (confirmAnswer(text) === "no" || /^(停|停下|停止|别做了|stop)/i.test(text.trim())) {
+        plannerStop = true; plannerQueue.length = 0;
+        executor.post({ op: "stopnow" });
+        bridge.note("已停止，排队的请求也已取消");
+        return true;
+      }
+      plannerQueue.push(text);
+      log("skydive.planner.queued", { waiting: plannerQueue.length });
+      bridge.note(`排队中（第 ${plannerQueue.length} 个）：${text.slice(0, 80)}`);
+      bridge.instruct("用户又提了一个请求，已经排在当前任务后面，做完当前这个就接着做。用一句很短的话告诉用户。不要播报这条说明。");
+      return true;
     }
     return plannerAct(text);
   }
