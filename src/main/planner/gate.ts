@@ -56,6 +56,11 @@ export function judge(c: Command, el: AxElement | undefined, ctx: { focused?: Ax
   // Typed text with a line break presses Return mid-text, which can send (freefall: always asks).
   if ((c.verb === "type" || c.verb === "el_type") && hasLineBreak(String(c.args.text ?? ""))) return { kind: "confirm", why: "typed text with a line break (it presses Return, which can send)" };
   if (c.verb === "open" && /^mailto:/i.test(String(c.args.text ?? ""))) return { kind: "allow" }; // a draft only
+  // A menu command named like a risky action (Delete, Move to Trash, Send, Quit, Close, Empty Trash) asks.
+  if (c.verb === "menu") {
+    const last = String(c.args.path ?? "").split(">").pop()!.trim();
+    if ((RISKY.test(last) || /^(quit|close|empty trash|退出|关闭|清倒废纸篓)/i.test(last)) && !BACKS_OUT.test(last)) return { kind: "confirm", why: `menu ${c.args.path}` };
+  }
   return { kind: "allow" };
 }
 

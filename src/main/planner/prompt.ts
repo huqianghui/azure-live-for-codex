@@ -24,6 +24,7 @@ open "https://example.com" or open "mailto:user@example.com?subject=Hi" (a draft
 say "short reply"         (spoken to the user, keep it brief, in the user's language)
 task add "..." | task done ID   (the user's own task list — "my task list", "add X to my list"; shown below as Tasks:)
 note "text"               (remember something for later turns)
+menu "View > Show Path Bar"   (run the app's own menu command, its path exactly as listed under Menu commands)
 handoff "reason"          (the task needs files, the terminal, several apps or long work: Codex takes it over)
 done "summary"            (the whole task is complete; for a question, the answer itself)
 
@@ -102,7 +103,7 @@ export function elementTable(els: AxElement[], shot: Shot | null, table: string,
 }
 
 /** The user turn: the task, what happened so far, the app's skill / the person's notes, the element table. */
-export function turnText(p: { task: string; app: string; window: string; document?: string; history: string[]; notes: string[]; skill: string; table: string[]; turn: number; now?: Date; tasks?: { id: number; title: string; done: boolean }[]; texts?: string[]; shot?: boolean }): string {
+export function turnText(p: { task: string; app: string; window: string; document?: string; history: string[]; notes: string[]; skill: string; table: string[]; turn: number; now?: Date; tasks?: { id: number; title: string; done: boolean }[]; texts?: string[]; shot?: boolean; menus?: { path: string; shortcut?: string }[] }): string {
   const now = p.now ?? new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][now.getDay()]} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
@@ -115,6 +116,7 @@ export function turnText(p: { task: string; app: string; window: string; documen
     p.notes.length ? `The user's notes for this app: ${p.notes.join("; ")}` : "",
     p.history.length ? `Done so far (turn ${p.turn - 1}):\n${p.history.slice(-24).join("\n")}` : "",
     p.table.length ? `Elements (#N):\n${p.table.join("\n")}` : "Elements: none listed this turn (use coordinates or keys).",
+    p.menus && p.menus.length ? `Menu commands (menu "…"; shortcut in brackets):\n${p.menus.slice(0, 260).map((m) => m.shortcut ? `${m.path} [${m.shortcut}]` : m.path).join("\n").slice(0, 9000)}` : "",
     p.texts && p.texts.length ? `Text on screen${p.shot === false ? " (no screenshot this turn: the window is not visible, read it here)" : ""}:\n${p.texts.slice(0, 60).map((t) => quote(t.slice(0, 160))).join("\n")}` : "",
   ].filter(Boolean).join("\n\n");
 }

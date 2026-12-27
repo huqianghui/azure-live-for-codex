@@ -9,9 +9,9 @@ import type { Stream, Usage } from "./model";
 import { elementTable, systemPrompt, turnText, type ActMode, type AxElement, type Shot } from "./prompt";
 
 /** One step for the helper (the app's Step type). */
-export type HelperStep = { press: string } | { type: string; replace?: boolean } | { key: string; mods?: string[] } | { scroll: "up" | "down" | "left" | "right"; amount?: number };
+export type HelperStep = { press: string } | { type: string; replace?: boolean } | { key: string; mods?: string[] } | { scroll: "up" | "down" | "left" | "right"; amount?: number } | { menu: string };
 
-export interface PlannerList { app: string; pid: number; window: string; document?: string; elements: AxElement[]; focused?: AxElement; focusedEditable?: boolean; texts?: { text: string; x: number; y: number }[] }
+export interface PlannerList { app: string; pid: number; window: string; document?: string; elements: AxElement[]; focused?: AxElement; focusedEditable?: boolean; texts?: { text: string; x: number; y: number }[]; menus?: { path: string; shortcut?: string }[] }
 export interface PlannerDeps {
   mode: () => ActMode;
   list: () => Promise<PlannerList | null>;
@@ -91,7 +91,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
     if (!list) return end("failed", "读不到当前应用", turn - 1);
     const shot = await d.shot(list.pid).catch(() => null);
     const table = elementTable(list.elements, shot, `t${turn}`);
-    const text = turnText({ task, app: list.app, window: list.window, document: list.document, history, notes: d.notes(list.app), skill: d.skill(list.app), table: table.lines, turn, tasks: d.tasks?.list(), texts: (list.texts ?? []).map((t) => t.text), shot: Boolean(shot) })
+    const text = turnText({ task, app: list.app, window: list.window, document: list.document, history, notes: d.notes(list.app), skill: d.skill(list.app), table: table.lines, turn, tasks: d.tasks?.list(), texts: (list.texts ?? []).map((t) => t.text), shot: Boolean(shot), menus: list.menus })
       + (verifyDone ? "\n\nYou wrote done after acting last turn: check this screenshot. If the task is complete, write done again; otherwise go on." : "");
     // Lines as they complete: our own `script {…}` and `handoff "…"` first, everything else in freefall's grammar.
     const queue: Parsed[] = [];
@@ -103,6 +103,8 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
     const takeLine = (line: string) => {
       const sm = /^\s*script\s+(\{.*\})\s*$/.exec(line);
       if (sm) { queue.push({ verb: "script", args: { json: sm[1]! }, raw: line.trim(), index: index++, source: null }); return; }
+      const mm = /^\s*menu\s+"([^"]+)"\s*$/i.exec(line);
+      if (mm) { queue.push({ verb: "menu", args: { path: mm[1]! }, raw: line.trim(), index: index++, source: null }); return; }
       const hm = /^\s*handoff\s+"([^"]*)"/i.exec(line);
       if (hm) { if (handoffReason === null) handoffReason = hm[1] ?? ""; queue.push({ verb: "handoff", args: { text: hm[1] ?? "" }, raw: line.trim(), index: index++, source: null }); return; }
       const p = parseLine(line, shot?.w ?? null, shot?.h ?? null, index, table.elements);
@@ -219,6 +221,12 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
     case "wait": await ctx.sleep(Math.min(Number(c.args.ms), 10_000)); return { ok: true, note: "ok" };
     case "say": d.say(String(c.args.text)); return { ok: true, note: "said", final: { status: "asked", text: String(c.args.text) } };
     case "note": return { ok: true, note: "noted" };
+    // `menu "View > Show Path Bar"`: the app's own menu command by its path (no pointer, works behind other windows).
+    case "menu": {
+      const path = String(c.args.path);
+      if (list.menus && list.menus.length && !list.menus.some((m) => m.path === path)) return { ok: false, note: `no menu command "${path}" (use one listed under Menu commands)`, stop: false };
+      return helper([{ menu: path }], /\.\.\.|…$/.test(path));
+    }
     case "handoff": return { ok: true, note: "handed off", final: { status: "handoff", text: String(c.args.text) } };
     case "script": {
       if (!d.script) return { ok: false, note: "script actions are not available here", stop: false };

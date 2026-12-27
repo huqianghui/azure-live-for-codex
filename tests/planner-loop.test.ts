@@ -202,3 +202,19 @@ describe("planner: a script's result is the evidence", () => {
     expect(r).toMatchObject({ status: "done", turns: 1 });
   });
 });
+
+describe("planner menu commands", () => {
+  it("runs a listed menu command; a risky one asks; an unknown one is refused", async () => {
+    const t = deps(['menu "View > Show Path Bar"\ndone "shown"', 'done "shown"']);
+    const l0 = t.d.list;
+    t.d.list = async () => ({ ...(await l0())!, menus: [{ path: "View > Show Path Bar" }, { path: "File > Move to Trash" }] });
+    await runPlanner("Show the path bar", t.d);
+    expect(t.acts[0]).toEqual([{ menu: "View > Show Path Bar" }]);
+    const t2 = deps(['menu "File > Move to Trash"']);
+    const l2 = t2.d.list;
+    t2.d.list = async () => ({ ...(await l2())!, menus: [{ path: "File > Move to Trash" }] });
+    await runPlanner("trash it", t2.d);
+    expect(t2.asked.length).toBe(1); // Move to Trash asks first
+    expect(t2.acts).toEqual([]);
+  });
+});

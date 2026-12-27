@@ -866,7 +866,8 @@ function plannerDeps(): PlannerDeps {
       if (!axList) return null;
       // The window's text too (labels, values), for questions and for windows without a usable screenshot.
       const t = await executor.send({ op: "axlist", pid: axList.pid, texts: true }, 8000).catch(() => null);
-      return { app: axList.app, pid: axList.pid, window: axList.window, document: axList.document, elements: axList.elements as any, focusedEditable: axList.focusedEditable, texts: Array.isArray(t?.texts) ? t!.texts : [] };
+      await loadMenus(axList.pid);
+      return { app: axList.app, pid: axList.pid, window: axList.window, document: axList.document, elements: axList.elements as any, focusedEditable: axList.focusedEditable, texts: Array.isArray(t?.texts) ? t!.texts : [], menus: menusByPid.get(axList.pid) ?? [] };
     },
     shot: async (pid) => {
       // A password manager's window never goes to a model (the masks for shared frames, src/shared/masks.ts).
