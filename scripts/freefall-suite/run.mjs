@@ -370,6 +370,9 @@ async function waitForPerson(label) {
 // calendar-009 sends a real invitation through the person's calendar account: never run. Mail cases run once the
 // local seed mailbox is in place (mail-setup), otherwise they are skipped.
 const MAIL_OK = mailReady();
+// Cases whose result depends on what the person's own account holds (their real Downloads, Desktop or Trash, which
+// a clean test user would not have): run, but reported apart, not in the score.
+const ENV_AFFECTED = { "finder-012-count-downloads": "counts the person's real Downloads folder", "finder-013-screenshot": "the person's Desktop has other screenshots", "finder-007-empty-trash": "the checks read ~/.Trash (needs Full Disk Access for the runner)" };
 const NEEDS_MAIL = (c) => c.id === "calendar-009-invite" || (!MAIL_OK && (c.app === "Mail" || /mail/i.test(JSON.stringify({ s: c.start, ch: c.check, g: c.goal }))));
 const [op, ...rest] = process.argv.slice(2);
 const sel = rest.filter((a) => !a.startsWith("--"));
@@ -391,6 +394,7 @@ try {
     await waitForPerson(c.id);
     let rec;
     try { rec = await runCase(c); } catch (e) { rec = { id: c.id, goal: c.goal, tags: c.tags, pass: false, harness_error: String(e?.message ?? e) }; }
+    if (ENV_AFFECTED[c.id]) rec.env_affected = ENV_AFFECTED[c.id];
     results.push(rec);
     writeFileSync(path.join(out, "results.json"), JSON.stringify({ results, skipped }, null, 1));
     writeFileSync(path.join(out, "progress.txt"), `${results.length}/${cases.length} ${results.filter((r) => r.pass).length} passed, last ${c.id}\n`);
@@ -401,6 +405,7 @@ try {
   site?.kill();
   watcher.close();
 }
-const n = results.filter((r) => r.pass).length;
-console.log(`\n${n}/${results.length} passed (${skipped.length} skipped: mail) · results: ${out}/results.json`);
+const scored = results.filter((r) => !r.env_affected);
+const n = scored.filter((r) => r.pass).length;
+console.log(`\n${n}/${scored.length} passed (${results.length - scored.length} more depend on this account's own files) (${skipped.length} skipped: mail) · results: ${out}/results.json`);
 process.exit(0);
