@@ -202,8 +202,12 @@ export class DelegationBridge {
     }
   }
 
+  /** Wall-clock time of the voice's last words, to place an outcome line before a reply still being spoken. */
+  private assistantAt = 0;
+
   private appendTranscript(role: "user" | "assistant", text: string, startMs: number, endMs: number): void {
     if (!text) return;
+    if (role === "assistant") this.assistantAt = Date.now();
     const last = [...this.transcript].reverse().find((e) => e.role === role);
     const lastAny = this.transcript[this.transcript.length - 1];
     if (last && lastAny === last && startMs - last.endMs < this.opts.mergeGapMs) {
@@ -229,7 +233,12 @@ export class DelegationBridge {
   /** A key outcome in the conversation itself (asked, confirmed, cancelled and by whom, done, handed off): the
    *  capsule's answer was invisible in the chat, so a late "确定" looked like it went nowhere (2026-12-27). */
   note(text: string): void {
-    this.addSystem(text);
+    // Before the reply being spoken right now, not in the middle of it: the voice's sentence was cut in two by an
+    // outcome line (2026-12-27).
+    const last = this.transcript[this.transcript.length - 1];
+    if (last && last.role === "assistant" && Date.now() - this.assistantAt < 2000) {
+      this.transcript.splice(this.transcript.length - 1, 0, { id: ++this.entrySeq, role: "system", text, startMs: last.startMs, endMs: last.startMs });
+    } else this.addSystem(text);
     this.deps.onChange();
   }
 

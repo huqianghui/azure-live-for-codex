@@ -527,7 +527,12 @@ async function answerConfirm(yes: boolean, source: string): Promise<boolean | st
   const p = pendingConfirm;
   if (!p) return false;
   clearConfirm(yes ? `yes (${source})` : `no (${source})`);
-  if (p.kind === "planner") { p.resolve(yes); if (yes) skydive.acting("已确认，接着做"); return true; }
+  if (p.kind === "planner") {
+    p.resolve(yes);
+    if (yes) skydive.acting("已确认，接着做");
+    else { skydive.acting("已取消，没有执行"); skydive.settle(); }
+    return true;
+  }
   if (!yes) {
     skydive.acting("已取消");
     skydive.settle();
@@ -913,11 +918,12 @@ async function plannerAct(text: string): Promise<boolean | string> {
     const usd = costUsd(state.settings.skydivePlannerModel || "gpt-6.1-terra", r.usage);
     log("skydive.planner", { status: r.status, turns: r.turns, ms: r.ms, lines: r.lines, input: r.usage.input, output: r.usage.output, cached: r.usage.cached, usd });
     const spent = usd === null ? "" : ` · 约 $${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(3)}`;
-    bridge.note(r.status === "done" ? `已完成：${r.text.slice(0, 200)}（${Math.round(r.ms / 100) / 10} 秒${spent}）`
+    const outcome = (r.status === "done" ? `已完成：${r.text.slice(0, 200)}（${Math.round(r.ms / 100) / 10} 秒${spent}）`
       : r.status === "handoff" ? `交给 Codex：${r.text.slice(0, 120)}`
       : r.status === "stopped" ? "已停止"
-      : r.status === "asked" ? `需要你：${r.text.slice(0, 160)}`
+      : r.status === "asked" ? (r.text.startsWith("已取消") ? "" : `需要你：${r.text.slice(0, 160)}`)
       : `没做完，交给 Codex：${r.text.slice(0, 120)}`);
+    if (outcome) bridge.note(outcome);
     if (r.status === "done") {
       skydive.acting(r.text.slice(0, 80) || "已完成");
       bridge.instruct(`应用已经替用户做完了：${r.text}。用一两句话告诉用户结果（是问题就直接说答案），时间、日期、数字、名字照原样说（例如 15:00 就说 15:00）。不要播报这条说明。`);
@@ -1611,7 +1617,10 @@ async function startCodex(): Promise<void> {
         const ok = warmupSucceeded(params.turn?.status === "completed", skydiveWarmText);
         log("skydive.warmup", { ok, text: skydiveWarmText.slice(0, 200) });
         // Silent acting does not need Codex: a failed warm-up only costs the Codex path.
-        if (!ok && skydiveRoute("voice").chooser === "realtime") skydive.degraded("Codex 的电脑操作工具没有就绪；界面上的简单操作仍可直接完成");
+        // The warm-up ends while the planner already works on the first request: its "ready" must not replace
+        // "在做…" on the capsule (it did, 2026-12-27); only a failure is worth saying then.
+        if (plannerRunning && ok) { /* the planner's own status stands */ }
+        else if (!ok && skydiveRoute("voice").chooser === "realtime") skydive.degraded("Codex 的电脑操作工具没有就绪；界面上的简单操作仍可直接完成");
         else skydive.turnCompleted(ok, ok ? undefined : `电脑操作工具没有就绪：${skydiveWarmText.slice(0, 80) || params.turn?.status}`);
         skydiveWarmText = "";
       }
