@@ -15,6 +15,7 @@ export type AppleAction =
   | { do: "notes.read"; title: string }
   | { do: "file.tail"; path: string; lines?: number }
   | { do: "screenshot.folder"; path: string }
+  | { do: "finder.list"; path: string }
   | { do: "mail.flag"; subject: string; flagged?: boolean }
   | { do: "mail.read"; subject: string; read?: boolean }
   | { do: "mail.move"; subject: string; mailbox: string }
@@ -34,6 +35,7 @@ script {"do":"calendar.find","title":"…"}                                  (li
 script {"do":"notes.add","title":"…","body":"…"}   script {"do":"notes.rename","title":"…","to":"…"}   script {"do":"notes.append","title":"…","text":"…"}
 script {"do":"notes.find","text":"tea"}   script {"do":"notes.read","title":"…"}   (read-only: titles that mention it / a note's text)
 script {"do":"file.tail","path":"~/Documents/report.txt","lines":5}      (read-only: a file's last lines, to see whether another program finished it)
+script {"do":"finder.list","path":"~/Downloads"}                         (read-only: a folder's files, folders end with /; e.g. find the photos, then finder.move each)
 script {"do":"screenshot.folder","path":"~/Documents"}                   (where screenshots are saved; the folder must exist)
 script {"do":"mail.flag","subject":"…"}   script {"do":"mail.read","subject":"…","read":true}   script {"do":"mail.move","subject":"…","mailbox":"Receipts"}
 script {"do":"mail.reply","subject":"Lunch","text":"Friday works"}       (a reply draft, saved and open in its window, NOT sent; "all":true replies to all)
@@ -134,6 +136,12 @@ export function scriptFor(a: AppleAction, home = "/Users/me"): { lines: string[]
       const miss = need("title", a.title);
       if (miss) return { error: miss };
       return { lines: ['tell application "Notes"', ...liveNotes(`name is ${asStr(a.title)}`), "if ns is {} then", ...liveNotes(`name contains ${asStr(a.title)}`), "end if", 'if ns is {} then error "no note named " & ' + asStr(a.title), "return plaintext of item 1 of ns", "end tell"] };
+    }
+    case "finder.list": {
+      const p = homePath(a.path, home);
+      if (!p) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
+      // Names, folders end with /, at most 200; hidden files left out. Lines joined with linefeed (do shell script gives CR).
+      return { lines: [`set r to do shell script "ls -1p " & quoted form of ${asStr(p)} & " | head -200"`, "set AppleScript's text item delimiters to return", "set ps to text items of r", "set AppleScript's text item delimiters to linefeed", "return ps as text"] };
     }
     case "screenshot.folder": {
       const p = homePath(a.path, home);

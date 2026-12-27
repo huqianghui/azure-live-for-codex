@@ -87,9 +87,12 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     if (d.stopped()) return end("stopped", "", turn - 1);
     if (Date.now() - t0 > MAX_MS) return end("limit", "时间到了，还没做完", turn - 1);
+    const tList = Date.now();
     const list = await d.list();
     if (!list) return end("failed", "读不到当前应用", turn - 1);
+    const tShot = Date.now();
     const shot = await d.shot(list.pid).catch(() => null);
+    const clocks = { listMs: tShot - tList, shotMs: Date.now() - tShot }; // where a slow turn's time goes, before the model
     const table = elementTable(list.elements, shot, `t${turn}`);
     const text = turnText({ task, app: list.app, window: list.window, document: list.document, history, notes: d.notes(list.app), skill: d.skill(list.app), table: table.lines, turn, tasks: d.tasks?.list(), texts: (list.texts ?? []).map((t) => t.text), shot: Boolean(shot), menus: list.menus })
       + (verifyDone ? "\n\nYou wrote done after acting last turn: check this screenshot. If the task is complete, write done again; otherwise go on." : "");
@@ -117,7 +120,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       wake?.();
     };
     const call = d.stream({ system: systemPrompt(d.mode()), text, image: shot?.jpeg ?? null }, onDelta, ctrl.signal)
-      .then((r) => { if (r.usage) { usage.input += r.usage.input; usage.output += r.usage.output; usage.cached += r.usage.cached; } d.log("planner.turn", { turn, firstMs: r.firstMs, ms: r.ms, elements: table.lines.length, shot: Boolean(shot), input: r.usage?.input, output: r.usage?.output }); })
+      .then((r) => { if (r.usage) { usage.input += r.usage.input; usage.output += r.usage.output; usage.cached += r.usage.cached; } d.log("planner.turn", { turn, ...clocks, firstMs: r.firstMs, ms: r.ms, elements: table.lines.length, shot: Boolean(shot), input: r.usage?.input, output: r.usage?.output }); })
       .catch((e) => { if (!ctrl.signal.aborted) throw e; })
       .finally(() => { if (pending.trim()) takeLine(pending); pending = ""; streamDone = true; wake?.(); });
 
