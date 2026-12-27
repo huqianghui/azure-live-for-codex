@@ -91,3 +91,34 @@ the screenshot. Cost per case: to be computed from the logged usage and Azure's 
 Found by the run and fixed: freefall's calendar checks fail on macOS 27 (`calendars whose name is` and `start date of
 e` need `get`); a utility's 1×1 status dialog was taken as the front app; a hung model stream froze the planner and
 every request after it; a still-running Codex task swallowed the next case as a steer.
+
+## Round 3 — build 0.2.5.0 + fixes (2026-12-27), first 34 cases (paused: the owner needed the Mac)
+
+Same 34 cases as round 1:
+
+| | Round 1 | Round 3 |
+|---|---|---|
+| Pass | 11/34 | **25/34** |
+| Calendar | 1/9 | **9/9** (AppleScript actions; freefall's own calendar check fixed for macOS 27) |
+| Editor | 0/10 | 7/10 (2 of the 3 left: the editor's process name in the check — fixed for the next run) |
+| Finder | 10/14 | 8/14 |
+| Task list | 0/1 | 1/1 (our own task list) |
+| Median time of a pass | 51.9 s | **24.5 s** |
+| Went to Codex | 25 | 6 |
+
+Cost, from the usage logged per planner run (35 runs, median 2 turns, 47 % of the input cached):
+
+| | USD per task |
+|---|---|
+| Ours, gpt-6.1-terra ($1 / $0.05 cached / $5 per 1M) | mean **0.0041**, median 0.0033, max 0.021 |
+| The same tokens at gpt-6-luna prices ($0.10 / $0.01 / $0.50) | mean 0.0004 |
+| freefall's published figure (gpt-6-luna + its decider, its own fixture tasks) | ≈ 0.0012 |
+
+The planner costs about 3× freefall's pick per task but stays under half a cent; luna would be cheaper than freefall
+but refused purchases and declared done before looking. The larger cost is GPT-Live itself while Skydive is on
+(≈ $0.07 per minute with video, ≈ $0.035 for a 30-second task) — freefall runs no realtime voice by default. To keep
+the dimensions balanced, the next lever is pausing the Live session while Skydive is idle.
+
+Bugs the run found and fixed: our own desktop lease left by a replaced app process made every request go to Codex;
+an app already running did not come to the front (macOS ignores activate() from a helper); a late "确定" after a
+confirmation had ended got "确定什么？" and the capsule's answers were invisible in the conversation.
