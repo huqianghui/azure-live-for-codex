@@ -296,6 +296,7 @@ function directClickOn(): boolean {
 
 /** Latest accessibility list of the app the user works in (the helper caches the elements for axact). */
 let axList: AxList | null = null;
+let axTexts: { text: string; x: number; y: number }[] = []; // the window's text from the last list read that asked for it (the planner)
 let axTimer: NodeJS.Timeout | null = null;
 let axBusy = false; // a request is being decided/acted on: keep the list the model saw
 let axInFlight = false;
@@ -365,7 +366,7 @@ let axRefreshing: Promise<void> | null = null;
  * Read the accessibility list of the app in use. `fresh`: a typed request needs the list as it is now, so wait
  * for a refresh already running and read again (skipping it once used a list taken while Finder had no window).
  */
-async function refreshAxList(fresh = false): Promise<void> {
+async function refreshAxList(fresh = false, texts = false): Promise<void> {
   if (axRefreshing) {
     await axRefreshing;
     if (!fresh) return;
@@ -375,7 +376,8 @@ async function refreshAxList(fresh = false): Promise<void> {
   axRefreshing = (async () => {
     try {
       const bg = bgTarget;
-      const r = await executor.send({ op: "axlist", skipPid: process.pid, ...(bg ? { prefer: bg.pid, frontWas: bg.frontWas } : {}) }, 8000);
+      const r = await executor.send({ op: "axlist", skipPid: process.pid, ...(texts ? { texts: true } : {}), ...(bg ? { prefer: bg.pid, frontWas: bg.frontWas } : {}) }, 8000);
+      if (texts) axTexts = r.ok && Array.isArray(r.texts) ? (r.texts as { text: string; x: number; y: number }[]) : [];
       if (bg && r.ok && Number(r.pid) !== bg.pid) bgTarget = null; // the user switched apps: the front app is the target again
       // Which app Skydive thinks the user is in, and how it decided: written whenever it changes (a Teams request
       // was once routed with Firefox's list and nothing showed why).
@@ -869,13 +871,13 @@ function plannerDeps(): PlannerDeps {
   return {
     mode: () => (actMode() === "drive" ? "drive" : "background"),
     list: async () => {
-      await refreshAxList(true);
-      for (let i = 0; i < 3 && axList && axList.elements.length === 0; i++) { await new Promise((r) => setTimeout(r, 600)); await refreshAxList(true); }
+      // One walk gives the elements and the window's text (labels, values, for questions and for windows without a
+      // usable screenshot); it was two walks a turn.
+      await refreshAxList(true, true);
+      for (let i = 0; i < 3 && axList && axList.elements.length === 0; i++) { await new Promise((r) => setTimeout(r, 600)); await refreshAxList(true, true); }
       if (!axList) return null;
-      // The window's text too (labels, values), for questions and for windows without a usable screenshot.
-      const t = await executor.send({ op: "axlist", pid: axList.pid, texts: true }, 8000).catch(() => null);
       await loadMenus(axList.pid);
-      return { app: axList.app, pid: axList.pid, window: axList.window, document: axList.document, elements: axList.elements as any, focusedEditable: axList.focusedEditable, texts: Array.isArray(t?.texts) ? t!.texts : [], menus: menusByPid.get(axList.pid) ?? [] };
+      return { app: axList.app, pid: axList.pid, window: axList.window, document: axList.document, elements: axList.elements as any, focusedEditable: axList.focusedEditable, texts: axTexts, menus: menusByPid.get(axList.pid) ?? [] };
     },
     shot: async (pid) => {
       // A password manager's window never goes to a model (the masks for shared frames, src/shared/masks.ts).
@@ -934,7 +936,7 @@ async function plannerAct(text: string): Promise<boolean | string> {
       : `没做完，交给 Codex：${r.text.slice(0, 120)}`);
     if (outcome) bridge.note(outcome);
     if (r.status === "done") {
-      skydive.acting(r.text.slice(0, 80) || "已完成");
+      skydive.acting(r.text.slice(0, 600) || "已完成");
       bridge.instruct(`应用已经替用户做完了：${r.text}。用一两句话告诉用户结果（是问题就直接说答案），时间、日期、数字、名字照原样说（例如 15:00 就说 15:00）。不要播报这条说明。`);
       return true;
     }
@@ -1064,7 +1066,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
       // The answer was on screen (the list's text): say it, instead of the voice model guessing (it said
       // "我查一下日历" and nothing more, 2026-12-26).
       log("skydive.reply", { chars: d.reply.length });
-      skydive.acting(d.reply.slice(0, 80));
+      skydive.acting(d.reply.slice(0, 600));
       bridge.instruct(`用户问：“${text}”。从屏幕上读到的答案是：${d.reply}。用一两句话把答案告诉用户，不要说你看不到。不要播报这条说明。`);
       return true;
     }

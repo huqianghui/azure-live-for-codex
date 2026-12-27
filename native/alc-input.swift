@@ -18,6 +18,7 @@
 // the elements of the last axlist are cached here, so axact does not walk the tree again.
 // macOS requires the Accessibility permission for the app that launched this helper.
 import AppKit
+import ScreenCaptureKit
 import Carbon
 import ApplicationServices
 import Foundation
@@ -380,6 +381,20 @@ func documentPath(_ w: AXUIElement) -> String? {
 /// The target app's front window as a JPEG (the planner's screenshot, freefall's design): `screencapture -l` of that
 /// window only (covered windows are captured as they are, nothing else on screen is), scaled to at most `maxW` px.
 /// Returns the image size and the window's frame in screen points, so a point on the image maps back to the screen.
+func sckWindowImage(_ id: CGWindowID, width: Int, height: Int) -> CGImage? {
+  guard width > 0, height > 0 else { return nil }
+  let sem = DispatchSemaphore(value: 0)
+  var out: CGImage?
+  SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: false) { content, _ in
+    guard let w = content?.windows.first(where: { $0.windowID == id }) else { sem.signal(); return }
+    let cfg = SCStreamConfiguration()
+    cfg.width = width; cfg.height = height; cfg.showsCursor = false
+    SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: w), configuration: cfg) { img, _ in out = img; sem.signal() }
+  }
+  _ = sem.wait(timeout: .now() + 3)
+  return out
+}
+
 func windowShot(_ pid: pid_t, maxW: Int) -> [String: Any] {
   // All windows, not only those on screen: with Stage Manager an app behind is a thumbnail at the side and its window
   // is "off screen", yet screencapture -l still reads its own buffer (the fixture behind Firefox, 2026-12-27).
@@ -396,6 +411,14 @@ func windowShot(_ pid: pid_t, maxW: Int) -> [String: Any] {
         let num = w[kCGWindowNumber as String] as? Int,
         let b = w[kCGWindowBounds as String] as? [String: Any] else { return ["ok": false, "error": "no window"] }
   let frame = CGRect(x: (b["X"] as? Double) ?? 0, y: (b["Y"] as? Double) ?? 0, width: (b["Width"] as? Double) ?? 0, height: (b["Height"] as? Double) ?? 0)
+  // ScreenCaptureKit, in process and already at the size sent: ~0.2 s, where screencapture + PNG decode + redraw
+  // took ~2.8 s a turn. screencapture stays as the fallback.
+  if let cg = sckWindowImage(CGWindowID(num), width: min(maxW, Int(frame.width * 2)), height: Int(Double(min(maxW, Int(frame.width * 2))) * frame.height / max(1, frame.width))) {
+    let bmp = NSBitmapImageRep(cgImage: cg)
+    if let jpg = bmp.representation(using: .jpeg, properties: [.compressionFactor: 0.72]) {
+      return ["ok": true, "w": cg.width, "h": cg.height, "x": Int(frame.minX), "y": Int(frame.minY), "sw": Int(frame.width), "sh": Int(frame.height), "jpeg": jpg.base64EncodedString(), "via": "sck"]
+    }
+  }
   let file = NSTemporaryDirectory() + "alc-shot-\(getpid())-\(num).png"
   let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-o", "-l", String(num), file]
   do { try p.run() } catch { return ["ok": false, "error": "screencapture: \(error)"] }
