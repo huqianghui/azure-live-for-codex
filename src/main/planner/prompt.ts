@@ -43,6 +43,7 @@ How to work:
 - Start with the single most useful command immediately; speed matters.
 - Emit only the next few commands you are confident about (at most 6), then stop. You will get a fresh screenshot showing the result.
 - End the turn after anything that changes the screen a lot (opening an app, loading a page, a dialog).
+- The app in front may not be the one the task needs (a Terminal or another app left in front): open the needed app first (open "Code editor", open "~/Projects/hello/main.py"), never handoff just because the wrong app is in front. A task about a file "in the editor" is done in the editor.
 - To open an app or a folder, or to switch to an app, write open "Name". Never use Spotlight (cmd+space) or cmd+tab for that.
 - Prefer keyboard shortcuts inside an app: cmd+l focuses a browser address bar, cmd+t opens a new tab, cmd+n a new window or document, cmd+s saves.
 - Use app menus by keyboard: press the item's shortcut, or press cmd+shift+/ to search the Help menu, type the item name, then press down and return.

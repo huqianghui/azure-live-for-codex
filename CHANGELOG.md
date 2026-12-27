@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.6.0 (2026-12-27)
+
+Reruns on freefall's 100-case suite (docs/FREEFALL-COMPARISON.md): 92 of 96 scored cases pass; a full round 5 is pending.
+
+### Added
+- App actions: `mail.reply` (a reply draft, saved and open, never sent), `finder.copy`, `screenshot.folder`, and
+  read-only `notes.find`, `notes.read`, `file.tail`, `finder.list`.
+- The planner checks a stated condition before acting ("once the file ends with DONE") and waits while it is not
+  true; a numbered list stops at the step that failed and says which steps were not done.
+- Web links open in the browser in front; Safari "back" when the page before is in another tab.
+- Per-turn timings in the log (list, screenshot, first token, model).
+
+### Changed
+- Screenshots through ScreenCaptureKit: 2.8 s → 0.15 s a turn. One accessibility walk gives the elements and the
+  window's text (it was two): 5.4 s → 2.8 s. The walk stops after 2.5 s and one busy app holds the helper at most 3 s
+  (a Finder "Recents" window took 25 s and made the next menu command time out).
+- The planner's full answer reaches the capsule (it was cut at 80 characters).
+
+### Fixed
+- Notes actions skip "Recently Deleted" (deleted copies matched first).
+- Suite runner: freefall's note checks count notes outside "Recently Deleted"; the suite's own deleted notes are
+  purged (the owner's are not touched); each case starts in light mode (dark mode from settings-002 stayed on).
+
 ## 0.2.5.0 (2026-12-27)
 
 The planner loop, after freefall (MIT, github.com/walidboulanouar/freefall): measured on freefall's own 100-case

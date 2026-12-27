@@ -219,7 +219,10 @@ const bridge = new DelegationBridge({
     const skill = skillFor(app);
     // Which app, window and file the user is looking at: "the README", "config.json", "this page" mean that one.
     const where = axList && app ? `用户此刻在「${axList.app}」${axList.window ? `，窗口「${axList.window.slice(0, 120)}」` : ""}${axList.document ? `，打开的文件是 ${axList.document}` : ""}。说的“这个文件 / 这页 / 它”指的就是这里。` : "";
-    return skydive.stepPrompt(request) + (where ? `\n${where}` : "") + (line ? `\n${line}` : "") + (skill ? `\n这个应用的用法：${skill}` : "");
+    // Files are read and edited with Codex's own file and shell tools, never by typing into Terminal through computer
+    // use (the system refuses Terminal, and 7 editor cases failed so when Terminal happened to be in front, round 5).
+    const files = "改文件、建文件、读文件：直接用你自己的文件和命令行工具做（路径以 ~/ 开头的就在用户主目录），不要用 Computer Use 去操作终端（Terminal）。";
+    return skydive.stepPrompt(request) + `\n${files}` + (where ? `\n${where}` : "") + (line ? `\n${line}` : "") + (skill ? `\n这个应用的用法：${skill}` : "");
   },
   // Silent acting answers within ~1 s of the settled utterance; GPT-Live pointing needs ~2 s to speak.
   autoRouteDelayMs: () => (skydiveRoute("voice").chooser === "realtime" ? 0 : directClickOn() ? 3200 : 700),
