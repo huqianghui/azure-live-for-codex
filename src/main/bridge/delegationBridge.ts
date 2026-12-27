@@ -226,6 +226,13 @@ export class DelegationBridge {
     this.transcript.push({ id: ++this.entrySeq, role: "system", text, startMs: t, endMs: t });
   }
 
+  /** A key outcome in the conversation itself (asked, confirmed, cancelled and by whom, done, handed off): the
+   *  capsule's answer was invisible in the chat, so a late "确定" looked like it went nowhere (2026-12-27). */
+  note(text: string): void {
+    this.addSystem(text);
+    this.deps.onChange();
+  }
+
   private send(ev: Record<string, unknown>): void {
     if (!this.sessionId) return;
     this.deps.sendLive({ event_id: `alc_${++this.eventSeq}`, ...ev });

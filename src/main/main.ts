@@ -472,12 +472,24 @@ type Pending =
   | { kind: "planner"; text: string; timer: NodeJS.Timeout; resolve: (yes: boolean) => void };
 let pendingConfirm: Pending | null = null;
 
+const SOURCE_ZH: Record<string, string> = { capsule: "胶囊按钮", voice: "语音", text: "文字", countdown: "倒计时结束" };
+/** How a confirmation ended, as one line for the conversation. */
+function confirmOutcome(why: string, what: string): string {
+  const m = /^(yes|no) \((.+)\)$/.exec(why);
+  if (m) return `${m[1] === "yes" ? "已确认" : "已取消"}（${SOURCE_ZH[m[2]!] ?? m[2]}）：${what}`;
+  if (why === "timeout") return `没等到确认，30 秒后自动取消：${what}`;
+  if (why === "new request" || why === "replaced") return `被新的请求替换，没有执行：${what}`;
+  if (why === "emergency stop") return `已紧急停止，没有执行：${what}`;
+  return `已结束（${why}）：${what}`;
+}
+
 /** The confirmation that ended last (cancelled, timed out, replaced), for a yes / no that comes after it. */
 let lastEndedConfirm: { text: string; why: string; at: number } | null = null;
 
 function clearConfirm(why?: string): void {
   if (!pendingConfirm) return;
   if (!String(why ?? "").startsWith("yes")) lastEndedConfirm = { text: pendingConfirm.text, why: String(why ?? ""), at: Date.now() };
+  if (why) bridge.note(confirmOutcome(why, pendingConfirm.text));
   clearTimeout(pendingConfirm.timer);
   if (why) log("skydive.confirm.end", { why });
   // A planner waiting on this question: anything but a yes (no, Esc, a new request, the timeout) is a no.
@@ -894,6 +906,11 @@ async function plannerAct(text: string): Promise<boolean | string> {
     const cap = new Promise<never>((_, rej) => { capTimer = setTimeout(() => { plannerStop = true; rej(new Error("planner: over 125 s")); }, 125_000); });
     const r = await Promise.race([runPlanner(text, plannerDeps()), cap]).finally(() => { if (capTimer) clearTimeout(capTimer); });
     log("skydive.planner", { status: r.status, turns: r.turns, ms: r.ms, lines: r.lines, input: r.usage.input, output: r.usage.output, cached: r.usage.cached });
+    bridge.note(r.status === "done" ? `已完成：${r.text.slice(0, 200)}（${Math.round(r.ms / 100) / 10} 秒）`
+      : r.status === "handoff" ? `交给 Codex：${r.text.slice(0, 120)}`
+      : r.status === "stopped" ? "已停止"
+      : r.status === "asked" ? `需要你：${r.text.slice(0, 160)}`
+      : `没做完，交给 Codex：${r.text.slice(0, 120)}`);
     if (r.status === "done") {
       skydive.acting(r.text.slice(0, 80) || "已完成");
       bridge.instruct(`应用已经替用户做完了：${r.text}。用一两句话告诉用户结果（是问题就直接说答案），时间、日期、数字、名字照原样说（例如 15:00 就说 15:00）。不要播报这条说明。`);
