@@ -472,8 +472,12 @@ type Pending =
   | { kind: "planner"; text: string; timer: NodeJS.Timeout; resolve: (yes: boolean) => void };
 let pendingConfirm: Pending | null = null;
 
+/** The confirmation that ended last (cancelled, timed out, replaced), for a yes / no that comes after it. */
+let lastEndedConfirm: { text: string; why: string; at: number } | null = null;
+
 function clearConfirm(why?: string): void {
   if (!pendingConfirm) return;
+  if (!String(why ?? "").startsWith("yes")) lastEndedConfirm = { text: pendingConfirm.text, why: String(why ?? ""), at: Date.now() };
   clearTimeout(pendingConfirm.timer);
   if (why) log("skydive.confirm.end", { why });
   // A planner waiting on this question: anything but a yes (no, Esc, a new request, the timeout) is a no.
@@ -580,6 +584,7 @@ async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boole
     // says 后台 / in the background keeps it behind (freefall's suite checks the app is in front, 2026-12-26).
     const activate = rules.activate || inst.front;
     const r = await executor.send({ op: "open", name: appAlias(inst.name), activate }, 12000);
+    if (r.ok && activate && r.app) await frontApp(String(r.app));
     log("skydive.instant.open", { ok: r.ok, app: r.app, error: r.error, front: activate, ms: Date.now() - t0 });
     if (!r.ok) return null; // no app by that name ("打开蓝牙设置", "打开帮助中心"): silent acting / Codex as usual
     if (!activate) bgTarget = { pid: Number(r.pid), app: String(r.app), frontWas };
@@ -781,6 +786,12 @@ function plannerConfirm(what: string, why: string): Promise<boolean> {
   });
 }
 
+/** Bring an app to the front through LaunchServices: the helper's activate() is ignored on macOS 14+ for an app
+ *  already running ("Open Finder" left Finder behind, 2026-12-27). */
+function frontApp(app: string): Promise<void> {
+  return new Promise((res) => execFile("/usr/bin/open", ["-a", app], { timeout: 8000 }, () => res()));
+}
+
 /** What people call an app, to the app on this Mac ("my code editor" opened nothing, 2026-12-26). */
 function appAlias(name: string): string {
   const n = name.trim().toLowerCase().replace(/^(the|my)\s+/, "");
@@ -812,6 +823,7 @@ async function plannerOpen(target: string): Promise<{ ok: boolean; error?: strin
   const folder = t.startsWith("~") ? path.join(home, t.slice(1)) : t.startsWith("/") ? t : ["Desktop", "Documents", "Downloads", "Applications", "Pictures", "Music", "Movies", "Projects"].includes(t) ? path.join(t === "Applications" ? "/" : home, t) : null;
   if (folder && existsSync(folder) && statSync(folder).isDirectory()) return { ...(await sh(["-a", "Finder", folder])), app: "Finder" };
   const r = await executor.send({ op: "open", name: appAlias(t), activate: true }, 12000);
+  if (r.ok && r.app) await frontApp(String(r.app));
   if (r.ok) bgTarget = null;
   return r.ok ? { ok: true, app: String(r.app) } : { ok: false, error: String(r.error ?? "no such app") };
 }
@@ -911,6 +923,15 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     const ans = confirmAnswer(text);
     if (ans !== "other") return answerConfirm(ans === "yes", input);
     clearConfirm("new request");
+  } else if (lastEndedConfirm && Date.now() - lastEndedConfirm.at < 60_000 && confirmAnswer(text) !== "other") {
+    // A yes / no that arrives after the question ended: say what happened to it, never "确定什么？" (2026-12-27).
+    const e = lastEndedConfirm;
+    lastEndedConfirm = null;
+    const how = e.why.startsWith("timeout") ? "等了 30 秒没等到确认，已经自动取消" : e.why.startsWith("no") ? "已经取消" : "已经被新的请求替换";
+    log("skydive.confirm.late", { answer: confirmAnswer(text), why: e.why });
+    skydive.acting(`刚才那一步${how}，没有执行`);
+    bridge.instruct(`用户回答了“${text}”，但刚才要确认的那一步（${e.text}）${how}，没有执行。用一句话告诉用户这一点，并说要做的话请再说一遍请求。不要播报这条说明。`);
+    return true;
   }
   // The user chose the way: "直接做好 / 批量 / 后台做" → the backend at once; "我看着 / 一步步" → never quietly to the backend.
   const wantBackend = /直接(做|改|弄)好|批量|后台(做|处理|改)|交给(后台|codex|claude)/i.test(text);

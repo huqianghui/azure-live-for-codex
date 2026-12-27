@@ -29,6 +29,11 @@ def compat(cmd):
     `get` first, or AppleScript fails with -1700 and every calendar check is false (even the seeded Dentist event)."""
     if cmd is None:
         return None
+    # The editor's process is "Code - Insiders" (or "Code"), not its app name: front-app and window checks name it so.
+    proc = {"Visual Studio Code - Insiders": "Code - Insiders", "Visual Studio Code": "Code"}.get(vocab.EDITOR_APP)
+    if proc:
+        cmd = (cmd.replace(f"= '{vocab.EDITOR_APP}'", f"= '{proc}'").replace(f"= \"{vocab.EDITOR_APP}\"", f"= \"{proc}\"")
+                  .replace(f'tell process "{vocab.EDITOR_APP}"', f'tell process "{proc}"'))
     return (cmd.replace("repeat with c in (calendars whose name is", "repeat with c in (get calendars whose name is")
                .replace("of (start date of e)", "of (get start date of e)")
                .replace("of (end date of e)", "of (get end date of e)"))
