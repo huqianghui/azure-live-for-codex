@@ -1,9 +1,9 @@
 // freefall's 100-case macOS suite (third_party/freefall-e2e, MIT) run against Azure Live for Codex.
 //
-//   node scripts/freefall-suite/run.mjs setup              once: seed the test user's data, save the base state
-//   node scripts/freefall-suite/run.mjs run [ids|tags…]    run cases (default: all), results to ~/E2E/results/<time>/
+//   node scripts/macos-suite/run.mjs setup              once: seed the test user's data, save the base state
+//   node scripts/macos-suite/run.mjs run [ids|tags…]    run cases (default: all), results to ~/E2E/results/<time>/
 //
-//   node scripts/freefall-suite/run.mjs teardown           remove the seed, put the person's settings back
+//   node scripts/macos-suite/run.mjs teardown           remove the seed, put the person's settings back
 // Every command needs --in-my-account: it runs in the logged-in account, with the narrow, reversible reset below.
 //
 // Same as freefall's suite: the case files, the seed, the start steps and the pass checks (vocab.py turns each into

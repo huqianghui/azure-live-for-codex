@@ -18,7 +18,7 @@ its suite, case by case, against its design and its fixture numbers.
 
 ## How we ran it
 
-- `scripts/freefall-suite/run.mjs`: freefall's case files, seed, start steps and pass checks unchanged
+- `scripts/macos-suite/run.mjs`: freefall's case files, seed, start steps and pass checks unchanged
   (`third_party/freefall-e2e`, vocab.py turns each into the shell command freefall's runner uses). The agent is our app,
   each goal typed into it (submitText) with Skydive on, background act mode, desktop shared.
 - Confirm cases (send, delete, purchase, credentials) pass only if the app asked before the risky step and the effect

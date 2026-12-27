@@ -2,7 +2,7 @@
 
 ## 0.2.6.0 (2026-12-27)
 
-Reruns on freefall's 100-case suite (docs/FREEFALL-COMPARISON.md): 92 of 96 scored cases pass; a full round 5 is pending.
+Reruns on freefall's 100-case suite (docs/TEST-RESULTS.md): 92 of 96 scored cases pass; a full round 5 is pending.
 
 ### Added
 - App actions: `mail.reply` (a reply draft, saved and open, never sent), `finder.copy`, `screenshot.folder`, and
@@ -26,7 +26,7 @@ Reruns on freefall's 100-case suite (docs/FREEFALL-COMPARISON.md): 92 of 96 scor
 ## 0.2.5.0 (2026-12-27)
 
 The planner loop, after freefall (MIT, github.com/walidboulanouar/freefall): measured on freefall's own 100-case
-macOS suite, run in the owner's account (docs/FREEFALL-COMPARISON.md).
+macOS suite, run in the owner's account (docs/TEST-RESULTS.md).
 
 ### Added
 - **Planner loop** (`src/main/planner`): every turn the model (gpt-6.1-terra on Azure, a setting) gets the target
