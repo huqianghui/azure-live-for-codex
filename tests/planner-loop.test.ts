@@ -225,4 +225,23 @@ describe("read-only actions", () => {
     expect(scriptFor({ do: "file.tail", path: "/etc/passwd" }, "/Users/a")).toMatchObject({ error: expect.any(String) });
     expect((scriptFor({ do: "notes.find", text: 'te"a' }, "/Users/a") as { lines: string[] }).lines.join("\n")).toContain('plaintext contains "te\\"a"');
   });
+  it("Notes actions skip Recently Deleted (old copies there would match first)", () => {
+    for (const a of [{ do: "notes.find", text: "tea" }, { do: "notes.read", title: "Ideas" }, { do: "notes.rename", title: "Ideas", to: "Blog ideas" }, { do: "notes.append", title: "Busy", text: "done" }] as const) {
+      const js = (scriptFor(a) as { lines: string[] }).lines.join("\n");
+      expect(js).toContain('every folder whose name is not "Recently Deleted"');
+      expect(js).not.toMatch(/\(every note whose/);
+    }
+  });
+  it("screenshot.folder writes the screencapture location inside the home folder", () => {
+    expect((scriptFor({ do: "screenshot.folder", path: "~/Documents" }, "/Users/a") as { lines: string[] }).lines[0]).toBe('set p to "/Users/a/Documents"');
+    expect(scriptFor({ do: "screenshot.folder", path: "/tmp" }, "/Users/a")).toMatchObject({ error: expect.any(String) });
+  });
+  it("mail.reply drafts and saves a reply, never sends", () => {
+    const js = (scriptFor({ do: "mail.reply", subject: "Lunch", text: "Friday works" }) as { lines: string[] }).lines.join("\n");
+    expect(js).toContain("reply m with opening window");
+    expect(js).toContain('set content of r to "Friday works"');
+    expect(js).toContain("save r");
+    expect(js).not.toMatch(/\bsend\b/);
+    expect(scriptFor({ do: "mail.reply", subject: "Lunch" } as never)).toMatchObject({ error: expect.any(String) });
+  });
 });

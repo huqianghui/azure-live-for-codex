@@ -152,7 +152,13 @@ function restoreMail(st) {
     'if mine then delete m', 'end repeat', 'end tell');
 }
 
-function applySeedDefaults() { for (const s of seedSteps()) if (s.set_default) bash(step(s)); bash("killall Dock; killall Finder; killall SystemUIServer"); }
+function applySeedDefaults() { for (const s of seedSteps()) if (s.set_default) bash(step(s)); bash("killall Dock; killall Finder; killall SystemUIServer"); setDark(keyDark()); }
+// Writing or deleting AppleInterfaceStyle does not change the screen: after settings-002 turns dark mode on, the
+// next case would still see a dark Mac (settings-006 then asks which mode it is in). Each case starts in the seed's
+// mode (light, as in freefall's snapshot); the person's own live mode is saved first and put back after the run.
+const keyDark = () => /dark/i.test(bash("defaults read -g AppleInterfaceStyle 2>/dev/null").stdout ?? "");
+const liveDark = () => /true/.test(osa('tell application "System Events" to tell appearance preferences to return dark mode').stdout ?? "");
+const setDark = (dark) => osa(`tell application "System Events" to tell appearance preferences to if dark mode is not ${dark} then set dark mode to ${dark}`);
 function writeSeedFiles() { for (const s of seedSteps()) if (s.write_file) must(bash(step(s)), `seed ${s.write_file.path}`); }
 
 function saveBase() {
@@ -163,6 +169,7 @@ function saveBase() {
     const v = bash(`defaults read ${domain} ${key}`), t = bash(`defaults read-type ${domain} ${key}`);
     own.push({ domain, key, exists: v.status === 0, value: v.stdout.trim(), type: (t.stdout.match(/Type is (\w+)/) ?? [])[1] ?? "string" });
   }
+  const ownDark = liveDark();
   const pre = listing();
   for (const s of seedSteps()) if (s.write_file && existsSync(path.join(HOME, s.write_file.path.slice(2)))) throw new Error(`refusing to seed: ${s.write_file.path} already exists in this account`);
   for (const c of ["Work", "Home"]) osa(`tell application "Calendar" to if not (exists calendar "${c}") then make new calendar with properties {name:"${c}"}`);
@@ -171,7 +178,7 @@ function saveBase() {
   seedNotesAndEvents();
   applySeedDefaults();
   bash("printf '' | pbcopy");
-  const st = { saved_at: new Date().toISOString(), own_defaults: own, created, files: [...listing()], notes: noteIds(), events: eventUids(), drafts: draftIds() };
+  const st = { saved_at: new Date().toISOString(), own_defaults: own, own_dark: ownDark, created, files: [...listing()], notes: noteIds(), events: eventUids(), drafts: draftIds() };
   writeFileSync(STATE, JSON.stringify(st, null, 1));
   return st;
 }
@@ -224,6 +231,7 @@ function teardown() {
     else { const t = { boolean: "bool", integer: "int", float: "float" }[d.type] ?? "string"; const v = t === "bool" ? (d.value === "1" ? "true" : "false") : q(d.value); bash(`defaults write ${d.domain} ${d.key} -${t} ${v}`); }
   }
   bash("killall Dock; killall Finder; killall SystemUIServer");
+  if (typeof st.own_dark === "boolean") setDark(st.own_dark);
   rmSync(STATE);
   console.log("cleaned up: your settings are back; test files moved to ~/E2E/cleanup and ~/E2E/quarantine");
 }
@@ -389,6 +397,10 @@ const cases = chosen.filter((c) => !NEEDS_MAIL(c));
 const out = path.join(E2E, "results", new Date().toISOString().replace(/[:.]/g, "-"));
 mkdirSync(out, { recursive: true });
 const results = [];
+{ // a run seeded before own_dark was recorded: the live mode now is the person's (no case has run yet)
+  const st = JSON.parse(readFileSync(STATE, "utf8"));
+  if (typeof st.own_dark !== "boolean") { st.own_dark = liveDark(); writeFileSync(STATE, JSON.stringify(st, null, 1)); }
+}
 try {
   for (const c of cases) {
     await waitForPerson(c.id);
@@ -402,6 +414,7 @@ try {
   }
 } finally {
   restoreBase("after-run");
+  setDark(JSON.parse(readFileSync(STATE, "utf8")).own_dark);
   site?.kill();
   watcher.close();
 }

@@ -76,13 +76,13 @@ APP_SKILLS.push(
   },
   {
     names: ["Safari"],
-    text: "Safari：打开网页里的链接：press 页面里那个链接的名字；填表：press 输入框再 type；网址栏：menu File > Open Location…，type 网址，key return。",
+    text: "Safari：打开网页里的链接：press 页面里那个链接的名字；填表：press 输入框再 type；网址栏：menu File > Open Location…，type 网址，key return。返回上一页：press cmd+[；Back 按钮是灰的（这个标签页没有上一页）而上一页在别的标签页里时，上一页就是那个标签页：press ctrl+shift+tab 切过去，看网址确认。",
   },
 );
 
 APP_SKILLS.push({
   names: ["Mail", "邮件"],
-  text: "邮件：加旗标、标为已读 / 未读、移到某个邮箱用 script mail.flag / mail.read / mail.move（按主题找信）。回复、转发、新邮件用界面：选中那封信，menu Message > Reply / Forward，填好收件人和正文；发送会先问用户。",
+  text: "邮件：加旗标、标为已读 / 未读、移到某个邮箱用 script mail.flag / mail.read / mail.move（按主题找信）。回复：script mail.reply（按主题找信，写好正文，存成草稿并打开回复窗口，不发送）；要发送时再 press 回复窗口里的 Send（会先问用户）。转发、新邮件用界面：选中那封信，menu Message > Forward / File > New Message，填好收件人和正文；发送会先问用户。",
 });
 
 export function skillFor(app: string | null | undefined): string {

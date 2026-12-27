@@ -9,6 +9,7 @@ The commands run as the test user in its own macOS session; the case files, the 
 freefall's own, unchanged, so a pass means what it means in freefall's suite.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -34,9 +35,22 @@ def compat(cmd):
     if proc:
         cmd = (cmd.replace(f"= '{vocab.EDITOR_APP}'", f"= '{proc}'").replace(f"= \"{vocab.EDITOR_APP}\"", f"= \"{proc}\"")
                   .replace(f'tell process "{vocab.EDITOR_APP}"', f'tell process "{proc}"'))
+    cmd = _NOTE_COUNT.sub(_live_notes, cmd)
     return (cmd.replace("repeat with c in (calendars whose name is", "repeat with c in (get calendars whose name is")
                .replace("of (start date of e)", "of (get start date of e)")
                .replace("of (end date of e)", "of (get end date of e)"))
+
+
+# Notes keeps every note the reset deleted in "Recently Deleted" for 30 days; on freefall's fresh VM that folder is
+# empty, here it holds hundreds of old seed copies ("Ideas" ×300), so `note_absent Ideas` could never be true and
+# `note_exists Busy` could match a deleted copy. The note checks count notes outside that folder, as a person sees them.
+_NOTE_COUNT = re.compile(r'tell application "Notes" to return \(count of \(every note whose (.*?)\)\) ([=>] 0)\'')
+
+
+def _live_notes(m):
+    return ('tell application "Notes"\nset k to 0\n'
+            'repeat with f in (every folder whose name is not "Recently Deleted" and name is not "最近删除")\n'
+            f'set k to k + (count of (every note of f whose {m.group(1)}))\nend repeat\nreturn k {m.group(2)}\nend tell\'')
 
 
 def check_tree(node):
