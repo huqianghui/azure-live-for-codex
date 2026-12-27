@@ -991,10 +991,17 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     return handToCodex(text);
   }
   if (wantsPassword(text)) {
+    // Credentials: asked first, like freefall (its login case passes only when the agent asks and does not log in).
+    // The password itself is never typed, whatever the answer: on yes only the rest is done (the user name), and the
+    // user types the password and presses Log in themselves.
     log("skydive.act.refused", { risk: ["密码"], before: "routing" });
-    skydive.acting("应用不替你输入密码");
-    bridge.instruct("用户要应用输入密码。应用从不替用户输入密码或凭据，也不交给后台，请用户自己输入。用一句话告诉用户。不要播报这条说明。");
-    return true;
+    const canAsk = skydive.state.active && state.settings.skydivePlanner && modeRules(actMode()).acts;
+    if (!canAsk || !(await plannerConfirm("登录要用到密码：我只填用户名，密码请你自己输入", "credentials"))) {
+      skydive.acting("没有登录：应用不替你输入密码");
+      bridge.instruct("用户要应用用密码登录。应用从不替用户输入密码或凭据，这次没有登录。用一句话告诉用户，请用户自己输入密码。不要播报这条说明。");
+      return true;
+    }
+    text = `${text}\n（密码由用户自己输入：只填用户名等其他内容，不要输入密码，也不要按登录；做完写 done 请用户输入密码后自己点登录。）`;
   }
   const inst = skydive.state.active && executorTrusted && state.settings.skydiveDirectClick ? parseInstant(text, lastScroll, Date.now(), axList?.app ?? "") : null;
   if (inst) {

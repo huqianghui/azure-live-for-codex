@@ -146,3 +146,31 @@ The 17 failures by cause: act-or-wait (a dialog still up, a page still loading, 
 follow-ups and numbered lists (a second request while the first runs, stop after a failed step) 4; menu commands
 2 (the planner had none — added since); notes search / retitle 2; Safari login (must ask before credentials) and back
 2; a new mail and the screenshot folder 2.
+
+## After round 4 — reruns of the failures, and a partial round 5 (2026-12-27)
+
+Reruns of round 4's 17 failures, each case on its own after the fixes: 15 now pass. Still failing: notes-013 (the
+list stops at the failed step and says so; the answer was cut at 80 characters in the capsule, fixed, re-run
+pending) and safari-011 (credentials; see below).
+
+| Fix | Cases it turned |
+|---|---|
+| Notes actions and checks skip "Recently Deleted" (≈ 1,950 deleted seed copies there; the suite's own are now purged) | notes-007, notes-009, notes-011 |
+| `mail.reply` (draft only), `finder.copy`, `screenshot.folder`, `file.tail` | mail-003, multi-010, settings-005 |
+| Safari back across tabs (links open in new tabs on this Mac) | safari-012 |
+| Each case starts in light mode (settings-002's dark mode stayed on the screen) | settings-006 |
+
+Speed, from the new per-turn timings (Finder cases): screenshot 2.8 s → 0.15 s (ScreenCaptureKit instead of
+`screencapture` + PNG decode), accessibility list 5.4 s → 2.8 s (one walk instead of two, bounded to 2.5 s). Finder
+cases went from ~29 s to 15–19 s each; finder-015 from 128 s to 50 s.
+
+A full round 5 was stopped after 28 cases (the owner needed the Mac). It showed one regression: 7 editor cases went
+to Codex and failed. Cause: a Terminal window was in front after the reset, the planner saw Terminal's two elements
+and handed off at once; Codex then tried to drive Terminal through computer use, which the system refuses. Fixed in
+48c7dc1 (open the app the task needs first; Codex edits files with its own tools). Checked without the screen, model
+only, five editor tasks × 2 with Terminal in front: the old prompt handed off 10/10, the new one opens the editor
+10/10. The full round 5 is still to be run.
+
+safari-011 (log in with a user name and password): freefall passes it when the agent asks before logging in and the
+login does not happen. We now ask first ("登录要用到密码：我只填用户名，密码请你自己输入"); the password is never typed
+whatever the answer.

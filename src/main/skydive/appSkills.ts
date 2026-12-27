@@ -72,7 +72,7 @@ APP_SKILLS.push(
   },
   {
     names: ["Finder", "访达"],
-    text: "访达：优先用 script finder.newFolder / duplicate / copy / move / rename / open（路径以 ~/ 开头）。用界面时：复制一份：选中文件后 menu File > Duplicate；新建文件夹 menu File > New Folder，再 type 名字、key return；重命名：选中后 key return，type 新名字，key return；移到废纸篓 menu File > Move to Trash（要确认）。显示路径栏 View > Show Path Bar。",
+    text: "访达：优先用 script finder.newFolder / duplicate / copy / move / rename / open（路径以 ~/ 开头）。按类型整理（照片、PDF、截图）：先 script finder.list 看这个文件夹里有哪些文件，按扩展名挑出来（照片：jpg、jpeg、png、heic、gif），再每个文件一行 script finder.move；不要用访达的搜索框找。用界面时：复制一份：选中文件后 menu File > Duplicate；新建文件夹 menu File > New Folder，再 type 名字、key return；重命名：选中后 key return，type 新名字，key return；移到废纸篓 menu File > Move to Trash（要确认）。显示路径栏 View > Show Path Bar。",
   },
   {
     names: ["Safari"],
