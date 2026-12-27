@@ -184,3 +184,11 @@ describe("planner settle (act or wait)", () => {
     expect(f.now()).toBeGreaterThanOrEqual(2500);
   });
 });
+
+import { costUsd } from "../src/main/planner/prices";
+describe("planner cost", () => {
+  it("terra: cached input at 5 %", () => {
+    expect(costUsd("gpt-6.1-terra", { input: 5700, cached: 2700, output: 120 })).toBeCloseTo((3000 * 1 + 2700 * 0.05 + 120 * 5) / 1e6, 10);
+    expect(costUsd("unknown-model", { input: 1, cached: 0, output: 1 })).toBeNull();
+  });
+});

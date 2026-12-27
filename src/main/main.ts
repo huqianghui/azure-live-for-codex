@@ -22,6 +22,7 @@ import { resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
 import { runPlanner, type HelperStep, type PlannerDeps } from "./planner/loop";
 import { azureStream } from "./planner/model";
+import { costUsd } from "./planner/prices";
 import { ActSession, checkDeployment, nodeWs, realtimeUrl, type AxList } from "./skydive/realtimeAct";
 import { AppLedger, type RunningApp } from "./skydive/cleanup";
 import { asksForConfirmation, assessRisk, CONFIRMED_NOTE, confirmAnswer, countdownOnly, modeRules, redactSteps, SEND_COUNTDOWN_MS, wantsPassword } from "./skydive/gate";
@@ -905,8 +906,10 @@ async function plannerAct(text: string): Promise<boolean | string> {
     let capTimer: NodeJS.Timeout | null = null;
     const cap = new Promise<never>((_, rej) => { capTimer = setTimeout(() => { plannerStop = true; rej(new Error("planner: over 125 s")); }, 125_000); });
     const r = await Promise.race([runPlanner(text, plannerDeps()), cap]).finally(() => { if (capTimer) clearTimeout(capTimer); });
-    log("skydive.planner", { status: r.status, turns: r.turns, ms: r.ms, lines: r.lines, input: r.usage.input, output: r.usage.output, cached: r.usage.cached });
-    bridge.note(r.status === "done" ? `已完成：${r.text.slice(0, 200)}（${Math.round(r.ms / 100) / 10} 秒）`
+    const usd = costUsd(state.settings.skydivePlannerModel || "gpt-6.1-terra", r.usage);
+    log("skydive.planner", { status: r.status, turns: r.turns, ms: r.ms, lines: r.lines, input: r.usage.input, output: r.usage.output, cached: r.usage.cached, usd });
+    const spent = usd === null ? "" : ` · 约 $${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(3)}`;
+    bridge.note(r.status === "done" ? `已完成：${r.text.slice(0, 200)}（${Math.round(r.ms / 100) / 10} 秒${spent}）`
       : r.status === "handoff" ? `交给 Codex：${r.text.slice(0, 120)}`
       : r.status === "stopped" ? "已停止"
       : r.status === "asked" ? `需要你：${r.text.slice(0, 160)}`
