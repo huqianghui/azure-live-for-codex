@@ -11,6 +11,9 @@ export type AppleAction =
   | { do: "notes.add"; title: string; body?: string }
   | { do: "notes.rename"; title: string; to: string }
   | { do: "notes.append"; title: string; text: string }
+  | { do: "notes.find"; text: string }
+  | { do: "notes.read"; title: string }
+  | { do: "file.tail"; path: string; lines?: number }
   | { do: "mail.flag"; subject: string; flagged?: boolean }
   | { do: "mail.read"; subject: string; read?: boolean }
   | { do: "mail.move"; subject: string; mailbox: string }
@@ -26,6 +29,8 @@ script {"do":"calendar.move","title":"…","start":"YYYY-MM-DD HH:MM"}      (kee
 script {"do":"calendar.rename","title":"…","to":"…"}
 script {"do":"calendar.find","title":"…"}                                  (lists matching events of the next 30 days)
 script {"do":"notes.add","title":"…","body":"…"}   script {"do":"notes.rename","title":"…","to":"…"}   script {"do":"notes.append","title":"…","text":"…"}
+script {"do":"notes.find","text":"tea"}   script {"do":"notes.read","title":"…"}   (read-only: titles that mention it / a note's text)
+script {"do":"file.tail","path":"~/Documents/report.txt","lines":5}      (read-only: a file's last lines, to see whether another program finished it)
 script {"do":"mail.flag","subject":"…"}   script {"do":"mail.read","subject":"…","read":true}   script {"do":"mail.move","subject":"…","mailbox":"Receipts"}
 script {"do":"finder.newFolder","in":"~/Documents","name":"Taxes"}   script {"do":"finder.duplicate","path":"~/Downloads/budget.csv"}
 script {"do":"finder.move","path":"~/Downloads/a.txt","to":"~/Documents","create":true}   script {"do":"finder.rename","path":"~/Desktop/a.txt","to":"b.txt"}
@@ -109,6 +114,22 @@ export function scriptFor(a: AppleAction, home = "/Users/me"): { lines: string[]
       if (miss) return { error: miss };
       return { lines: ['tell application "Notes"', `set ns to (every note whose name contains ${asStr(a.title)})`, 'if ns is {} then error "no note named " & ' + asStr(a.title), "set n to item 1 of ns",
         `set body of n to (body of n) & "<div>" & ${asStr(htmlEsc(a.text))} & "</div>"`, "end tell", 'return "appended"'] };
+    }
+    case "notes.find": {
+      const miss = need("text", a.text);
+      if (miss) return { error: miss };
+      return { lines: ['tell application "Notes"', `set ns to (every note whose plaintext contains ${asStr(a.text)})`, "set out to {}", "repeat with n in ns", "set end of out to name of n", "end repeat", "end tell", "set AppleScript's text item delimiters to linefeed", "return out as text"] };
+    }
+    case "notes.read": {
+      const miss = need("title", a.title);
+      if (miss) return { error: miss };
+      return { lines: ['tell application "Notes"', `set ns to (every note whose name is ${asStr(a.title)})`, `if ns is {} then set ns to (every note whose name contains ${asStr(a.title)})`, 'if ns is {} then error "no note named " & ' + asStr(a.title), "return plaintext of item 1 of ns", "end tell"] };
+    }
+    case "file.tail": {
+      const p = homePath(a.path, home);
+      if (!p) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
+      const n = Math.max(1, Math.min(50, Math.round(Number(a.lines ?? 5))));
+      return { lines: [`return do shell script "tail -n ${n} " & quoted form of ${asStr(p)}`] };
     }
     case "mail.flag":
     case "mail.read":

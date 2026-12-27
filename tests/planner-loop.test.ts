@@ -218,3 +218,11 @@ describe("planner menu commands", () => {
     expect(t2.acts).toEqual([]);
   });
 });
+
+describe("read-only actions", () => {
+  it("file.tail stays in the home folder; notes.find quotes its text", () => {
+    expect(scriptFor({ do: "file.tail", path: "~/Documents/report.txt", lines: 3 }, "/Users/a")).toEqual({ lines: ['return do shell script "tail -n 3 " & quoted form of "/Users/a/Documents/report.txt"'] });
+    expect(scriptFor({ do: "file.tail", path: "/etc/passwd" }, "/Users/a")).toMatchObject({ error: expect.any(String) });
+    expect((scriptFor({ do: "notes.find", text: 'te"a' }, "/Users/a") as { lines: string[] }).lines.join("\n")).toContain('plaintext contains "te\\"a"');
+  });
+});

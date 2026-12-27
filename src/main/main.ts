@@ -828,7 +828,15 @@ function appAlias(name: string): string {
 async function plannerOpen(target: string): Promise<{ ok: boolean; error?: string; app?: string }> {
   const t = target.trim();
   const sh = (args: string[]) => new Promise<{ ok: boolean; error?: string }>((res) => execFile("/usr/bin/open", args, (e) => res(e ? { ok: false, error: String(e.message).slice(0, 120) } : { ok: true })));
-  if (/^(https?|mailto):/i.test(t)) return sh([t]);
+  // A web link opens in the browser being worked in (Safari's test pages went to the default browser, Firefox, and
+  // the planner thought it was done, 2026-12-27); a mail draft in the default mail app.
+  if (/^https?:/i.test(t)) {
+    const browsers = ["Safari", "Google Chrome", "Firefox", "Microsoft Edge", "Arc", "Brave Browser"];
+    const front = axList?.app ?? "";
+    const b = browsers.find((x) => front === x || front.toLowerCase() === x.toLowerCase());
+    return { ...(await sh(b ? ["-a", b, t] : [t])), app: b ?? "default browser" };
+  }
+  if (/^mailto:/i.test(t)) return sh([t]);
   const home = os.homedir();
   const asPath = t.startsWith("~") ? path.join(home, t.slice(1)) : t.startsWith("/") ? t : null;
   // A file: in the editor in front (the task's "in the code editor"), else its default app. Never something that runs
