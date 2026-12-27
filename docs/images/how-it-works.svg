@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" role="img" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">
+<title>一句话的去向</title>
+<desc>你说话或打字；GPT-Live 边听边看，自己能答的直接答；要操作应用的交给 Skydive 规划循环；要读文件、跑命令、跨应用的交给本机 Codex。撤不回的操作先问你。</desc>
+<defs>
+<filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#0b2545" flood-opacity="0.10"/></filter>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a96a6"/></marker>
+</defs>
+<rect width="1200" height="520" rx="18" fill="#f6f8fb"/>
+<text x="40" y="52" font-size="24" font-weight="800" fill="#18202a">一句话的去向</text>
+<text x="40" y="80" font-size="14" fill="#4f5b69">能直接答的马上答；要动手的就地做完；重活交给本机 Codex。撤不回的操作，每一步都先问你。</text>
+
+<!-- You -->
+<g filter="url(#sh)"><rect x="40" y="200" width="180" height="150" rx="16" fill="#ffffff"/></g>
+<rect x="40" y="200" width="180" height="6" rx="3" fill="#e08a00"/>
+<text x="130" y="246" font-size="20" font-weight="800" fill="#18202a" text-anchor="middle">你</text>
+<text x="130" y="276" font-size="14" fill="#4f5b69" text-anchor="middle">说话（可随时打断）</text>
+<text x="130" y="298" font-size="14" fill="#4f5b69" text-anchor="middle">或打字</text>
+<text x="130" y="320" font-size="14" fill="#4f5b69" text-anchor="middle">共享窗口 / 桌面</text>
+
+<!-- Live -->
+<g filter="url(#sh)"><rect x="290" y="190" width="230" height="170" rx="16" fill="#ffffff"/></g>
+<rect x="290" y="190" width="230" height="6" rx="3" fill="#0078d4"/>
+<text x="405" y="236" font-size="19" font-weight="800" fill="#0078d4" text-anchor="middle">Azure GPT-Live</text>
+<text x="405" y="266" font-size="14" fill="#4f5b69" text-anchor="middle">实时语音，边听边看</text>
+<text x="405" y="288" font-size="14" fill="#4f5b69" text-anchor="middle">判断这句话该谁做</text>
+<text x="405" y="310" font-size="14" fill="#4f5b69" text-anchor="middle">结果用语音告诉你</text>
+
+<path d="M220,275 H282" stroke="#8a96a6" stroke-width="2.5" fill="none" marker-end="url(#ar)"/>
+
+<!-- three outcomes -->
+<path d="M520,250 C560,250 560,150 604,150" stroke="#8a96a6" stroke-width="2.5" fill="none" marker-end="url(#ar)"/>
+<path d="M520,275 H604" stroke="#8a96a6" stroke-width="2.5" fill="none" marker-end="url(#ar)"/>
+<path d="M520,300 C560,300 560,410 604,410" stroke="#8a96a6" stroke-width="2.5" fill="none" marker-end="url(#ar)"/>
+
+<g filter="url(#sh)"><rect x="612" y="110" width="548" height="80" rx="14" fill="#ffffff"/></g>
+<rect x="612" y="110" width="6" height="80" rx="3" fill="#0078d4"/>
+<text x="636" y="142" font-size="17" font-weight="800" fill="#18202a">直接回答</text>
+<text x="636" y="170" font-size="14" fill="#4f5b69">聊天、看着屏幕回答问题</text>
+<text x="1140" y="142" font-size="14" font-weight="700" fill="#0078d4" text-anchor="end">约 1 秒开口</text>
+
+<g filter="url(#sh)"><rect x="612" y="210" width="548" height="130" rx="14" fill="#ffffff"/></g>
+<rect x="612" y="210" width="6" height="130" rx="3" fill="#6d3fd6"/>
+<text x="636" y="242" font-size="17" font-weight="800" fill="#18202a">Skydive：在应用里做完</text>
+<text x="1140" y="242" font-size="14" font-weight="700" fill="#6d3fd6" text-anchor="end">中位 14 秒</text>
+<g font-size="13" font-weight="700" fill="#6d3fd6">
+<rect x="636" y="258" width="86" height="30" rx="15" fill="#f1ecff"/><text x="679" y="278" text-anchor="middle">截图+元素</text>
+<text x="732" y="278" fill="#8a96a6">→</text>
+<rect x="746" y="258" width="86" height="30" rx="15" fill="#f1ecff"/><text x="789" y="278" text-anchor="middle">写一行命令</text>
+<text x="842" y="278" fill="#8a96a6">→</text>
+<rect x="856" y="258" width="86" height="30" rx="15" fill="#fff1e0"/><text x="899" y="278" text-anchor="middle" fill="#b86200">安全关</text>
+<text x="952" y="278" fill="#8a96a6">→</text>
+<rect x="966" y="258" width="70" height="30" rx="15" fill="#f1ecff"/><text x="1001" y="278" text-anchor="middle">执行</text>
+<text x="1046" y="278" fill="#8a96a6">→</text>
+<rect x="1060" y="258" width="80" height="30" rx="15" fill="#f1ecff"/><text x="1100" y="278" text-anchor="middle">看结果</text>
+</g>
+<text x="636" y="318" font-size="13.5" fill="#4f5b69">日历、备忘录、邮件、访达有一步到位的快捷动作；从不删除、从不发送</text>
+
+<g filter="url(#sh)"><rect x="612" y="360" width="548" height="100" rx="14" fill="#ffffff"/></g>
+<rect x="612" y="360" width="6" height="100" rx="3" fill="#13804c"/>
+<text x="636" y="392" font-size="17" font-weight="800" fill="#18202a">Codex：本机的重活</text>
+<text x="1140" y="392" font-size="14" font-weight="700" fill="#13804c" text-anchor="end">1–3 分钟</text>
+<text x="636" y="420" font-size="14" fill="#4f5b69">读代码、跑命令、跨多个应用；沿用你的 ~/.codex 配置、MCP 和线程</text>
+<text x="636" y="442" font-size="14" fill="#4f5b69">Skydive 做不完时自动交接，附上截图和当前打开的文件</text>
+
+<text x="40" y="492" font-size="13" fill="#6b7685">发送、删除、付款、购买、登录、关闭窗口：先问你（点“执行”，或说“确认”）；说“取消”或 30 秒不回答就不做。密码从不代填。</text>
+</svg>
