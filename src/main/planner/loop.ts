@@ -179,7 +179,7 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
   const el = typeof c.args.el === "number" ? byNumber.get(c.args.el) : undefined;
   // What has keyboard focus, for the Delete floor: a text input erases text there; anything else may delete a selection.
   const focus = list.focusedEditable ? [{ role: "AXTextField", describe: "a text field" }] : [];
-  const v = judge(c, el, { focused: list.focused, taskRisky: ctx.risky, focus });
+  const v = judge(c, el, { focused: list.focused, taskRisky: ctx.risky, focus, app: list.app });
   if (v.kind === "deny") return { ok: false, note: `refused: ${v.why}`, stop: true };
   if (v.kind === "confirm") {
     const yes = await d.confirm(describe(c, el), v.why);

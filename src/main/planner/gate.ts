@@ -39,7 +39,11 @@ export function deletesSelection(keys: string[], focus: Focused[]): string | nul
   return el ? `the focused element is ${el.describe}, ${DELETE_REASON}` : null;
 }
 
-export function judge(c: Command, el: AxElement | undefined, ctx: { focused?: AxElement; taskRisky: boolean; focus?: Focused[] }): Verdict {
+// Document editors: Return there starts a new line, it sends nothing — typed text with line breaks needs no question.
+// Chat and mail apps (Return can send) are not in the list and still ask.
+export const DOCUMENT_APPS = /^(TextEdit|文本编辑|Notes|备忘录|Pages|Microsoft Word|Microsoft PowerPoint|Code|Code - Insiders|Visual Studio Code.*|Cursor|Xcode|Sublime Text|BBEdit|Nova|Zed)$/i;
+
+export function judge(c: Command, el: AxElement | undefined, ctx: { focused?: AxElement; taskRisky: boolean; focus?: Focused[]; app?: string }): Verdict {
   if (c.verb === "el_type" && el?.secure) return { kind: "deny", why: "password field" };
   if (c.verb === "el_press" && el && RISKY.test(el.name) && !BACKS_OUT.test(el.name.trim())) return { kind: "confirm", why: `press "${el.name}"` };
   if (c.verb === "press") {
@@ -54,7 +58,7 @@ export function judge(c: Command, el: AxElement | undefined, ctx: { focused?: Ax
     }
   }
   // Typed text with a line break presses Return mid-text, which can send (freefall: always asks).
-  if ((c.verb === "type" || c.verb === "el_type") && hasLineBreak(String(c.args.text ?? ""))) return { kind: "confirm", why: "typed text with a line break (it presses Return, which can send)" };
+  if ((c.verb === "type" || c.verb === "el_type") && hasLineBreak(String(c.args.text ?? "")) && !(ctx.app && DOCUMENT_APPS.test(ctx.app.trim()) && !ctx.taskRisky)) return { kind: "confirm", why: "typed text with a line break (it presses Return, which can send)" };
   if (c.verb === "open" && /^mailto:/i.test(String(c.args.text ?? ""))) return { kind: "allow" }; // a draft only
   // A menu command named like a risky action (Delete, Move to Trash, Send, Quit, Close, Empty Trash) asks.
   if (c.verb === "menu") {

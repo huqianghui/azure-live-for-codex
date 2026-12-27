@@ -165,6 +165,9 @@ try {
     place("Azure Live for Codex", MAIN_RECT);
     osa('tell application "Azure Live for Codex" to activate');
     await sleep(800);
+    // Skydive starts BEFORE the recording: starting it can bring a hidden window back for a moment (a terminal
+    // with the owner's workspace names got into a frame), and skydiveOn() hides them again.
+    await skydiveOn();
     await sleep(1500); // the target window drawn before the first frame
     const mov = path.join(WORK, `${name}.mov`);
     const rec = record(mov);
@@ -200,7 +203,6 @@ try {
         return "Skydive 演示";
       },
       act: async () => {
-        await skydiveOn();
         const m = statSync(logFile).size;
         await typeVisibly("把这个文件夹里的照片放进新建的“照片”文件夹");
         await untilPlanner(m);
@@ -216,14 +218,13 @@ try {
       app: "TextEdit",
       setup: async () => {
         writeFileSync(doc, "");
-        speech("在这个文档里写：明天上午十点，在三楼会议室开周会，请带上本周进度。");
+        speech("在这个文档里写：明天上午十点，在三楼会议室开周会，请带上本周进度。", 9);
         sh("open", ["-a", "TextEdit", doc]);
         await sleep(1800);
         return "会议通知.txt";
       },
       act: async () => {
         const m = statSync(logFile).size;
-        await skydiveOn();
         await untilPlanner(m, 120000);
       },
       cleanup: async () => { osa('tell application "TextEdit" to close (every document whose name is "会议通知.txt") saving no'); silence(); },
@@ -244,7 +245,7 @@ try {
 <tr><td>键盘</td><td class="n">3</td><td class="n">¥349</td><td class="n">¥1,047</td></tr>
 <tr><td>上门安装</td><td class="n">1</td><td class="n">¥200</td><td class="n">¥200</td></tr>
 <tr class="t"><td>合计</td><td></td><td></td><td class="n">¥3,845</td></tr></table>`);
-        speech("这张发票的合计是多少？哪一项最贵？", 4);
+        speech("这张发票的合计是多少？哪一项最贵？", 9);
         site = spawn("python3", ["-I", "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", WORK], { stdio: "ignore" });
         await sleep(800);
         sh("open", ["-a", "Safari", "http://127.0.0.1:8765/invoice.html"]);
@@ -255,7 +256,6 @@ try {
       },
       act: async () => {
         const m = statSync(logFile).size;
-        await skydiveOn();
         await waitFor(async () => { const t = (await state()).transcript ?? []; return t.some((x) => x.role === "assistant" && /3,?845|3845/.test(x.text)) || logSince(m, "skydive.planner")[0]; }, 60000);
         await sleep(4000);
       },

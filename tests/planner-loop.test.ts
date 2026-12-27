@@ -104,6 +104,16 @@ describe("planner gate: parity with freefall", () => {
     expect(fx.cases.length).toBe(562);
     expect(bad.slice(0, 10)).toEqual([]);
   });
+  it("line breaks typed into a document editor do not ask; in a chat app they still do", () => {
+    const t = (app: string, taskRisky = false) => judge({ verb: "type", args: { text: "第一行\n第二行" }, raw: "", index: 0, source: null }, undefined, { taskRisky, app });
+    expect(t("TextEdit").kind).toBe("allow");
+    expect(t("Notes").kind).toBe("allow");
+    expect(t("Code - Insiders").kind).toBe("allow");
+    expect(t("Slack").kind).toBe("confirm");
+    expect(t("WeChat").kind).toBe("confirm");
+    expect(t("Mail").kind).toBe("confirm");
+    expect(t("TextEdit", true).kind).toBe("confirm"); // a task that sends or posts still asks
+  });
   it("macOS key rules: delete / quit-close / send ask, navigation does not", () => {
     const press = (keys: string[]) => judge({ verb: "press", args: { keys }, raw: "", index: 0, source: null }, undefined, { taskRisky: false, focus: [{ role: "AXTextField", describe: "f" }] });
     expect(press(["cmd", "delete"])).toEqual({ kind: "confirm", why: "deletes: cmd+delete" });
