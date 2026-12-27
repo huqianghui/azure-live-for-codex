@@ -134,16 +134,18 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
         d.log("planner.line", { turn, verb: p.verb, ok: out.ok, note: out.note.slice(0, 80) });
         if (out.final) {
           // done right after acting in the same turn: look at the result first (freefall's step check).
-          if (out.final.status === "done" && acted && !verifyDone) { verifyDone = true; history.push("(done was written after acting: verify next turn)"); ctrl.abort(); break; }
+          if (out.final.status === "done" && acted && !verifyDone) { verifyDone = true; history.push("(done was written after acting: verify next turn)"); break; }
           finished = out.final;
-          ctrl.abort();
           break;
         }
         if (out.acted) { acted = true; verifyDone = false; }
-        if (out.changesScreen) { changed = true; ctrl.abort(); break; } // a big change: stop this turn, look again
-        if (!out.ok && out.stop) { ctrl.abort(); break; }
+        if (out.changesScreen) { changed = true; break; } // a big change: stop this turn, look again
+        if (!out.ok && out.stop) break;
       }
-      await call;
+      // The rest of this turn's text is not run, but the stream is let finish (≤ 2 s) so its token usage is known —
+      // cutting it saves nothing (generated tokens are billed) and lost the usage of the turn.
+      await Promise.race([call, sleep(2000)]);
+      if (!streamDone) ctrl.abort();
     } catch (e) {
       d.log("planner.error", { turn, error: String(e).slice(0, 200) });
       return end("failed", String((e as Error).message ?? e), turn);
