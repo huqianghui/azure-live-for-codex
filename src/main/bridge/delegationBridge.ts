@@ -194,6 +194,9 @@ export class DelegationBridge {
         if (ev.delegation?.target === "client" || ev.delegation?.target === undefined) void this.onDelegation(sessionId, String(ev.delegation?.id));
         break;
       case "error":
+        // A client event sent while the session closes (the user hung up, Skydive stopped) is refused by Azure:
+        // nothing failed, so it is logged, not shown as an error in the conversation.
+        if (/session is closing/i.test(String(ev.error?.message ?? ""))) break;
         this.addSystem(`Live 错误：${ev.error?.code ?? ""} ${ev.error?.message ?? ""}`.trim());
         this.deps.onChange();
         break;

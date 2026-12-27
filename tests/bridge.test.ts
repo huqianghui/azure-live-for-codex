@@ -58,6 +58,15 @@ describe("DelegationBridge", () => {
     expect(h.bridge.task?.turnId).toBe("turn-1");
   });
 
+  it("a refused event while the session closes is not shown as an error; other errors are", () => {
+    const h = harness();
+    h.ev("s1", started("s1"));
+    h.ev("s1", { type: "error", error: { type: "invalid_request_error", message: "The session is closing and cannot accept new client events." } });
+    expect(h.bridge.transcriptEntries.some((t) => t.text.includes("Live 错误"))).toBe(false);
+    h.ev("s1", { type: "error", error: { code: "rate_limit", message: "slow down" } });
+    expect(h.bridge.transcriptEntries.some((t) => t.text.includes("Live 错误：rate_limit slow down"))).toBe(true);
+  });
+
   it("ignores a repeated delegation id", async () => {
     const h = harness();
     h.ev("s1", started("s1"));

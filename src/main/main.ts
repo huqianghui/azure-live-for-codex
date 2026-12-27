@@ -1374,8 +1374,9 @@ function createCapsule(): void {
   });
   capsule.setAlwaysOnTop(true, "floating");
   capsule.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  // Keep our own controls out of the desktop video GPT-Live sees.
-  capsule.setContentProtection(true);
+  // Keep our own controls out of the desktop video GPT-Live sees. --alc-record (README recordings, with --alc-demo)
+  // leaves the capsule visible to screen recording, so a recording shows what the user sees.
+  capsule.setContentProtection(!app.commandLine.hasSwitch("alc-record"));
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) void capsule.loadURL(`${MAIN_WINDOW_VITE_DEV_SERVER_URL}#capsule`);
   else void capsule.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`), { hash: "capsule" });
   capsule.on("closed", () => (capsule = null));
@@ -1680,6 +1681,7 @@ async function discoverEnvironment(): Promise<void> {
     codexVersion: codexPath ? await codexVersion(codexPath, childEnv) : null,
     // Presentation mode (--alc-demo): never show the real resource name on screen (demos, recordings).
     azureHost: codexCfg?.baseUrl ? (app.commandLine.hasSwitch("alc-demo") ? "your-resource.openai.azure.com" : new URL(codexCfg.baseUrl).host) : null,
+    demo: app.commandLine.hasSwitch("alc-demo"),
     azureKeyEnv: keyEnv,
     hasAzureKey: Boolean(apiKey),
     codexProvider: codexCfg?.provider ?? null,

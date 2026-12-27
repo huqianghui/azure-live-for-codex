@@ -135,6 +135,8 @@ export interface EnvironmentInfo {
   codexPath: string | null;
   codexVersion: string | null;
   azureHost: string | null;
+  /** Presentation mode (--alc-demo): no resource name, no project or thread titles on screen. */
+  demo?: boolean;
   azureKeyEnv: string;
   hasAzureKey: boolean;
   codexProvider: string | null;

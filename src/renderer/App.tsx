@@ -217,7 +217,8 @@ export function App() {
           <p className="side-hint">当前项目在受 macOS 隐私保护的目录里。请点“+”重新选择一次，或在“系统设置 → 隐私与安全性 → 文件与文件夹”里允许本应用。</p>
         )}
         <div className="recents">
-          {projects(threads, s.settings.workspace).map((p) => (
+          {/* Presentation mode: the owner's project and thread titles stay off recordings. */}
+          {!s.env.demo && projects(threads, s.settings.workspace).map((p) => (
             <div key={p.cwd} className="project">
               <button
                 className={`nav-item project-head ${p.cwd === s.settings.workspace ? "current" : ""}`}
@@ -242,7 +243,7 @@ export function App() {
               ))}
             </div>
           ))}
-          {threads.length === 0 && <p className="side-hint">还没有 Codex 线程。</p>}
+          {!s.env.demo && threads.length === 0 && <p className="side-hint">还没有 Codex 线程。</p>}
         </div>
 
         <div className="side-footer">
