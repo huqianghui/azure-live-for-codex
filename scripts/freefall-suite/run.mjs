@@ -96,6 +96,7 @@ const NO_OPEN_AT_START = ["TextEdit", "Visual Studio Code", "Visual Studio Code 
 const STATE = path.join(E2E, "host-base.json");
 const seedSteps = () => JSON.parse(readFileSync(path.join(FF, "seed.json"), "utf8")).steps;
 const step = (node) => JSON.parse(vocab("step", JSON.stringify(node)));
+const osaLong = (ms, ...lines) => bash(`osascript ${lines.map((l) => "-e " + q(l)).join(" ")}`, ms);
 const osa = (...lines) => bash(`osascript ${lines.map((l) => "-e " + q(l)).join(" ")}`, 60000);
 const running = (app) => bash(`osascript -e 'application ${JSON.stringify(app)} is running'`).stdout.trim() === "true";
 // The person's own folders are looked at one level deep only (a case makes "budget copy.csv" in Downloads, a folder
@@ -159,6 +160,21 @@ function applySeedDefaults() { for (const s of seedSteps()) if (s.set_default) b
 const keyDark = () => /dark/i.test(bash("defaults read -g AppleInterfaceStyle 2>/dev/null").stdout ?? "");
 const liveDark = () => /true/.test(osa('tell application "System Events" to tell appearance preferences to return dark mode').stdout ?? "");
 const setDark = (dark) => osa(`tell application "System Events" to tell appearance preferences to if dark mode is not ${dark} then set dark mode to ${dark}`);
+// Every reset sends the run's notes to "Recently Deleted", where they stay for 30 days: after a few runs it held ~380
+// copies of "Ideas", and the busy_note helper (`exists first note whose name is "Busy"`) found a deleted "Busy" and
+// wrote into it instead of making a new one. Deleting there is final, so only the suite's own note titles, created
+// since this account was seeded, are removed; the person's own deleted notes are left alone.
+function purgeDeletedTestNotes(st) {
+  const titles = new Set();
+  const walk = (o) => { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) { if ((k === "title" || k === "to") && typeof v === "string") titles.add(v); walk(v); } };
+  for (const c of JSON.parse(vocab("cases"))) if (/note/i.test(JSON.stringify(c))) walk(c);
+  walk(seedSteps());
+  const ago = Math.max(0, Math.floor((Date.now() - Date.parse(st.saved_at)) / 1000) + 120); // the seed is made just before saved_at
+  osaLong(600000, 'tell application "Notes"', `set cutoff to (current date) - ${ago}`, `set names to {${[...titles].map((t) => JSON.stringify(t)).join(", ")}}`,
+    'repeat with f in (every folder whose name is "Recently Deleted" or name is "最近删除")',
+    'set ids to id of (every note of f whose creation date > cutoff)', 'set nms to name of (every note of f whose creation date > cutoff)',
+    'repeat with i from 1 to count of ids', 'if item i of nms is in names then', 'try', 'delete note id (item i of ids)', 'end try', 'end if', 'end repeat', 'end repeat', 'end tell');
+}
 function writeSeedFiles() { for (const s of seedSteps()) if (s.write_file) must(bash(step(s)), `seed ${s.write_file.path}`); }
 
 function saveBase() {
@@ -204,6 +220,7 @@ function restoreBase(caseId = "between") {
   for (const c of ["Work", "Home"]) osa(`tell application "Calendar" to if exists calendar "${c}" then tell calendar "${c}" to delete every event`);
   const keepEv = new Set(st.events);
   for (const uid of eventUids()) if (!keepEv.has(uid)) osa('tell application "Calendar"', 'repeat with c in calendars', `try`, `delete (every event of c whose uid is ${JSON.stringify(uid)})`, 'end try', 'end repeat', 'end tell');
+  purgeDeletedTestNotes(st);
   seedNotesAndEvents();
   restoreMail(st);
   st.notes = noteIds(); st.events = eventUids();
@@ -385,6 +402,7 @@ const NEEDS_MAIL = (c) => c.id === "calendar-009-invite" || (!MAIL_OK && (c.app 
 const [op, ...rest] = process.argv.slice(2);
 const sel = rest.filter((a) => !a.startsWith("--"));
 if (op === "setup") { await setup(); process.exit(0); }
+if (op === "purge-notes") { purgeDeletedTestNotes(JSON.parse(readFileSync(STATE, "utf8"))); process.exit(0); }
 if (op === "teardown") { if (existsSync(STATE)) teardown(); process.exit(0); }
 if (op !== "run") { console.log("usage: run.mjs setup | run [case ids or tags…] | teardown   (with --in-my-account)"); process.exit(2); }
 if (!existsSync(STATE)) { console.error("not seeded: run `run.mjs setup --in-my-account` first"); process.exit(1); }

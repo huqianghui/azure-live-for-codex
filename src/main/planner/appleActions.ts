@@ -22,6 +22,7 @@ export type AppleAction =
   | { do: "finder.newFolder"; in: string; name: string }
   | { do: "finder.duplicate"; path: string }
   | { do: "finder.move"; path: string; to: string; create?: boolean }
+  | { do: "finder.copy"; path: string; to: string; create?: boolean }
   | { do: "finder.rename"; path: string; to: string }
   | { do: "finder.reveal"; path: string }
   | { do: "finder.open"; path: string };
@@ -37,7 +38,7 @@ script {"do":"screenshot.folder","path":"~/Documents"}                   (where 
 script {"do":"mail.flag","subject":"…"}   script {"do":"mail.read","subject":"…","read":true}   script {"do":"mail.move","subject":"…","mailbox":"Receipts"}
 script {"do":"mail.reply","subject":"Lunch","text":"Friday works"}       (a reply draft, saved and open in its window, NOT sent; "all":true replies to all)
 script {"do":"finder.newFolder","in":"~/Documents","name":"Taxes"}   script {"do":"finder.duplicate","path":"~/Downloads/budget.csv"}
-script {"do":"finder.move","path":"~/Downloads/a.txt","to":"~/Documents","create":true}   script {"do":"finder.rename","path":"~/Desktop/a.txt","to":"b.txt"}
+script {"do":"finder.move","path":"~/Downloads/a.txt","to":"~/Documents","create":true}   script {"do":"finder.copy","path":"~/Documents/report.txt","to":"~/Desktop"}   script {"do":"finder.rename","path":"~/Desktop/a.txt","to":"b.txt"}
 script {"do":"finder.reveal","path":"~/Projects/web/a.txt"}              (open its folder in Finder with it selected)
 script {"do":"finder.open","path":"~/Projects/web"}                      (a Finder window showing that folder; also "Go to Folder")
 - Paths start with ~/ (the user's home). Several files: one line each.
@@ -166,6 +167,7 @@ export function scriptFor(a: AppleAction, home = "/Users/me"): { lines: string[]
     case "finder.newFolder":
     case "finder.duplicate":
     case "finder.move":
+    case "finder.copy":
     case "finder.rename":
     case "finder.reveal":
     case "finder.open": {
@@ -179,7 +181,8 @@ export function scriptFor(a: AppleAction, home = "/Users/me"): { lines: string[]
       if (a.do === "finder.rename") return a.to?.trim() && !a.to.includes("/") ? { lines: ['tell application "Finder"', `set name of ${item(src)} to ${asStr(a.to)}`, "end tell", 'return "renamed"'] } : { error: "finder.rename needs a new name without /" };
       const dst = homePath(a.to, home);
       if (!dst) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
-      return { lines: [...(a.create ? [`do shell script "mkdir -p " & quoted form of ${asStr(dst)}`] : []), 'tell application "Finder"', `move ${item(src)} to ${item(dst)}`, "end tell", 'return "moved"'] };
+      const verb = a.do === "finder.copy" ? "duplicate" : "move";
+      return { lines: [...(a.create ? [`do shell script "mkdir -p " & quoted form of ${asStr(dst)}`] : []), 'tell application "Finder"', `${verb} ${item(src)} to ${item(dst)}`, "end tell", a.do === "finder.copy" ? 'return "copied"' : 'return "moved"'] };
     }
     default:
       return { error: `unknown action ${(a as { do?: string }).do}` };

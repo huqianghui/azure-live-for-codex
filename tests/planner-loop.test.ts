@@ -236,6 +236,10 @@ describe("read-only actions", () => {
     expect((scriptFor({ do: "screenshot.folder", path: "~/Documents" }, "/Users/a") as { lines: string[] }).lines[0]).toBe('set p to "/Users/a/Documents"');
     expect(scriptFor({ do: "screenshot.folder", path: "/tmp" }, "/Users/a")).toMatchObject({ error: expect.any(String) });
   });
+  it("finder.copy duplicates into the folder, leaving the original", () => {
+    const js = (scriptFor({ do: "finder.copy", path: "~/Documents/report.txt", to: "~/Desktop" }, "/Users/a") as { lines: string[] }).lines.join("\n");
+    expect(js).toContain('duplicate (POSIX file "/Users/a/Documents/report.txt" as alias) to (POSIX file "/Users/a/Desktop" as alias)');
+  });
   it("mail.reply drafts and saves a reply, never sends", () => {
     const js = (scriptFor({ do: "mail.reply", subject: "Lunch", text: "Friday works" }) as { lines: string[] }).lines.join("\n");
     expect(js).toContain("reply m with opening window");

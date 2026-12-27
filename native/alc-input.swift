@@ -266,11 +266,15 @@ func targetApp(skip: pid_t) -> NSRunningApplication? {
   return nil
 }
 
-func collect(_ win: AXUIElement) -> (items: [(String, String, AXUIElement)], emptyWeb: Bool) {
+/// The walk stops after `budget` seconds with what it has: a Finder "Recents" window (a live Spotlight query, hundreds
+/// of rows) took ~25 s to list, and commands run one at a time, so a menu press queued behind it timed out.
+func collect(_ win: AXUIElement, budget: Double = 2.5) -> (items: [(String, String, AXUIElement)], emptyWeb: Bool) {
   var out: [(String, String, AXUIElement)] = [], seen: [String: Int] = [:], visited = 0, sawWeb = false, webItems = 0
+  let until = Date().addingTimeInterval(budget)
   func walk(_ e: AXUIElement, _ d: Int, _ inWeb: Bool) {
     visited += 1
     if d > 40 || visited > 6000 { return }
+    if visited % 25 == 0 && Date() > until { visited = 6001; return }
     let role = str(e, "AXRole")
     let web = inWeb || role == "AXWebArea"
     if role == "AXWebArea" { sawWeb = true }
@@ -414,9 +418,11 @@ func windowShot(_ pid: pid_t, maxW: Int) -> [String: Any] {
 /// question is answered from when there is no usable screenshot (Stage Manager thumbnails).
 func screenTexts(_ win: AXUIElement, max: Int = 60) -> [[String: Any]] {
   var out: [[String: Any]] = [], visited = 0, seen = Set<String>()
+  let until = Date().addingTimeInterval(1.0)
   func walk(_ e: AXUIElement, _ d: Int) {
     visited += 1
     if d > 30 || visited > 1500 || out.count >= max { return }
+    if visited % 25 == 0 && Date() > until { visited = 1501; return }
     let role = str(e, "AXRole")
     if role == "AXStaticText" || role == "AXHeading" {
       let t = str(e, "AXValue").isEmpty ? str(e, "AXTitle") : str(e, "AXValue")
@@ -1194,6 +1200,8 @@ func openApp(_ name: String, activate: Bool, args: [String] = []) -> [String: An
 // Stdin is read on its own thread so the main thread can run a run loop: NSWorkspace (frontmost app) only stays
 // current with one. End of input ends the helper once the queued commands are done.
 let worker = DispatchQueue(label: "alc-input.worker")
+// One accessibility call to an app that is busy waits 6 s by default; 3 s keeps one stuck app from holding the queue.
+AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 3.0)
 Thread {
   while let line = readLine() {
     guard let data = line.data(using: .utf8), let cmd = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let op = cmd["op"] as? String else {
