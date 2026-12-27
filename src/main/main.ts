@@ -859,7 +859,9 @@ function plannerDeps(): PlannerDeps {
       await refreshAxList(true);
       for (let i = 0; i < 3 && axList && axList.elements.length === 0; i++) { await new Promise((r) => setTimeout(r, 600)); await refreshAxList(true); }
       if (!axList) return null;
-      return { app: axList.app, pid: axList.pid, window: axList.window, document: axList.document, elements: axList.elements as any, focusedEditable: axList.focusedEditable };
+      // The window's text too (labels, values), for questions and for windows without a usable screenshot.
+      const t = await executor.send({ op: "axlist", pid: axList.pid, texts: true }, 8000).catch(() => null);
+      return { app: axList.app, pid: axList.pid, window: axList.window, document: axList.document, elements: axList.elements as any, focusedEditable: axList.focusedEditable, texts: Array.isArray(t?.texts) ? t!.texts : [] };
     },
     shot: async (pid) => {
       // A password manager's window never goes to a model (the masks for shared frames, src/shared/masks.ts).

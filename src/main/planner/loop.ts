@@ -11,7 +11,7 @@ import { elementTable, systemPrompt, turnText, type ActMode, type AxElement, typ
 /** One step for the helper (the app's Step type). */
 export type HelperStep = { press: string } | { type: string; replace?: boolean } | { key: string; mods?: string[] } | { scroll: "up" | "down" | "left" | "right"; amount?: number };
 
-export interface PlannerList { app: string; pid: number; window: string; document?: string; elements: AxElement[]; focused?: AxElement; focusedEditable?: boolean }
+export interface PlannerList { app: string; pid: number; window: string; document?: string; elements: AxElement[]; focused?: AxElement; focusedEditable?: boolean; texts?: { text: string; x: number; y: number }[] }
 export interface PlannerDeps {
   mode: () => ActMode;
   list: () => Promise<PlannerList | null>;
@@ -88,7 +88,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
     if (!list) return end("failed", "读不到当前应用", turn - 1);
     const shot = await d.shot(list.pid).catch(() => null);
     const table = elementTable(list.elements, shot, `t${turn}`);
-    const text = turnText({ task, app: list.app, window: list.window, document: list.document, history, notes: d.notes(list.app), skill: d.skill(list.app), table: table.lines, turn, tasks: d.tasks?.list() })
+    const text = turnText({ task, app: list.app, window: list.window, document: list.document, history, notes: d.notes(list.app), skill: d.skill(list.app), table: table.lines, turn, tasks: d.tasks?.list(), texts: (list.texts ?? []).map((t) => t.text), shot: Boolean(shot) })
       + (verifyDone ? "\n\nYou wrote done after acting last turn: check this screenshot. If the task is complete, write done again; otherwise go on." : "");
     // Lines as they complete: our own `script {…}` and `handoff "…"` first, everything else in freefall's grammar.
     const queue: Parsed[] = [];
@@ -183,7 +183,8 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
   switch (c.verb) {
     case "el_press": return el ? helper([{ press: el.name }], /^(AXRow|AXCell|AXTab|AXLink|AXMenuItem)$/.test(el.role)) : { ok: false, note: "stale_target", stop: true };
     case "el_focus": return el ? helper([{ press: el.name }]) : { ok: false, note: "stale_target", stop: true };
-    case "el_type": return el ? helper([{ press: el.name }, { type: String(c.args.text) }]) : { ok: false, note: "stale_target", stop: true };
+    // type #N "x" sets the field to x (a search, a name, a value): what it held is replaced, as a person retyping.
+    case "el_type": return el ? helper([{ press: el.name }, { type: String(c.args.text), replace: true }]) : { ok: false, note: "stale_target", stop: true };
     case "type": return helper([{ type: String(c.args.text) }]);
     case "press": {
       const keys = (c.args.keys as string[]).map((k) => (k === "option" ? "alt" : k === "control" ? "ctrl" : k));

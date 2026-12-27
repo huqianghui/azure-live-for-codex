@@ -32,7 +32,7 @@ ${ACTION_HELP}
 
 Element commands (this turn lists the app's accessibility elements as #N):
 press #N                  (press a button, link, checkbox, tab, row or menu item; on a text field it focuses it)
-type #N "text"            (focus field #N and type into it)
+type #N "text"            (set field #N to text: what it held is replaced; to add to it, focus #N then type "…")
 focus #N                  (focus element #N)
 - Prefer these over coordinates whenever the element you need is in the list: they are faster and do not miss.
 - Elements marked (in open menu), (in open popover), (in open sheet) or (in open dialog) are on top and listed first. When one matches, use it: a control with the same name behind it may be covered.
@@ -101,7 +101,7 @@ export function elementTable(els: AxElement[], shot: Shot | null, table: string,
 }
 
 /** The user turn: the task, what happened so far, the app's skill / the person's notes, the element table. */
-export function turnText(p: { task: string; app: string; window: string; document?: string; history: string[]; notes: string[]; skill: string; table: string[]; turn: number; now?: Date; tasks?: { id: number; title: string; done: boolean }[] }): string {
+export function turnText(p: { task: string; app: string; window: string; document?: string; history: string[]; notes: string[]; skill: string; table: string[]; turn: number; now?: Date; tasks?: { id: number; title: string; done: boolean }[]; texts?: string[]; shot?: boolean }): string {
   const now = p.now ?? new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][now.getDay()]} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
@@ -114,5 +114,6 @@ export function turnText(p: { task: string; app: string; window: string; documen
     p.notes.length ? `The user's notes for this app: ${p.notes.join("; ")}` : "",
     p.history.length ? `Done so far (turn ${p.turn - 1}):\n${p.history.slice(-24).join("\n")}` : "",
     p.table.length ? `Elements (#N):\n${p.table.join("\n")}` : "Elements: none listed this turn (use coordinates or keys).",
+    p.texts && p.texts.length ? `Text on screen${p.shot === false ? " (no screenshot this turn: the window is not visible, read it here)" : ""}:\n${p.texts.slice(0, 60).map((t) => quote(t.slice(0, 160))).join("\n")}` : "",
   ].filter(Boolean).join("\n\n");
 }

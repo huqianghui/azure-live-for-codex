@@ -377,11 +377,18 @@ func documentPath(_ w: AXUIElement) -> String? {
 /// window only (covered windows are captured as they are, nothing else on screen is), scaled to at most `maxW` px.
 /// Returns the image size and the window's frame in screen points, so a point on the image maps back to the screen.
 func windowShot(_ pid: pid_t, maxW: Int) -> [String: Any] {
-  let info = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
+  // All windows, not only those on screen: with Stage Manager an app behind is a thumbnail at the side and its window
+  // is "off screen", yet screencapture -l still reads its own buffer (the fixture behind Firefox, 2026-12-27).
+  let info = (CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
   // The app's main window: the largest of its normal windows (the first in the list can be a 32 pt toolbar strip).
   let area: ([String: Any]) -> Double = { d in let b = d[kCGWindowBounds as String] as? [String: Any]; return ((b?["Width"] as? Double) ?? 0) * ((b?["Height"] as? Double) ?? 0) }
   let mine = info.filter { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid && ($0[kCGWindowLayer as String] as? Int) == 0 }
-  guard let w = mine.max(by: { area($0) < area($1) }),
+  // The window the person sees for this app: the one named like its focused window, else the largest; a Stage
+  // Manager thumbnail (99×99) or an empty helper window gives no useful picture, so none is sent.
+  let axTitle = attr(AXUIElementCreateApplication(pid), "AXFocusedWindow").map { str($0 as! AXUIElement, "AXTitle") } ?? ""
+  let named = axTitle.isEmpty ? [] : mine.filter { ($0[kCGWindowName as String] as? String) == axTitle }
+  let bigEnough: ([String: Any]) -> Bool = { d in let b = d[kCGWindowBounds as String] as? [String: Any]; return ((b?["Width"] as? Double) ?? 0) >= 200 && ((b?["Height"] as? Double) ?? 0) >= 150 }
+  guard let w = (named.isEmpty ? mine : named).filter(bigEnough).max(by: { area($0) < area($1) }),
         let num = w[kCGWindowNumber as String] as? Int,
         let b = w[kCGWindowBounds as String] as? [String: Any] else { return ["ok": false, "error": "no window"] }
   let frame = CGRect(x: (b["X"] as? Double) ?? 0, y: (b["Y"] as? Double) ?? 0, width: (b["Width"] as? Double) ?? 0, height: (b["Height"] as? Double) ?? 0)
@@ -403,7 +410,26 @@ func windowShot(_ pid: pid_t, maxW: Int) -> [String: Any] {
   return ["ok": true, "w": outW, "h": outH, "x": Int(frame.minX), "y": Int(frame.minY), "sw": Int(frame.width), "sh": Int(frame.height), "jpeg": jpg.base64EncodedString()]
 }
 
-func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0) -> [String: Any] {
+/// The window's static text (labels, values of read-only fields), for the planner's "Text on screen": what a
+/// question is answered from when there is no usable screenshot (Stage Manager thumbnails).
+func screenTexts(_ win: AXUIElement, max: Int = 60) -> [[String: Any]] {
+  var out: [[String: Any]] = [], visited = 0, seen = Set<String>()
+  func walk(_ e: AXUIElement, _ d: Int) {
+    visited += 1
+    if d > 30 || visited > 4000 || out.count >= max { return }
+    let role = str(e, "AXRole")
+    if role == "AXStaticText" || role == "AXHeading" {
+      let t = str(e, "AXValue").isEmpty ? str(e, "AXTitle") : str(e, "AXValue")
+      let f = frame(e)
+      if !t.isEmpty && t.count <= 300 && !seen.contains(t) && f.width > 0 { seen.insert(t); out.append(["text": t, "x": Int(f.minX), "y": Int(f.minY)]) }
+    }
+    for c in kids(e) { walk(c, d + 1) }
+  }
+  walk(win, 0)
+  return out
+}
+
+func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0, texts: Bool = false) -> [String: Any] {
   guard AXIsProcessTrusted() else { return ["ok": false, "error": "not trusted"] }
   let t0 = Date()
   var chosen: NSRunningApplication? = pid != 0 ? runningApp(pid) : targetApp(skip: skip)
@@ -444,6 +470,7 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0) -> 
           "focusedEditable": focusedEditable(root), "focusedSecure": focusedSecure(root), "elements": elements,
           "ms": Int(Date().timeIntervalSince(t0) * 1000)].merging(fitted.map { ["fitted": $0] } ?? [:]) { a, _ in a }
     .merging(documentPath(w).map { ["document": $0] } ?? [:]) { a, _ in a }
+    .merging(texts ? ["texts": screenTexts(w)] : [:]) { a, _ in a }
 }
 
 func onScreen(_ f: CGRect) -> Bool {
@@ -1233,7 +1260,7 @@ func handle(_ op: String, _ cmd: [String: Any]) {
     reply(["ok": true, "pid": ownerPid(x, y) ?? 0])
   case "axlist":
     reply(axList(skip: pid_t((cmd["skipPid"] as? Int) ?? 0), pid: pid_t((cmd["pid"] as? Int) ?? 0),
-                 prefer: pid_t((cmd["prefer"] as? Int) ?? 0), frontWas: pid_t((cmd["frontWas"] as? Int) ?? 0)))
+                 prefer: pid_t((cmd["prefer"] as? Int) ?? 0), frontWas: pid_t((cmd["frontWas"] as? Int) ?? 0), texts: (cmd["texts"] as? Bool) ?? false))
   case "open":
     reply(openApp((cmd["name"] as? String) ?? "", activate: (cmd["activate"] as? Bool) ?? false, args: (cmd["args"] as? [String]) ?? []))
   case "findapp":  // read-only, for tests: which app a name resolves to
