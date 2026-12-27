@@ -192,3 +192,13 @@ describe("planner cost", () => {
     expect(costUsd("unknown-model", { input: 1, cached: 0, output: 1 })).toBeNull();
   });
 });
+
+describe("planner: a script's result is the evidence", () => {
+  it("done after a script action ends in one turn (no extra look)", async () => {
+    const t = deps(['script {"do":"finder.newFolder","in":"~/Documents","name":"Taxes"}\ndone "Made Taxes"']);
+    t.d.script = async () => ({ ok: true, out: "made" });
+    t.d.home = "/Users/a";
+    const r = await runPlanner("Make a new folder called Taxes in Documents", t.d);
+    expect(r).toMatchObject({ status: "done", turns: 1 });
+  });
+});

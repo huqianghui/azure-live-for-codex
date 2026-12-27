@@ -54,7 +54,10 @@ export async function settle(d: Pick<PlannerDeps, "list" | "stopped">, before: s
   let last: string | null = null, stableSince = t0, reacted = false;
   while (now() - t0 < REACT_MS + EXTRA_MS) {
     if (d.stopped()) return "stopped";
-    const l = await d.list();
+    let timer: NodeJS.Timeout | undefined;
+    const cap = new Promise<undefined>((res) => { timer = setTimeout(() => res(undefined), Math.max(0, REACT_MS + EXTRA_MS - (now() - t0))); });
+    const l = await Promise.race([d.list(), cap]).finally(() => clearTimeout(timer));
+    if (l === undefined) return "bound"; // a slow list (Finder, 150 rows) must not stretch the wait past its bound
     if (!l) return "gone";
     const sig = signature(l);
     const busy = l.elements.some((e) => BUSY.test(e.role));
@@ -116,7 +119,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       .catch((e) => { if (!ctrl.signal.aborted) throw e; })
       .finally(() => { if (pending.trim()) takeLine(pending); pending = ""; streamDone = true; wake?.(); });
 
-    let acted = false, changed = false, finished: { status: PlannerResult["status"]; text: string } | null = null;
+    let acted = false, actedUi = false, changed = false, finished: { status: PlannerResult["status"]; text: string } | null = null;
     try {
       while (!finished) {
         if (!queue.length) {
@@ -134,11 +137,12 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
         d.log("planner.line", { turn, verb: p.verb, ok: out.ok, note: out.note.slice(0, 80) });
         if (out.final) {
           // done right after acting in the same turn: look at the result first (freefall's step check).
-          if (out.final.status === "done" && acted && !verifyDone) { verifyDone = true; history.push("(done was written after acting: verify next turn)"); break; }
+          // A script's own result is the evidence ("ok: made"); only UI steps are checked on the next screenshot.
+          if (out.final.status === "done" && actedUi && !verifyDone) { verifyDone = true; history.push("(done was written after acting: verify next turn)"); break; }
           finished = out.final;
           break;
         }
-        if (out.acted) { acted = true; verifyDone = false; }
+        if (out.acted) { acted = true; verifyDone = false; if (p.verb !== "script") actedUi = true; }
         if (out.changesScreen) { changed = true; break; } // a big change: stop this turn, look again
         if (!out.ok && out.stop) break;
       }
@@ -156,7 +160,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       // A turn with nothing done: once more with the rejection in view, then give up to Codex.
       if (history.slice(-3).every((h) => h.includes("rejected")) && turn >= 2) return end("handoff", "规划没有给出能执行的步骤", turn);
     }
-    if (acted || changed) {
+    if (actedUi || changed) {
       const why = await settle(d, signature(list), sleep);
       if (why !== "still") d.log("planner.settle", { turn, why });
     }

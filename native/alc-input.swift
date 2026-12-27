@@ -416,7 +416,7 @@ func screenTexts(_ win: AXUIElement, max: Int = 60) -> [[String: Any]] {
   var out: [[String: Any]] = [], visited = 0, seen = Set<String>()
   func walk(_ e: AXUIElement, _ d: Int) {
     visited += 1
-    if d > 30 || visited > 4000 || out.count >= max { return }
+    if d > 30 || visited > 1500 || out.count >= max { return }
     let role = str(e, "AXRole")
     if role == "AXStaticText" || role == "AXHeading" {
       let t = str(e, "AXValue").isEmpty ? str(e, "AXTitle") : str(e, "AXValue")
