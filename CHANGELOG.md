@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.2.5.0 (2026-12-27)
+
+The planner loop, after freefall (MIT, github.com/walidboulanouar/freefall): measured on freefall's own 100-case
+macOS suite, run in the owner's account (docs/FREEFALL-COMPARISON.md).
+
+### Added
+- **Planner loop** (`src/main/planner`): every turn the model (gpt-6.1-terra on Azure, a setting) gets the target
+  window's screenshot and its numbered accessibility elements, writes command lines, and each line runs as it
+  streams — through the gate — then the screen settles and the next turn sees the result. `done` written right after
+  acting is verified on the next screenshot. Codex takes over on `handoff`, no progress, or the limits.
+- freefall's line grammar and `open`-link checks, ported (6000/6000 of its recorded cases match); its macOS key rules
+  (delete / quit-close / send combos) and the Delete floor (562/562).
+- **macOS app actions** (`script {json}`): vetted AppleScript for Calendar (add, move, rename, find), Notes (add,
+  rename, append), Mail (flag, read, move) and Finder (new folder, duplicate, move, rename, reveal) inside the home
+  folder; never delete or send.
+- The user's own task list (`task add / done`), the date and time in every turn, answers that keep times and numbers
+  as on screen, `open` for files (in the editor in front), app aliases (code editor, browser, mail, settings).
+- Electron apps (VS Code, Slack, Teams desktop) are asked for their accessibility tree; Codex in Skydive gets the
+  screenshot and the front app, window and file.
+
+### Fixed
+- Computer use allowed in Settings no longer asks for every tool call (19 asks for one file copy).
+- Skydive returns to ready after every request (it stayed "acting"); typed requests show "working" at once.
+- The helper's full macOS key table (Cmd+D failed); it re-reads the target app's list when the one in hand is of
+  another app; a 1×1 utility dialog (Typeless) is not the target app.
+- The planner never hangs: model stream timeouts, a 125 s cap, the newest request replaces one still running.
+- A missing Codex workspace falls back to the home folder.
+
+### Verified (freefall's suite, owner's account, 23 cases run in both rounds)
+- Round 1 (0.2.4.2): 3/23, median of a pass 41.5 s. Round 2 (this build, partly): 14/23, median 19.9 s; editor 8/10
+  (was 0/10). Rest of the suite: rerun pending.
+
 ## 0.2.4.2 (2026-12-26)
 
 ### Fixed

@@ -61,6 +61,33 @@ a missing Codex workspace failed every task.
 | Skydive back to ready after every request; an app with no window yet is read again before routing | — |
 | A missing Codex workspace falls back to the home folder | — |
 
-## Round 2
+## Round 2 — build 0.2.5.0, the planner loop (2026-12-27)
 
-(to be filled in after the rerun)
+What was taken from freefall (MIT), and how it maps to the differences:
+
+| # | Taken / built | Where |
+|---|---|---|
+| 1 | Line grammar, streamed: a line runs as soon as it is complete (6000/6000 parity with freefall's recorded cases) | `src/main/planner/lines.ts`, `loop.ts` |
+| 2 | Every turn: the target window's screenshot + `#N role "name" @x,y` elements; Codex gets the screenshot too | `prompt.ts`, helper `shot` |
+| 3 | `done` after acting is checked on the next screenshot (a step check, before a separate decider model) | `loop.ts` |
+| 4 | Gate floors: risky element names, delete / quit-close / send combos, the Delete floor (562/562 parity), newline typing, passwords | `gate.ts` |
+| 5 | `open` for apps, folders, files, http(s), mailto; the task list; the date and time | `prompt.ts`, `main.ts` |
+| ours | macOS app actions: AppleScript for Calendar, Notes, Mail, Finder (one exact line instead of a dozen clicks) | `appleActions.ts` |
+
+Same 23 cases as round 1 (the ones both rounds ran):
+
+| | Round 1 | Round 2 |
+|---|---|---|
+| Pass | 3/23 | **14/23** |
+| Editor | 0/10 | 8/10 |
+| Calendar | 1/9 | 4/9 (3 of the 5 left were freefall's own check failing on macOS 27 — fixed for the next run) |
+| Median time of a pass | 41.5 s | 19.9 s |
+| Went to Codex | 19 | 5 |
+
+Model: gpt-6.1-terra over gpt-6-luna (freefall's pick) — on the same probes terra did not refuse "Buy the blue mug"
+and waited for the result before `done`; first text ≈ 2.0–2.5 s for both. Tokens: ≈ 2,300–3,300 input per turn with
+the screenshot. Cost per case: to be computed from the logged usage and Azure's price list.
+
+Found by the run and fixed: freefall's calendar checks fail on macOS 27 (`calendars whose name is` and `start date of
+e` need `get`); a utility's 1×1 status dialog was taken as the front app; a hung model stream froze the planner and
+every request after it; a still-running Codex task swallowed the next case as a steer.
