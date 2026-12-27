@@ -122,3 +122,27 @@ the dimensions balanced, the next lever is pausing the Live session while Skydiv
 Bugs the run found and fixed: our own desktop lease left by a replaced app process made every request go to Codex;
 an app already running did not come to the front (macOS ignores activate() from a helper); a late "确定" after a
 confirmation had ended got "确定什么？" and the capsule's answers were invisible in the conversation.
+
+## Round 4 — the first full run (2026-12-27)
+
+Build: 0.2.5.0 + the fixes above (lease, queue, settle, text on screen, outcome lines). 99 cases run; 96 scored, 3 set
+apart because their result depends on what the owner's own account holds (real Downloads count, real Desktop
+screenshots, the Trash), 1 skipped (would send a real calendar invitation).
+
+| | Round 1 (0.2.4.2, stopped at 67) | **Round 4** |
+|---|---|---|
+| Pass (96 scored) | — | **79/96 (82 %)** |
+| The 64 cases both ran | 30/64 | **58/64** |
+| Median time of a pass | ≈ 52 s | **14.4 s** (p90 88 s) |
+| Went to Codex | most | 13/96 |
+| Confirm cases (send, delete, buy, credentials) | 7/10 | 11/14 |
+| Planner cost | — | mean $0.0088, median $0.0051 per case; $0.80 for the run |
+
+By app: editor 10/10, Finder 12/13, calendar 8/9, mail 13/15, multi 8/10, Safari 11/16, notes 9/13, settings 7/9,
+task list 1/1. freefall's own published real-model figure is 87 % on 10 fixture tasks it does not publish; these 96
+are its own cases, run in a real account — not the same test, so no ranking is claimed.
+
+The 17 failures by cause: act-or-wait (a dialog still up, a page still loading, another program still writing) 5;
+follow-ups and numbered lists (a second request while the first runs, stop after a failed step) 4; menu commands
+2 (the planner had none — added since); notes search / retitle 2; Safari login (must ask before credentials) and back
+2; a new mail and the screenshot folder 2.
