@@ -19,6 +19,9 @@ const WORK = path.join(os.tmpdir(), `alc-demos-${process.pid}`);
 const WAV = path.join(WORK, "mic.wav");
 const logFile = path.join(os.homedir(), "Library/Logs/Azure Live for Codex/main.log");
 mkdirSync(WORK, { recursive: true });
+// The Mac stays awake for the whole run: a screen lock mid-recording records the lock screen (it happened).
+const awake = spawn("caffeinate", ["-dimsu"], { stdio: "ignore" });
+process.on("exit", () => awake.kill());
 const sh = (c, a, t = 60000) => execFileSync(c, a, { encoding: "utf8", timeout: t }).trim();
 const osa = (...l) => { try { return sh("osascript", l.flatMap((x) => ["-e", x])); } catch (e) { return `ERR ${e.message.split("\n")[0]}`; } };
 const scenes = process.argv.slice(2).filter((a) => !a.startsWith("--"));
@@ -69,6 +72,16 @@ const TARGET_RECT = [996, TOP, SW - 996 - 8, SH - TOP - 40];
 const REGION = [0, 36, SW, SH - 36 - 24];
 /** Move and size an app's window: the one named `title`, else its first window that is not minimized. */
 function place(proc, [x, y, w, h], title) {
+  if (proc === "Azure Live for Codex") {
+    // Our main window (not the capsule): the standard window titled like the app; retried while it appears.
+    for (let i = 0; i < 20; i++) {
+      const r = osa('tell application "System Events" to tell (first process whose name is "Azure Live for Codex")', `set w to (first window whose subrole is "AXStandardWindow")`, `set position of w to {${x}, ${y}}`, `set size of w to {${w}, ${h}}`, 'return (position of w as text) & " " & (size of w as text)', "end tell");
+      if (!r.startsWith("ERR")) { console.log("place", proc, r); return; }
+      execFileSync("sleep", ["0.5"]);
+    }
+    console.log("place", proc, "failed");
+    return;
+  }
   if (["Safari", "TextEdit", "Finder"].includes(proc)) {
     const r = osa(`tell application ${JSON.stringify(proc)} to set bounds of front window to {${x}, ${y}, ${x + w}, ${y + h}}`, `tell application ${JSON.stringify(proc)} to return bounds of front window as text`);
     console.log("place", proc, r);
