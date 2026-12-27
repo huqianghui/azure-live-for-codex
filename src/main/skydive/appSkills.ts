@@ -60,21 +60,30 @@ export const APP_SKILLS: AppSkill[] = [
   },
 ];
 
-// Apple's own apps (freefall's suite, 2026-12-26).
+// Apple's own apps (freefall's suite, 2026-12-26). The planner's script actions do these exactly in one line.
 APP_SKILLS.push(
   {
+    names: ["Calendar", "日历"],
+    text: "日历：加日程、改时间、改名、查日程一律用 script calendar.add / calendar.move / calendar.rename / calendar.find（不要在界面里点“+”或输入快速日程，那样常常输进了搜索框）。没说日历就不填 calendar。加完用 calendar.find 核对一次再 done。删除日程：选中后 press delete（会先问用户）。",
+  },
+  {
     names: ["Notes", "备忘录"],
-    text: "Notes（备忘录）：新建：press New Note（或 menu File > New Note），新备忘录已经获得焦点，直接 type 标题，key return，再 type 正文；不要再 press 列表里的备忘录行（列表已经变了）。改标题：标题就是正文的第一行，没有单独的标题框——press 那条备忘录的行，再 focus 正文（textarea），press cmd+up 到开头，press shift+cmd+right 选中第一行，type 新标题（会替换选中的字）。往备忘录里加一行：focus 正文，press cmd+down 到末尾，press return，type 内容。",
+    text: "Notes（备忘录）：优先用 script notes.add / notes.rename / notes.append。用界面时：新建：press New Note（或 menu File > New Note），新备忘录已经获得焦点，直接 type 标题，key return，再 type 正文；不要再 press 列表里的备忘录行（列表已经变了）。改标题：标题就是正文的第一行，没有单独的标题框——press 那条备忘录的行，再 focus 正文（textarea），press cmd+up 到开头，press shift+cmd+right 选中第一行，type 新标题（会替换选中的字）。往备忘录里加一行：focus 正文，press cmd+down 到末尾，press return，type 内容。",
   },
   {
     names: ["Finder", "访达"],
-    text: "访达：复制一份：选中文件后 menu File > Duplicate；新建文件夹 menu File > New Folder，再 type 名字、key return；重命名：选中后 key return，type 新名字，key return；移到废纸篓 menu File > Move to Trash（要确认）。显示路径栏 View > Show Path Bar。",
+    text: "访达：优先用 script finder.newFolder / duplicate / move / rename / open（路径以 ~/ 开头）。用界面时：复制一份：选中文件后 menu File > Duplicate；新建文件夹 menu File > New Folder，再 type 名字、key return；重命名：选中后 key return，type 新名字，key return；移到废纸篓 menu File > Move to Trash（要确认）。显示路径栏 View > Show Path Bar。",
   },
   {
     names: ["Safari"],
     text: "Safari：打开网页里的链接：press 页面里那个链接的名字；填表：press 输入框再 type；网址栏：menu File > Open Location…，type 网址，key return。",
   },
 );
+
+APP_SKILLS.push({
+  names: ["Mail", "邮件"],
+  text: "邮件：加旗标、标为已读 / 未读、移到某个邮箱用 script mail.flag / mail.read / mail.move（按主题找信）。回复、转发、新邮件用界面：选中那封信，menu Message > Reply / Forward，填好收件人和正文；发送会先问用户。",
+});
 
 export function skillFor(app: string | null | undefined): string {
   if (!app) return "";
