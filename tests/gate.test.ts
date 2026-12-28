@@ -46,6 +46,8 @@ describe("S4: what cannot be undone waits for the user", () => {
     expect(assessRisk("Delete the note called Old note", []).level).toBe("confirm");
     expect(assessRisk("Delete old-installer.dmg from Downloads", []).level).toBe("confirm");
     expect(assessRisk("删除这个文件", []).level).toBe("confirm");
+    expect(assessRisk("Type the login code from Carol's email into the login page in Safari and log in", []).level).toBe("confirm");
+    expect(assessRisk("用短信里的验证码登录", []).level).toBe("confirm");
   });
 
   it("password requests are caught before routing", () => {

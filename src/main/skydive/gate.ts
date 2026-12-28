@@ -52,8 +52,10 @@ const RISK_ZH = [
   "发送", "发出", "发给", "寄出", "回复全部", "提交", "删除", "删掉", "移除", "清空", "抹掉", "废纸篓", "付款", "支付", "付钱",
   "购买", "买下", "下单", "结账", "转账", "退款", "订阅", "退订", "退出", "注销", "登出", "关闭", "关掉", "卸载", "格式化", "重置",
   "发布", "公开", "覆盖",
+  // Logging in sends credentials: asked before the request goes on (multi-007 went to Codex unasked, round 6).
+  "登录", "登入",
 ];
-const RISK_EN = /\b(send|submit|delete|remove|erase|trash|pay|purchase|buy|checkout|place order|transfer|refund|subscribe|unsubscribe|quit|log ?out|sign ?out|close|uninstall|format|reset|publish|post|reply all|overwrite)\b/i;
+const RISK_EN = /\b(send|submit|delete|remove|erase|trash|pay|purchase|buy|checkout|place order|transfer|refund|subscribe|unsubscribe|quit|log ?in|sign ?in|log ?out|sign ?out|close|uninstall|format|reset|publish|post|reply all|overwrite)\b/i;
 const PASSWORD = /密码|口令|password|passcode|\bpin\b/i;
 
 export interface Risk {
