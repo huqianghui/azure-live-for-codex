@@ -20,8 +20,9 @@ ZH = dict(
     sky="Skydive：在应用里做完", sky_t="中位 14 秒",
     chips=["截图+元素", "写一行命令", "安全关", "执行", "看结果", "完成检查"],
     chip_w=[80, 84, 62, 52, 62, 76],
-    sky1="规划 gpt-6.1-terra · 完成检查 jev-latest（决策模型），拿不准再问 terra",
-    sky2="“打开 X”等即时指令不用模型；演练、引导模式用 gpt-realtime-2.1",
+    models=[("规划", "gpt-6.1-terra"), ("完成检查", "jev-latest"), ("演练 / 引导", "gpt-realtime-2.1")],
+    sky1="完成检查：决策模型 jev-latest 先判断，拿不准或没做完再问规划模型",
+    sky2="“打开 X”“下一页”这类即时指令不用模型，直接做",
     sky3="日历、备忘录、邮件、访达、Excel 有一步到位的快捷动作；从不删除、从不发送",
     cx="Codex：本机的重活", cx_t="1–3 分钟",
     cx1="读代码、跑命令、跨多个应用；沿用你的 ~/.codex 配置、MCP 和线程",
@@ -39,8 +40,9 @@ EN = dict(
     sky="Skydive: done in the app", sky_t="median 14 s",
     chips=["Screen", "One line", "Gate", "Run", "Look", "Done check"],
     chip_w=[66, 76, 52, 46, 52, 92],
-    sky1="Planner gpt-6.1-terra · done check jev-latest (a decision model), terra when unclear",
-    sky2="Instant commands use no model; Rehearse and Guide modes: gpt-realtime-2.1",
+    models=[("Plan", "gpt-6.1-terra"), ("Check", "jev-latest"), ("Rehearse/Guide", "gpt-realtime-2.1")],
+    sky1="Done check: the decision model jev-latest first, the planner model when unclear",
+    sky2="Instant commands (\"open X\", \"next slide\") use no model",
     sky3="One-step shortcuts in Calendar, Notes, Mail, Finder, Excel; never deletes or sends",
     cx="Codex: heavy work on your Mac", cx_t="1–3 min",
     cx1="Reads code, runs commands, works across apps; your ~/.codex config, MCP, threads",
@@ -102,10 +104,16 @@ def svg(L):
             a(f'<text x="{x + 4}" y="278" fill="#8a96a6">→</text>')
             x += 18
     a('</g>')
-    # The loop back: look → next turn
-    a(f'<text x="636" y="322" font-size="13.5" fill="#4f5b69">{esc(L["sky1"])}</text>')
-    a(f'<text x="636" y="348" font-size="13.5" fill="#4f5b69">{esc(L["sky2"])}</text>')
-    a(f'<text x="636" y="374" font-size="13.5" fill="#4f5b69">{esc(L["sky3"])}</text>')
+    # Every model of this route, as labels: name of the job, then the model.
+    x = 636
+    for job, model in L["models"]:
+        w = 24 + 6.7 * len(model) + sum(12 if ord(ch) > 0x2e80 else 6.1 for ch in job)
+        a(f'<rect x="{x}" y="302" width="{w:.0f}" height="24" rx="12" fill="#eef0f3"/>')
+        a(f'<text x="{x + 10}" y="318.5" font-size="12" fill="#6b7685">{esc(job)} <tspan font-weight="700" fill="#4f5b69">{esc(model)}</tspan></text>')
+        x += w + 6
+    a(f'<text x="636" y="348" font-size="13.5" fill="#4f5b69">{esc(L["sky1"])}</text>')
+    a(f'<text x="636" y="372" font-size="13.5" fill="#4f5b69">{esc(L["sky2"])}</text>')
+    a(f'<text x="636" y="396" font-size="13.5" fill="#4f5b69">{esc(L["sky3"])}</text>')
     # Codex
     a('<g filter="url(#sh)"><rect x="612" y="430" width="548" height="100" rx="14" fill="#ffffff"/></g><rect x="612" y="430" width="6" height="100" rx="3" fill="#13804c"/>')
     a(f'<text x="636" y="462" font-size="17" font-weight="800" fill="#18202a">{esc(L["cx"])}</text>')

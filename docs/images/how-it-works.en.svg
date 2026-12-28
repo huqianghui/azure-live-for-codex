@@ -41,9 +41,15 @@
 <text x="1004" y="278" fill="#8a96a6">→</text>
 <rect x="1018" y="258" width="92" height="30" rx="15" fill="#e7f6ee"/><text x="1064.0" y="278" text-anchor="middle" fill="#13804c">Done check</text>
 </g>
-<text x="636" y="322" font-size="13.5" fill="#4f5b69">Planner gpt-6.1-terra · done check jev-latest (a decision model), terra when unclear</text>
-<text x="636" y="348" font-size="13.5" fill="#4f5b69">Instant commands use no model; Rehearse and Guide modes: gpt-realtime-2.1</text>
-<text x="636" y="374" font-size="13.5" fill="#4f5b69">One-step shortcuts in Calendar, Notes, Mail, Finder, Excel; never deletes or sends</text>
+<rect x="636" y="302" width="136" height="24" rx="12" fill="#eef0f3"/>
+<text x="646" y="318.5" font-size="12" fill="#6b7685">Plan <tspan font-weight="700" fill="#4f5b69">gpt-6.1-terra</tspan></text>
+<rect x="777.5" y="302" width="122" height="24" rx="12" fill="#eef0f3"/>
+<text x="787.5" y="318.5" font-size="12" fill="#6b7685">Check <tspan font-weight="700" fill="#4f5b69">jev-latest</tspan></text>
+<rect x="905.0" y="302" width="217" height="24" rx="12" fill="#eef0f3"/>
+<text x="915.0" y="318.5" font-size="12" fill="#6b7685">Rehearse/Guide <tspan font-weight="700" fill="#4f5b69">gpt-realtime-2.1</tspan></text>
+<text x="636" y="348" font-size="13.5" fill="#4f5b69">Done check: the decision model jev-latest first, the planner model when unclear</text>
+<text x="636" y="372" font-size="13.5" fill="#4f5b69">Instant commands ("open X", "next slide") use no model</text>
+<text x="636" y="396" font-size="13.5" fill="#4f5b69">One-step shortcuts in Calendar, Notes, Mail, Finder, Excel; never deletes or sends</text>
 <g filter="url(#sh)"><rect x="612" y="430" width="548" height="100" rx="14" fill="#ffffff"/></g><rect x="612" y="430" width="6" height="100" rx="3" fill="#13804c"/>
 <text x="636" y="462" font-size="17" font-weight="800" fill="#18202a">Codex: heavy work on your Mac</text>
 <text x="1140" y="462" font-size="14" font-weight="700" fill="#13804c" text-anchor="end">1–3 min</text>

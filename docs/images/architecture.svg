@@ -94,7 +94,7 @@
 <path d="M13 3L5 13h6l-1 8 8-10h-6z" transform="translate(294,676) scale(0.8333333333333334)" fill="none" stroke="#6d3fd6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="322" y="692" font-size="15" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">alc-input 执行器（Swift）</text>
 <text x="296" y="716" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">辅助功能：按元素点击、输入、读界面、截目标窗口</text>
-<text x="296" y="736" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">审过的 AppleScript：日历、备忘录、邮件、访达、Excel</text>
+<text x="296" y="736" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">审过的 AppleScript：日历、备忘录、邮件、访达、Excel、文件</text>
 <text x="296" y="756" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">只在主目录里操作，从不删除、从不发送</text>
 <text x="282" y="806" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">胶囊：Control+Space 开关 Skydive，显示正在做什么、等你确认什么</text>
 <g filter="url(#sh)"><rect x="750" y="110" width="420" height="430" rx="16" fill="#ffffff"/></g>

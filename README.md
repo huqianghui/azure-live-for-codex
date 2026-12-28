@@ -103,6 +103,21 @@ At the core of Skydive is a **planner loop** (`src/main/planner`):
 - **Done check**: before a "done" is believed, it is checked against the task, every line that ran, its result and what is on screen. A **decision model** answers first (TypeSafe's `jev-latest`, about 0.3 s, only how likely it is done); when it is unsure, or says not done, the planner model looks again with a fresh screenshot and names what is missing (an event only put on the to-do list, a row of cells left out), and the planner goes back and does it. Without a decision model key, the planner model checks alone.
 - **Safety gate**: every line is checked before it runs; risky buttons and shortcuts ask you first, and password fields are never typed into.
 
+## Architecture
+
+![How Azure Live for Codex works: the app on your Mac, the models on Azure and TypeSafe, and Codex](docs/images/architecture.en.svg)
+
+| Model | Where | What it does |
+|---|---|---|
+| `gpt-live-1.2` | Azure | Voice and screen in real time; answers what it can, delegates the rest |
+| `gpt-6.1-terra` | Azure | Skydive's planner: one line per look at the screen; names what is missing when the check is unsure |
+| `jev-latest` (decision model, optional) | TypeSafe | The done check: how likely the task is done, in about 0.3 s, text only |
+| `gpt-realtime-2.1` | Azure | Rehearse and Guide modes (and with the planner loop off): one step from the accessibility list |
+| Codex's own models | Azure, through Codex | Heavy work handed to Codex, with Computer Use |
+| — | your Mac | Instant commands ("open X", "next slide") use no model |
+
+Details, routes and the timing of a voice task: [architecture and routing](docs/ARCHITECTURE.md) (Chinese).
+
 ## Test results
 
 On a 100-case suite of everyday macOS tasks (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.8.0**, each case counted by its latest result (no case re-run since 0.2.6.0):

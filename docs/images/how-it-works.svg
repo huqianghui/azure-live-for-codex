@@ -41,9 +41,15 @@
 <text x="1052" y="278" fill="#8a96a6">→</text>
 <rect x="1066" y="258" width="76" height="30" rx="15" fill="#e7f6ee"/><text x="1104.0" y="278" text-anchor="middle" fill="#13804c">完成检查</text>
 </g>
-<text x="636" y="322" font-size="13.5" fill="#4f5b69">规划 gpt-6.1-terra · 完成检查 jev-latest（决策模型），拿不准再问 terra</text>
-<text x="636" y="348" font-size="13.5" fill="#4f5b69">“打开 X”等即时指令不用模型；演练、引导模式用 gpt-realtime-2.1</text>
-<text x="636" y="374" font-size="13.5" fill="#4f5b69">日历、备忘录、邮件、访达、Excel 有一步到位的快捷动作；从不删除、从不发送</text>
+<rect x="636" y="302" width="135" height="24" rx="12" fill="#eef0f3"/>
+<text x="646" y="318.5" font-size="12" fill="#6b7685">规划 <tspan font-weight="700" fill="#4f5b69">gpt-6.1-terra</tspan></text>
+<rect x="777.1" y="302" width="139" height="24" rx="12" fill="#eef0f3"/>
+<text x="787.1" y="318.5" font-size="12" fill="#6b7685">完成检查 <tspan font-weight="700" fill="#4f5b69">jev-latest</tspan></text>
+<rect x="922.1" y="302" width="198" height="24" rx="12" fill="#eef0f3"/>
+<text x="932.1" y="318.5" font-size="12" fill="#6b7685">演练 / 引导 <tspan font-weight="700" fill="#4f5b69">gpt-realtime-2.1</tspan></text>
+<text x="636" y="348" font-size="13.5" fill="#4f5b69">完成检查：决策模型 jev-latest 先判断，拿不准或没做完再问规划模型</text>
+<text x="636" y="372" font-size="13.5" fill="#4f5b69">“打开 X”“下一页”这类即时指令不用模型，直接做</text>
+<text x="636" y="396" font-size="13.5" fill="#4f5b69">日历、备忘录、邮件、访达、Excel 有一步到位的快捷动作；从不删除、从不发送</text>
 <g filter="url(#sh)"><rect x="612" y="430" width="548" height="100" rx="14" fill="#ffffff"/></g><rect x="612" y="430" width="6" height="100" rx="3" fill="#13804c"/>
 <text x="636" y="462" font-size="17" font-weight="800" fill="#18202a">Codex：本机的重活</text>
 <text x="1140" y="462" font-size="14" font-weight="700" fill="#13804c" text-anchor="end">1–3 分钟</text>

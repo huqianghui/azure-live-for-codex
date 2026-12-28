@@ -1,5 +1,5 @@
 """Generate the README diagrams as animated SVG:
-  docs/images/architecture.svg  — who talks to whom, numbered ①–⑥, packets moving in order
+  docs/images/architecture.svg / .en.svg — who talks to whom and every model, numbered ①–⑤, packets moving in order (both languages: the README shows it)
   docs/images/routing.svg       — five routes with example sentences; dots move at each route's real speed
   docs/images/how-it-works.svg / .en.svg — the README's diagram, both languages (scripts/diagrams/how-it-works.py)
 
@@ -132,61 +132,137 @@ class Svg:
         print("wrote", path)
 
 
-def architecture():
-    g = Svg(1200, 1110, "Azure Live for Codex 架构",
-            "声音和画面直连 Azure GPT-Live；Skydive 在应用里做事：即时指令不用模型，其余由规划模型 gpt-6.1-terra 看截图一行一行做，"
-            "做完先过完成检查（TypeSafe 的决策模型 jev-latest，拿不准再问 terra）；演练、引导模式用 gpt-realtime-2.1；重活交给本机 Codex。")
-    g.text(40, 50, "Azure Live for Codex 是怎么工作的", 24, INK, 800)
-    g.text(40, 76, "声音和画面直连 Azure；在应用里做的事由规划模型一步一步做，做完先检查；重活交给本机 Codex；结果由 Live 用语音告诉你", 14, SOFT)
+ARCH = {
+    "zh": dict(
+        out="docs/images/architecture.svg",
+        title="Azure Live for Codex 架构",
+        desc="声音和画面直连 Azure GPT-Live；Skydive 在应用里做事：即时指令不用模型，其余由规划模型 gpt-6.1-terra 看截图一行一行做，"
+             "做完先过完成检查（TypeSafe 的决策模型 jev-latest，拿不准再问 terra）；演练、引导模式用 gpt-realtime-2.1；重活交给本机 Codex。",
+        h1="Azure Live for Codex 是怎么工作的",
+        sub="声音和画面直连 Azure；在应用里做的事由规划模型一步一步做，做完先检查；重活交给本机 Codex；结果由 Live 用语音告诉你",
+        you="你",
+        you_items=[("mic", "麦克风", "说话、随时打断"), ("camera", "摄像头", "拿东西给它看"), ("monitor", "窗口 / 桌面", "共享画面"),
+                   ("list", "打字", "安静地交代任务"), ("speaker", "扬声器", "听 Live 回答"), ("cursor", "你的应用", "Skydive 在里面做事")],
+        app="Azure Live for Codex（你 Mac 上的应用）",
+        call=("实时通话（窗口进程）", ["麦克风 / 摄像头 / 屏幕 → WebRTC，固定 1280×800 画面", "Live 的声音从扬声器放出来"]),
+        hub=("调度中枢（主进程）", ["Azure 密钥只在这里，界面拿不到", "把 Live 的委托变成任务；插话并入，说“停”就取消", "撤不回的操作先问你（胶囊上点“执行”或说“确认”）"]),
+        sky="Skydive：在你的应用里做完",
+        sky1="① 即时指令（“打开 X”“下一页”）：不用模型，直接做",
+        sky2="② 规划循环（src/main/planner），每一轮：",
+        chips=["截图+元素", "写一行", "安全关", "执行", "看结果"],
+        sky3="③ 写 done 之前：完成检查（src/main/planner/checker.ts）",
+        chk=("决策模型先判断", "拿不准 / 缺什么：问规划模型"),
+        sky4="④ 做不完、要读文件跑命令：交给 Codex，附截图和打开的文件",
+        sky5="演练、引导模式和关掉规划循环时：gpt-realtime-2.1 单步给出操作",
+        helper=("alc-input 执行器（Swift）", ["辅助功能：按元素点击、输入、读界面、截目标窗口", "审过的 AppleScript：日历、备忘录、邮件、访达、Excel、文件", "只在主目录里操作，从不删除、从不发送"]),
+        capsule="胶囊：Control+Space 开关 Skydive，显示正在做什么、等你确认什么",
+        azure="Azure OpenAI（你的资源）",
+        live=("gpt-live-1.2 · 语音", ["边听、边说、边看（全双工，WebRTC）", "自己能答的直接答；要动手的委托给应用"]),
+        plan=("gpt-6.1-terra · 规划", ["Skydive 的规划模型：每一轮看截图和元素写操作", "完成检查拿不准时再看一遍，说出缺了什么", "Responses API，带图片；设置里可换部署"]),
+        rt=("gpt-realtime-2.1 · 单步", ["演练、引导模式，以及关掉规划循环时：", "读辅助功能名单，单步给出要按的元素和要输入的字"]),
+        cxm=["Codex 的推理模型也在这个资源上（按 ~/.codex 的配置，", "如 gpt-6.3-astra），由 Codex 自己调用"],
+        ts="TypeSafe（可选）", ts_tag="需要 TYPESAFE_API_KEY",
+        jev=("jev-latest · 决策模型", ["完成检查：只回答“做完了吗”的概率，约 0.3 秒；不发截图"]),
+        codex="Codex（你本机已安装）",
+        srv=("codex app-server · 重活", ["应用启动的子进程 · JSON-RPC", "沿用 ~/.codex 的配置、MCP、技能、线程", "Computer Use 操作应用；要权限时先弹窗问你"]),
+        steps=["你说话、共享画面：声音和画面直接连到 Azure 的 gpt-live-1.2，它边听边看，一秒内就能开口；回答从扬声器放出来。",
+               "要动手的事，Live 委托给应用；应用从对话转写里拼出完整任务，做完把结论交回 Live 用语音说出。",
+               "Skydive：规划模型 gpt-6.1-terra 每一轮看截图和元素写一行，过安全关后由 alc-input 在你的应用里执行，看结果再写下一行。",
+               "写 done 之前先检查：决策模型 jev-latest 先判断（约 0.3 秒）；拿不准，或判断没做完时，gpt-6.1-terra 说出缺了什么，回去补上。",
+               "做不完、要读代码跑命令、跨应用：交给本机 Codex（app-server），它用自己配置的模型和 Computer Use；完整内容在任务卡片里。"],
+        foot="灰色虚线：gpt-realtime-2.1 只在演练、引导模式和关掉规划循环时使用。决策模型可在“设置 → Skydive → 规划与完成检查”里换掉或关掉。",
+    ),
+    "en": dict(
+        out="docs/images/architecture.en.svg",
+        title="Azure Live for Codex architecture",
+        desc="Voice and screen go straight to Azure GPT-Live; Skydive works in your apps: instant commands use no model, the rest the planner "
+             "model gpt-6.1-terra does line by line from screenshots, checked before done (TypeSafe's decision model jev-latest, terra when unclear); "
+             "Rehearse and Guide use gpt-realtime-2.1; heavy work goes to Codex on your Mac.",
+        h1="How Azure Live for Codex works",
+        sub="Voice and screen go straight to Azure; work in an app is done step by step by the planner and checked; heavy work goes to Codex; Live tells you",
+        you="You",
+        you_items=[("mic", "Microphone", "speak, interrupt"), ("camera", "Camera", "show it things"), ("monitor", "Window / desktop", "share the screen"),
+                   ("list", "Typing", "tasks, quietly"), ("speaker", "Speaker", "hear Live answer"), ("cursor", "Your apps", "Skydive works in them")],
+        app="Azure Live for Codex (the app on your Mac)",
+        call=("Live call (window process)", ["Mic / camera / screen → WebRTC, a fixed 1280×800 frame", "Live's voice plays from the speaker"]),
+        hub=("Hub (main process)", ["The Azure key stays here, never in the UI", "Live's delegations become tasks; follow-ups join, \"stop\"", "Can't be undone: asks you first (\"Run\" or \"confirm\")"]),
+        sky="Skydive: done in your app",
+        sky1="① Instant commands (\"open X\", \"next slide\"): no model",
+        sky2="② Planner loop (src/main/planner), each turn:",
+        chips=["Screen", "One line", "Gate", "Run", "Look"],
+        sky3="③ Before done: the done check (planner/checker.ts)",
+        chk=("Decision model first", "Unclear: ask the planner"),
+        sky4="④ Can't finish, or files and commands: to Codex",
+        sky5="Rehearse, Guide, planner off: gpt-realtime-2.1, one step",
+        helper=("alc-input helper (Swift)", ["Accessibility: press, type, read, capture the window", "Vetted AppleScript: Calendar, Notes, Mail, Finder, Excel", "Home folder only; never deletes, never sends"]),
+        capsule="Capsule: Control+Space toggles Skydive; shows what it is doing",
+        azure="Azure OpenAI (your resource)",
+        live=("gpt-live-1.2 · voice", ["Listens, speaks and watches (full duplex, WebRTC)", "Answers what it can; delegates the rest to the app"]),
+        plan=("gpt-6.1-terra · planner", ["Skydive's planner: screenshot + elements each turn", "Done check when unclear: names what is missing", "Responses API with images; set in Settings"]),
+        rt=("gpt-realtime-2.1 · one step", ["Rehearse and Guide modes, and with the planner off:", "the element to press and the text to type"]),
+        cxm=["Codex's reasoning models are here too (from ~/.codex,", "e.g. gpt-6.3-astra), called by Codex itself"],
+        ts="TypeSafe (optional)", ts_tag="needs TYPESAFE_API_KEY",
+        jev=("jev-latest · decision model", ["Done check: how likely it is done, ~0.3 s; text only"]),
+        codex="Codex (installed on your Mac)",
+        srv=("codex app-server · heavy work", ["A child process of the app · JSON-RPC", "Your ~/.codex config, MCP, skills, threads", "Computer Use in apps; asks before permissions"]),
+        steps=["You speak and share the screen: voice and picture go straight to Azure's gpt-live-1.2, which listens and watches and speaks within a second.",
+               "Work to be done: Live delegates it to the app, which builds the task from the transcript and hands the result back for Live to say.",
+               "Skydive: the planner model gpt-6.1-terra writes one line per look at the screen; past the gate, alc-input runs it in your app, then it looks again.",
+               "Before done, a check: the decision model jev-latest answers first (~0.3 s); when unclear or not done, gpt-6.1-terra names what is missing.",
+               "Can't finish, code, commands, across apps: Codex on your Mac (app-server), with its own models and Computer Use; details in the task card."],
+        foot="Grey dashed: gpt-realtime-2.1 only in Rehearse and Guide modes and with the planner loop off. Change or turn off the decision model in Settings → Skydive.",
+    ),
+}
 
-    # 你
-    g.card(30, 110, 200, 690, "你", "gor", "chat")
-    for i, (ic, a, b) in enumerate([("mic", "麦克风", "说话、随时打断"), ("camera", "摄像头", "拿东西给它看"), ("monitor", "窗口 / 桌面", "共享画面"),
-                                    ("list", "打字", "安静地交代任务"), ("speaker", "扬声器", "听 Live 回答"), ("cursor", "你的应用", "Skydive 在里面做事")]):
+
+def architecture(lang):
+    T = ARCH[lang]
+    g = Svg(1200, 1110, T["title"], T["desc"])
+    g.text(40, 50, T["h1"], 24, INK, 800)
+    g.text(40, 76, T["sub"], 14, SOFT)
+
+    g.card(30, 110, 200, 690, T["you"], "gor", "chat")
+    for i, (ic, a, b) in enumerate(T["you_items"]):
         y = 172 + i * 100
         g.icon(ic, 46, y, 24, OR, ORS)
-        g.text(86, y + 11, a, 15, INK, 700)
+        g.text(86, y + 11, a, 15 if lang == "zh" else 14, INK, 700)
         g.text(86, y + 31, b, 12.5, SOFT)
 
-    # the app
-    g.card(260, 110, 460, 720, "Azure Live for Codex（你 Mac 上的应用）", "gaz", "chip")
-    g.block(282, 168, 416, 96, "实时通话（窗口进程）", ["麦克风 / 摄像头 / 屏幕 → WebRTC，固定 1280×800 画面", "Live 的声音从扬声器放出来"], AZ, AZS, "mic")
-    g.block(282, 280, 416, 116, "调度中枢（主进程）", ["Azure 密钥只在这里，界面拿不到", "把 Live 的委托变成任务；插话并入，说“停”就取消", "撤不回的操作先问你（胶囊上点“执行”或说“确认”）"], AZ, AZS, "list")
-    g.block(282, 412, 416, 236, "Skydive：在你的应用里做完", [], SK, SKS, "cursor")
-    g.text(298, 466, "① 即时指令（“打开 X”“下一页”）：不用模型，直接做", 12.5, SOFT)
-    g.text(298, 490, "② 规划循环（src/main/planner），每一轮：", 12.5, SOFT)
+    g.card(260, 110, 460, 720, T["app"], "gaz", "chip")
+    g.block(282, 168, 416, 96, T["call"][0], T["call"][1], AZ, AZS, "mic")
+    g.block(282, 280, 416, 116, T["hub"][0], T["hub"][1], AZ, AZS, "list")
+    g.block(282, 412, 416, 236, T["sky"], [], SK, SKS, "cursor")
+    g.text(298, 466, T["sky1"], 12.5, SOFT)
+    g.text(298, 490, T["sky2"], 12.5, SOFT)
     x = 312
-    for j, (lab, col, soft) in enumerate([("截图+元素", SK, "#e9e1ff"), ("写一行", SK, "#e9e1ff"), ("安全关", OR, ORS), ("执行", SK, "#e9e1ff"), ("看结果", SK, "#e9e1ff")]):
+    for j, lab in enumerate(T["chips"]):
+        col, soft = (OR, ORS) if j == 2 else (SK, "#e9e1ff")
         x = g.chip(x, 500, lab, col, soft, 12, 24)
-        if j < 4:
+        if j < len(T["chips"]) - 1:
             g.text(x + 3, 517, "→", 12, MUTED)
             x += 17
-    g.text(298, 550, "③ 写 done 之前：完成检查（src/main/planner/checker.ts）", 12.5, SOFT)
-    x = g.chip(312, 560, "决策模型先判断", TS, TSS, 12, 24)
+    g.text(298, 550, T["sky3"], 12.5, SOFT)
+    x = g.chip(312, 560, T["chk"][0], TS, TSS, 12, 24)
     g.text(x + 4, 577, "→", 12, MUTED)
-    g.chip(x + 20, 560, "拿不准 / 缺什么：问规划模型", SK, "#e9e1ff", 12, 24)
-    g.text(298, 610, "④ 做不完、要读文件跑命令：交给 Codex，附截图和打开的文件", 12.5, SOFT)
-    g.text(298, 632, "演练、引导模式和关掉规划循环时：gpt-realtime-2.1 单步给出操作", 12.5, MUTED)
-    g.block(282, 664, 416, 112, "alc-input 执行器（Swift）", ["辅助功能：按元素点击、输入、读界面、截目标窗口", "审过的 AppleScript：日历、备忘录、邮件、访达、Excel", "只在主目录里操作，从不删除、从不发送"], SK, SKS, "bolt")
-    g.text(282, 806, "胶囊：Control+Space 开关 Skydive，显示正在做什么、等你确认什么", 12.5, SOFT)
+    g.chip(x + 20, 560, T["chk"][1], SK, "#e9e1ff", 12, 24)
+    g.text(298, 610, T["sky4"], 12.5, SOFT)
+    g.text(298, 632, T["sky5"], 12.5, MUTED)
+    g.block(282, 664, 416, 112, T["helper"][0], T["helper"][1], SK, SKS, "bolt")
+    g.text(282, 806, T["capsule"], 12.5, SOFT)
 
-    # Azure
-    g.card(750, 110, 420, 430, "Azure OpenAI（你的资源）", "gaz", "cloud")
-    g.block(772, 168, 376, 84, "gpt-live-1.2 · 语音", ["边听、边说、边看（全双工，WebRTC）", "自己能答的直接答；要动手的委托给应用"], AZ, AZS, "chat")
-    g.block(772, 266, 376, 104, "gpt-6.1-terra · 规划", ["Skydive 的规划模型：每一轮看截图和元素写操作", "完成检查拿不准时再看一遍，说出缺了什么", "Responses API，带图片；设置里可换部署"], SK, SKS, "chip")
-    g.block(772, 384, 376, 84, "gpt-realtime-2.1 · 单步", ["演练、引导模式，以及关掉规划循环时：", "读辅助功能名单，单步给出要按的元素和要输入的字"], MUTED, GRS, "bolt")
-    g.text(772, 498, "Codex 的推理模型也在这个资源上（按 ~/.codex 的配置，", 12.5, SOFT)
-    g.text(772, 518, "如 gpt-6.3-astra），由 Codex 自己调用", 12.5, SOFT)
+    g.card(750, 110, 420, 430, T["azure"], "gaz", "cloud")
+    g.block(772, 168, 376, 84, T["live"][0], T["live"][1], AZ, AZS, "chat")
+    g.block(772, 266, 376, 104, T["plan"][0], T["plan"][1], SK, SKS, "chip")
+    g.block(772, 384, 376, 84, T["rt"][0], T["rt"][1], MUTED, GRS, "bolt")
+    g.text(772, 498, T["cxm"][0], 12.5, SOFT)
+    g.text(772, 518, T["cxm"][1], 12.5, SOFT)
 
-    # TypeSafe
-    g.card(750, 560, 420, 134, "TypeSafe（可选）", "gts", "shield", "需要 TYPESAFE_API_KEY")
-    g.block(772, 618, 376, 62, "jev-latest · 决策模型", ["完成检查：只回答“做完了吗”的概率，约 0.3 秒；不发截图"], TS, TSS, "shield")
+    g.card(750, 560, 420, 134, T["ts"], "gts", "shield", T["ts_tag"])
+    g.block(772, 618, 376, 62, T["jev"][0], T["jev"][1], TS, TSS, "shield")
 
-    # Codex
-    g.card(750, 714, 420, 190, "Codex（你本机已安装）", "gcx", "terminal")
-    g.block(772, 772, 376, 112, "codex app-server · 重活", ["应用启动的子进程 · JSON-RPC", "沿用 ~/.codex 的配置、MCP、技能、线程", "Computer Use 操作应用；要权限时先弹窗问你"], CX, CXS, "terminal")
+    g.card(750, 714, 420, 190, T["codex"], "gcx", "terminal")
+    g.block(772, 772, 376, 112, T["srv"][0], T["srv"][1], CX, CXS, "terminal")
 
-    # wires (and the same paths for the moving packets)
     p1 = "M230,216 H282"
     p1b = "M698,210 H772"
     p2 = "M772,236 H728 V338 H698"
@@ -215,7 +291,6 @@ def architecture():
     g.badge(736, 610, "4", TS)
     g.badge(724, 740, "5", CX)
 
-    # packets in order: ① → ② → ③ (planner ↔ terra, then the helper acts) → ④ → ② back → ① back; ⑤ separately
     C = 14
     g.dot(p1, OR, C, 0.0, 0.5)
     g.dot(p1b, AZ, C, 0.5, 1.1)
@@ -232,20 +307,13 @@ def architecture():
     g.dot(p5, CX, C, 10.0, 11.6)
     g.dot(p5, CX, C, 12.0, 13.4, reverse=True)
 
-    steps = [
-        ("1", OR, "你说话、共享画面：声音和画面直接连到 Azure 的 gpt-live-1.2，它边听边看，一秒内就能开口；回答从扬声器放出来。"),
-        ("2", AZ, "要动手的事，Live 委托给应用；应用从对话转写里拼出完整任务，做完把结论交回 Live 用语音说出。"),
-        ("3", SK, "Skydive：规划模型 gpt-6.1-terra 每一轮看截图和元素写一行，过安全关后由 alc-input 在你的应用里执行，看结果再写下一行。"),
-        ("4", TS, "写 done 之前先检查：决策模型 jev-latest 先判断（约 0.3 秒）；拿不准，或判断没做完时，gpt-6.1-terra 说出缺了什么，回去补上。"),
-        ("5", CX, "做不完、要读代码跑命令、跨应用：交给本机 Codex（app-server），它用自己配置的模型和 Computer Use；完整内容在任务卡片里。"),
-    ]
-    for i, (n, c, s) in enumerate(steps):
+    for i, (c, s) in enumerate(zip([OR, AZ, SK, TS, CX], T["steps"])):
         y = 948 + i * 26
         g.p.append(f'<circle cx="48" cy="{y - 5}" r="9" fill="{c}"/>')
-        g.text(48, y - 1, n, 11, "#ffffff", 700, "middle")
-        g.text(66, y, s, 13.5, INK)
-    g.text(40, 1086, "灰色虚线：gpt-realtime-2.1 只在演练、引导模式和关掉规划循环时使用。决策模型可在“设置 → Skydive → 规划与完成检查”里换掉或关掉。", 12.5, MUTED)
-    g.save("docs/images/architecture.svg")
+        g.text(48, y - 1, str(i + 1), 11, "#ffffff", 700, "middle")
+        g.text(66, y, s, 13.5 if lang == "zh" else 13, INK)
+    g.text(40, 1086, T["foot"], 12.5, MUTED)
+    g.save(T["out"])
 
 
 def routing():
@@ -340,7 +408,8 @@ def routing():
     g.save("docs/images/routing.svg")
 
 
-architecture()
+architecture("zh")
+architecture("en")
 routing()
 # The README's diagram, both languages (its own layout, no animation).
 import runpy  # noqa: E402
