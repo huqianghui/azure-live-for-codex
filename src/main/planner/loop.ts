@@ -44,6 +44,8 @@ export interface PlannerDeps {
 export type PlannerResult = { status: "done" | "handoff" | "asked" | "stopped" | "failed" | "limit"; text: string; turns: number; ms: number; usage: Usage; lines: number };
 
 const MAX_TURNS = 12;
+/** Script actions that only read: they change nothing on screen or on disk, so they are not "acting". */
+const READ_ONLY_ACTIONS = new Set(["calendar.find", "notes.find", "notes.read", "file.tail", "finder.list", "mail.find"]);
 /** The done check may send the planner back this many times; a third done stands, marked as not confirmed. */
 const MAX_CHECK_REJECTS = 2;
 const MAX_MS = 110_000; // under the suite's 120 s and the person's patience
@@ -269,7 +271,7 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
       const sc = scriptFor(a as AppleAction, d.home ?? "/");
       if ("error" in sc) return { ok: false, note: `rejected: ${sc.error}`, stop: false };
       const r = await d.script(sc.lines);
-      return r.ok ? { ok: true, note: `ok${r.out ? `: ${r.out.slice(0, 600)}` : ""}`, acted: (a as AppleAction).do !== "calendar.find" } : { ok: false, note: `failed: ${(r.error ?? "").slice(0, 200)}`, stop: true };
+      return r.ok ? { ok: true, note: `ok${r.out ? `: ${r.out.slice(0, 600)}` : ""}`, acted: !READ_ONLY_ACTIONS.has((a as AppleAction).do) } : { ok: false, note: `failed: ${(r.error ?? "").slice(0, 200)}`, stop: true };
     }
     case "task": {
       if (!d.tasks) return { ok: false, note: "no task list here", stop: false };

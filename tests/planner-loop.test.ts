@@ -412,3 +412,12 @@ describe("file.replace / file.removeLines (editor-009: typing into VS Code faile
     expect(scriptFor({ do: "file.replace", path: "~/.zshrc", find: "a" })).toEqual({ error: "file.replace: not for programs, scripts or hidden files" });
   });
 });
+
+describe("mail.find (mail-012: reading an email by clicking around ran out of turns, round 6)", () => {
+  it("searches subject or sender in every mailbox, at most 5, read-only", () => {
+    const s = (scriptFor({ do: "mail.find", text: "kickoff" }) as { lines: string[] }).lines.join("\n");
+    expect(s).toContain('whose subject contains "kickoff" or sender contains "kickoff"');
+    expect(s).toContain("if (count of out) < 5 then");
+    expect(s).not.toMatch(/\b(delete|move|send|set flagged|set read)\b/);
+  });
+});

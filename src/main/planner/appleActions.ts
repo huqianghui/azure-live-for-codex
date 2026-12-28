@@ -20,6 +20,7 @@ export type AppleAction =
   | { do: "mail.read"; subject: string; read?: boolean }
   | { do: "mail.move"; subject: string; mailbox: string }
   | { do: "mail.reply"; subject: string; text: string; all?: boolean }
+  | { do: "mail.find"; text: string }
   | { do: "finder.newFolder"; in: string; name: string }
   | { do: "finder.duplicate"; path: string }
   | { do: "finder.move"; path: string; to: string; create?: boolean }
@@ -43,6 +44,7 @@ script {"do":"file.tail","path":"~/Documents/report.txt","lines":5}      (read-o
 script {"do":"finder.list","path":"~/Downloads"}                         (read-only: first line "N items: F files, D folders", then the names, folders end with /; e.g. find the photos, then finder.move each)
 script {"do":"screenshot.folder","path":"~/Documents"}                   (where screenshots are saved; the folder must exist)
 script {"do":"mail.flag","subject":"…"}   script {"do":"mail.read","subject":"…","read":true}   script {"do":"mail.move","subject":"…","mailbox":"Receipts"}
+script {"do":"mail.find","text":"kickoff"}                              (read-only: up to 5 emails whose subject or sender has it — sender, date, mailbox, the start of the text)
 script {"do":"mail.reply","subject":"Lunch","text":"Friday works"}       (a reply draft, saved and open in its window, NOT sent; "all":true replies to all)
 script {"do":"finder.newFolder","in":"~/Documents","name":"Taxes"}   script {"do":"finder.duplicate","path":"~/Downloads/budget.csv"}
 script {"do":"finder.move","path":"~/Downloads/a.txt","to":"~/Documents","create":true}   script {"do":"finder.copy","path":"~/Documents/report.txt","to":"~/Desktop"}   script {"do":"finder.rename","path":"~/Desktop/a.txt","to":"b.txt"}
@@ -166,6 +168,21 @@ export function scriptFor(a: AppleAction, home = "/Users/me"): { lines: string[]
       if (!p) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
       const n = Math.max(1, Math.min(50, Math.round(Number(a.lines ?? 5))));
       return { lines: [`return do shell script "tail -n ${n} " & quoted form of ${asStr(p)}`] };
+    }
+    case "mail.find": {
+      // Reading an email without the Mail window: "What time is the kickoff, according to Bob's email?" clicked around the
+      // list for 12 turns (mail-012, round 6, 2026-12-28). Subject or sender, every mailbox, at most 5, the start of each.
+      const miss = need("text", a.text);
+      if (miss) return { error: miss };
+      const q = asStr(a.text);
+      const scan = (mbs: string) => [`repeat with mb in (${mbs})`, "try",
+        `set ms to (every message of mb whose subject contains ${q} or sender contains ${q})`,
+        "repeat with m in ms", "if (count of out) < 5 then",
+        'set end of out to "From: " & (sender of m) & " | Subject: " & (subject of m) & " | " & ((date received of m) as string) & " | Mailbox: " & (name of mb) & linefeed & (text 1 thru (my min(600, length of (content of m as string))) of (content of m as string))',
+        "end if", "end repeat", "end try", "end repeat"];
+      return { lines: ["on min(a, b)", "if a < b then return a", "return b", "end min", 'tell application "Mail"', "with timeout of 25 seconds", "set out to {}", ...scan("every mailbox"),
+        "if (count of out) < 5 then", "repeat with acc in accounts", ...scan("every mailbox of acc"), "end repeat", "end if", "end timeout", "end tell",
+        `if out is {} then error "no email about " & ${q}`, "set AppleScript's text item delimiters to (linefeed & \"---\" & linefeed)", "return out as text"] };
     }
     case "mail.flag":
     case "mail.read":
