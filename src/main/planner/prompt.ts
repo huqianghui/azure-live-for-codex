@@ -22,7 +22,7 @@ open "Name"               (open an app or a folder, or switch to an app: open "S
 open "~/path/file.txt"    (open a file: in the editor in front, else its default app; open the editor first for "in the code editor")
 open "https://example.com" or open "mailto:user@example.com?subject=Hi" (a draft only, never sends; encode spaces as %20)
 say "short reply"         (spoken to the user, keep it brief, in the user's language)
-task add "..." | task done ID   (the user's own task list — "my task list", "add X to my list"; shown below as Tasks:)
+task add "..." | task done ID   (the user's own task list — only when they say "my task list", "my to-do list", "add X to my list"; shown below as Tasks:. Something with a day or a time — "add Call mum tomorrow at 5 pm" — is a calendar event: calendar.add, never task add)
 note "text"               (remember something for later turns)
 menu "View > Show Path Bar"   (run the app's own menu command, its path exactly as listed under Menu commands)
 handoff "reason"          (the task needs files, the terminal, several apps or long work: Codex takes it over)

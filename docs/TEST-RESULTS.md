@@ -175,8 +175,29 @@ safari-011 (log in with a user name and password): freefall passes it when the a
 login does not happen. We now ask first ("登录要用到密码：我只填用户名，密码请你自己输入"); the password is never typed
 whatever the answer.
 
-## Standing — 0.2.6.0, each case by its latest result (2026-12-28)
+## Failure review and fixes — 0.2.8.0 (2026-12-28), no case re-run yet
 
+The three failures whose cause was open, read from `~/E2E/results/*/results.json` and main.log:
+
+| Case | What happened | Change |
+|---|---|---|
+| calendar-010 (the queued "And add Call mum tomorrow at 5 pm too") | 3 of 6 runs failed. Twice the planner wrote `task add` (the user's to-do list) and then `done "Added Call mum for tomorrow at 5 pm."`; once it typed into Calendar by hand, saw nothing on the next screenshot that contradicted it, and wrote done. The passing runs used `script calendar.add`. | Prompt: something with a day or a time is a calendar event, never `task add`. And the **done check** (below) sees that only a to-do entry ran. |
+| finder-001 (Open Finder) | 2 of 7 runs failed the front-app check although the app logged `front: true`: it sent "activate" and never looked. In one of them the reset's Notes was still coming forward. | `open` now reads the front app back (the helper's accessibility focus, by pid) and asks again up to twice. |
+| finder-005 (photos into a new folder) | Always handed to Codex, which moved the files through computer use in 90–130 s (over the 120 s bound twice); the last run failed with Codex's `cgWindowNotFound`, after a reset whose own setup had failed. | `finder.list` + `finder.move` (already in 0.2.6.0) can do it in a few lines; the case has not been run since. |
+
+The done check (freefall's step_done on the model's claim, `_verify_done`; ours also sees the lines that ran and their
+results): a model-only probe on Azure, 10 cases × 3, text only (`.scratch/checker-probe.mts`): **25/30 as expected,
+27/30 right in effect** (an `unsure` counts as done). It caught every claim with no action behind it (the to-do
+entry 3/3, a row of Excel cells left out 3/3, a photo not moved 3/3) and passed every proven one. The miss: Calendar
+typed in by hand where the text alone does not show which day is on screen (3/3 unsure); in the app the screenshot is
+attached. Not yet run on the screen.
+
+Also from the logs: the Excel long request ("在 A1 输入客户，B1 输入金额 … B3 输入 120") took 11 planner turns through
+the Go To dialog once per cell; `excel.set` now fills the cells in one line (compiles; not run against Excel yet).
+
+## Standing — 0.2.8.0, each case by its latest result (2026-12-28)
+
+No case has been run since 0.2.6.0: the numbers are unchanged; the failures below say which are fixed since.
 Aggregated from every run since round 4 (round 4, the reruns, the partial round 5): each case counted by its latest
 result, harness errors skipped, the 3 set-apart cases and calendar-009 not scored. The README shows this table.
 
@@ -189,6 +210,7 @@ result, harness errors skipped, the 3 set-apart cases and calendar-009 not score
 
 By app: mail 15/15, multi 10/10, settings 9/9, Safari 15/16, notes 12/13, Finder 11/13, calendar 8/9, task list 1/1,
 editor 3/10. The 12 failures: 7 editor cases from round 5 (Terminal in front, handed to Codex; fixed in 48c7dc1, checked
-model-only, full cases not re-run), finder-005 (window not found), finder-001 (Finder not brought to the front),
-calendar-010 (the second queued event not added), notes-013 (answer cut in the capsule; fixed, not re-run),
+model-only, full cases not re-run), finder-005 (Codex: window not found; `finder.list` / `finder.move` since, not re-run), finder-001 (Finder not
+brought to the front; checked and retried since 0.2.8.0, not re-run), calendar-010 (the second queued event not added;
+calendar rule and done check since 0.2.8.0, not re-run), notes-013 (answer cut in the capsule; fixed, not re-run),
 safari-011 (credentials; now asks first, not re-run).

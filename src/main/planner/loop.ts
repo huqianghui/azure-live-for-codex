@@ -3,6 +3,7 @@
 // is complete — through the gate first. After the turn the screen settles and the next turn sees the result, until
 // the model writes done, hands off to Codex, needs the user, or the limits are reached.
 import { parseAction, scriptFor, type AppleAction } from "./appleActions";
+import { checkDone } from "./checker";
 import { judge, taskIsRisky } from "./gate";
 import { parseLine, type Command, type Parsed } from "./lines";
 import type { Stream, Usage } from "./model";
@@ -35,10 +36,14 @@ export interface PlannerDeps {
   script?: (lines: string[]) => Promise<{ ok: boolean; out?: string; error?: string }>;
   /** The user's home folder, for ~/ paths in script actions. */
   home?: string;
+  /** The model for the done check (checker.ts); without it the planner's done stands as before. */
+  check?: Stream;
 }
 export type PlannerResult = { status: "done" | "handoff" | "asked" | "stopped" | "failed" | "limit"; text: string; turns: number; ms: number; usage: Usage; lines: number };
 
 const MAX_TURNS = 12;
+/** The done check may send the planner back this many times; a third done stands, marked as not confirmed. */
+const MAX_CHECK_REJECTS = 2;
 const MAX_MS = 110_000; // under the suite's 120 s and the person's patience
 // Act or wait (freefall's settle.py, local judge): after acting, poll the window until it is still — the same
 // list for QUIET_MS, no busy / progress indicator — at most REACT_MS for a first reaction plus EXTRA_MS.
@@ -79,6 +84,8 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
   const risky = taskIsRisky(task);
   let lines = 0;
   let verifyDone = false;
+  let ran = 0; // lines that ran other than done / say: a pure answer from the screen is not checked
+  let checkRejects = 0, lastMissing = "";
   const end = (status: PlannerResult["status"], text: string, turns: number): PlannerResult => {
     const r = { status, text, turns, ms: Date.now() - t0, usage, lines };
     d.log("planner.end", { status, turns, ms: r.ms, lines, input: usage.input, output: usage.output, cached: usage.cached });
@@ -140,6 +147,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
         if (d.stopped()) { ctrl.abort(); finished = { status: "stopped", text: "" }; break; }
         const out = await runCommand(p, list, table.byNumber, shot, d, { risky, sleep });
         history.push(`${p.raw} → ${out.note}`);
+        if (p.verb !== "done" && p.verb !== "say") ran++;
         d.log("planner.line", { turn, verb: p.verb, ok: out.ok, note: out.note.slice(0, 80) });
         if (out.final) {
           // done right after acting in the same turn: look at the result first (freefall's step check).
@@ -159,6 +167,25 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
     } catch (e) {
       d.log("planner.error", { turn, error: String(e).slice(0, 200) });
       return end("failed", String((e as Error).message ?? e), turn);
+    }
+    if (finished && finished.status === "done" && d.check && ran > 0) {
+      if (checkRejects >= MAX_CHECK_REJECTS) {
+        return end("done", `${finished.text}${tr(`（检查没能确认：${lastMissing}）`, ` (the check could not confirm it: ${lastMissing})`)}`, turn);
+      }
+      // A second look at a fresh screen: what the planner claims, against what ran and what shows.
+      if (actedUi || changed) await settle(d, signature(list), sleep);
+      const now = acted || changed ? (await d.list()) ?? list : list;
+      const nowShot = now === list ? shot : await d.shot(now.pid).catch(() => null);
+      const texts = [...(now.texts ?? []).map((t) => t.text), ...now.elements.slice(0, 80).map((e) => e.name)];
+      const c = await checkDone(d.check, { task, claim: finished.text, actions: history.filter((h) => !h.startsWith("(")), app: now.app, window: now.window, texts, image: nowShot?.jpeg ?? null });
+      if (c.usage) { usage.input += c.usage.input; usage.output += c.usage.output; usage.cached += c.usage.cached; }
+      d.log("planner.check", { turn, done: c.verdict?.done ?? null, unsure: c.verdict?.unsure ?? null, missing: c.verdict?.missing ?? "", ms: c.ms, error: c.error });
+      if (c.verdict && !c.verdict.done) {
+        checkRejects++;
+        lastMissing = c.verdict.missing || tr("没说缺什么", "not said what");
+        history.push(`(done check: the task is not complete — ${lastMissing}. Do what is missing, or say what went wrong.)`);
+        continue;
+      }
     }
     if (finished) return end(finished.status, finished.text, turn);
     if (handoffReason !== null) return end("handoff", handoffReason, turn);

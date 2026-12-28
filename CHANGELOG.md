@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.8.0 (2026-12-28)
+
+### Added
+- **Done check** (`src/main/planner/checker.ts`): before the planner's `done` is believed, a second model call looks at
+  the task, every line that ran with its result, the claim, the app's texts and a fresh screenshot, and answers
+  done / not done (what is missing) / unsure. Not done sends the planner back with what is missing (at most twice; a
+  third done stands, marked as not confirmed). freefall's step_done on the model's claim, plus the action log: a claim
+  with nothing behind it is caught. Same model as the planner (quality first). Model-only probe on Azure, 10 cases × 3:
+  25/30 as expected, 27/30 right in effect (an unsure counts as done); the miss is a calendar typed in by hand whose day
+  the text alone cannot show (the screenshot is attached in the app; not yet run on the screen).
+- **`excel.set`**: Excel's active sheet, many cells in one line (numbers as numbers, `=` as a formula); a cell that is
+  not empty is kept unless `replace`. Replaces one Go To dialog per cell (11 turns and a row left out, 2026-12-27).
+  The script compiles; not yet run against Excel.
+
+### Fixed
+- "Add Call mum tomorrow at 5 pm too" went to the to-do list and was reported as added to the calendar
+  (calendar-010): something with a day or a time is a calendar event; the done check catches the claim as well.
+- "Open Finder" reported Finder in front while another app came forward after it (finder-001, 2 of 7 runs): the app
+  now checks the front app and asks again up to twice.
+
 ## 0.2.7.4 (2026-12-28)
 
 ### Fixed

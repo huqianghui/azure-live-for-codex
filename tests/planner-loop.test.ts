@@ -259,3 +259,73 @@ describe("read-only actions", () => {
     expect(scriptFor({ do: "mail.reply", subject: "Lunch" } as never)).toMatchObject({ error: expect.any(String) });
   });
 });
+
+describe("done check (checker.ts)", () => {
+  const checker = (replies: string[]) => {
+    const seen: string[] = [];
+    let i = 0;
+    const check: Stream = async (t, onDelta) => {
+      seen.push(t.text);
+      onDelta(replies[Math.min(i++, replies.length - 1)]!);
+      return { usage: { input: 100, output: 5, cached: 0 }, firstMs: 5, ms: 10 };
+    };
+    return { check, seen, calls: () => i };
+  };
+  const taskList = () => {
+    const items: string[] = [];
+    return { list: () => items.map((title, i) => ({ id: i + 1, title, done: false })), add: (t: string) => items.push(t), done: () => true };
+  };
+
+  it("a claim with only a to-do entry behind it is sent back; the planner then does it", async () => {
+    const c = checker(['{"done": false, "missing": "Call mum is not in the calendar"}', '{"done": true}']);
+    const t = deps(['task add "Call mum tomorrow at 5 pm"\ndone "Added Call mum for tomorrow at 5 pm."', 'press #1\ndone "Added it"', 'done "Added Call mum to the calendar"'], { check: c.check, tasks: taskList() });
+    const r = await runPlanner("And add Call mum tomorrow at 5 pm too", t.d);
+    expect(c.seen[0]).toContain("task add");
+    expect(c.seen[0]).toContain("Agent's claim: Added Call mum for tomorrow at 5 pm.");
+    expect(r).toMatchObject({ status: "done", text: "Added Call mum to the calendar" });
+    expect(c.calls()).toBe(2);
+  });
+
+  it("a pure answer (only done) is not checked", async () => {
+    const c = checker(['{"done": false, "missing": "x"}']);
+    const t = deps(['done "The note says 42"'], { check: c.check });
+    const r = await runPlanner("What does the note say?", t.d);
+    expect(c.calls()).toBe(0);
+    expect(r).toMatchObject({ status: "done", text: "The note says 42" });
+  });
+
+  it("after two rejections the third done stands, marked as not confirmed", async () => {
+    const c = checker(['{"done": false, "missing": "李四 is missing"}']);
+    const t = deps(['press #1\ndone "Filled"', 'done "Filled"', 'done "Filled"', 'done "Filled"', 'done "Filled"'], { check: c.check });
+    const r = await runPlanner("Fill A1..B3", t.d);
+    expect(c.calls()).toBe(2);
+    expect(r.status).toBe("done");
+    expect(r.text).toContain("李四 is missing");
+  });
+
+  it("no verdict (an error, or a reply that is no JSON) leaves the claim standing", async () => {
+    const c = checker(["I think so"]);
+    const t = deps(['press #1\ndone "made"', 'done "Made it"'], { check: c.check });
+    const r = await runPlanner("Make it", t.d);
+    expect(r).toMatchObject({ status: "done", text: "Made it" });
+    expect(c.calls()).toBe(1);
+  });
+});
+
+describe("excel.set", () => {
+  it("fills cells by name; numbers stay numbers, = is a formula, quotes are escaped; a full cell is kept", () => {
+    const r = scriptFor({ do: "excel.set", cells: { a1: "客户", B2: 300, B3: "120", B4: "=SUM(B2:B3)", C1: 'say "hi"' } }) as { lines: string[] };
+    const s = r.lines.join("\n");
+    expect(s).toContain('set c to range "A1" of sh\nif (formula of c as string) is "" then\nset value of c to "客户"');
+    expect(s).toContain("set value of c to 300");
+    expect(s).toContain("set value of c to 120");
+    expect(s).toContain('set formula of c to "=SUM(B2:B3)"');
+    expect(s).toContain('set value of c to "say \\"hi\\""');
+  });
+  it("replace:true overwrites without the empty check; bad refs and empty cells are refused", () => {
+    const r = scriptFor({ do: "excel.set", cells: { A1: "x" }, replace: true }) as { lines: string[] };
+    expect(r.lines.join("\n")).not.toContain("(formula of c as string) is");
+    expect(scriptFor({ do: "excel.set", cells: { "A0": "x" } })).toEqual({ error: 'excel.set: "A0" is not a cell like A1' });
+    expect(scriptFor({ do: "excel.set", cells: {} })).toEqual({ error: 'excel.set needs "cells": {"A1": "…"}' });
+  });
+});

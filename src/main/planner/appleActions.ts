@@ -26,7 +26,8 @@ export type AppleAction =
   | { do: "finder.copy"; path: string; to: string; create?: boolean }
   | { do: "finder.rename"; path: string; to: string }
   | { do: "finder.reveal"; path: string }
-  | { do: "finder.open"; path: string };
+  | { do: "finder.open"; path: string }
+  | { do: "excel.set"; cells: Record<string, string | number>; replace?: boolean };
 
 export const ACTION_HELP = `script {"do":"calendar.add","title":"…","calendar":"Home","start":"YYYY-MM-DD HH:MM","minutes":30}
 script {"do":"calendar.move","title":"…","start":"YYYY-MM-DD HH:MM"}      (keeps its length)
@@ -43,6 +44,7 @@ script {"do":"finder.newFolder","in":"~/Documents","name":"Taxes"}   script {"do
 script {"do":"finder.move","path":"~/Downloads/a.txt","to":"~/Documents","create":true}   script {"do":"finder.copy","path":"~/Documents/report.txt","to":"~/Desktop"}   script {"do":"finder.rename","path":"~/Desktop/a.txt","to":"b.txt"}
 script {"do":"finder.reveal","path":"~/Projects/web/a.txt"}              (open its folder in Finder with it selected)
 script {"do":"finder.open","path":"~/Projects/web"}                      (a Finder window showing that folder; also "Go to Folder")
+script {"do":"excel.set","cells":{"A1":"客户","B1":"金额","A2":"张三","B2":300}}   (Excel's active sheet, all cells in one line; numbers as numbers, "=SUM(B2:B3)" as a formula; a cell that is not empty is kept unless "replace":true — use it when the task says to change or overwrite)
 - Paths start with ~/ (the user's home). Several files: one line each.
 - Prefer these over clicking in Calendar, Notes, Mail and Finder: one line, exact, fast. Titles and subjects as the user or the screen gives them (a part is enough).
 - They never delete or send: for that use the app's own controls (the user is asked first). To reply and send: mail.reply, then press the reply window's Send.`;
@@ -191,6 +193,24 @@ export function scriptFor(a: AppleAction, home = "/Users/me"): { lines: string[]
       if (!dst) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
       const verb = a.do === "finder.copy" ? "duplicate" : "move";
       return { lines: [...(a.create ? [`do shell script "mkdir -p " & quoted form of ${asStr(dst)}`] : []), 'tell application "Finder"', `${verb} ${item(src)} to ${item(dst)}`, "end tell", a.do === "finder.copy" ? 'return "copied"' : 'return "moved"'] };
+    }
+    case "excel.set": {
+      // Six cells by name, one line, instead of the Go To dialog once per cell (11 turns and a row left out, 2026-12-27).
+      const cells = a.cells && typeof a.cells === "object" ? Object.entries(a.cells) : [];
+      if (!cells.length) return { error: 'excel.set needs "cells": {"A1": "…"}' };
+      if (cells.length > 200) return { error: "excel.set takes at most 200 cells" };
+      const lines = ['tell application "Microsoft Excel"', "set sh to active sheet", 'set done to ""', 'set kept to ""'];
+      for (const [ref, v] of cells) {
+        const r = ref.trim().toUpperCase();
+        if (!/^[A-Z]{1,3}[1-9]\d{0,6}$/.test(r)) return { error: `excel.set: "${ref}" is not a cell like A1` };
+        const val = typeof v === "number" && Number.isFinite(v) ? String(v) : typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim()) ? v.trim() : null;
+        const set = typeof v === "string" && v.startsWith("=") ? `set formula of c to ${asStr(v)}` : `set value of c to ${val ?? asStr(String(v ?? ""))}`;
+        lines.push(`set c to range ${asStr(r)} of sh`,
+          a.replace ? `${set}` : `if (formula of c as string) is "" then`, ...(a.replace ? [] : [set]),
+          ...(a.replace ? [`set done to done & ${asStr(r + " ")}`] : [`set done to done & ${asStr(r + " ")}`, "else", `set kept to kept & ${asStr(r + " = ")} & (formula of c as string) & "; "`, "end if"]));
+      }
+      lines.push("end tell", 'if kept is "" then return "set: " & done', 'return "set: " & done & "— kept, not empty (replace:true overwrites): " & kept');
+      return { lines };
     }
     default:
       return { error: `unknown action ${(a as { do?: string }).do}` };

@@ -99,12 +99,13 @@ At the core of Skydive is a **planner loop** (`src/main/planner`):
 
 - **Look**: each turn, the planner model (default `gpt-6.1-terra`) gets a screenshot of the window, the numbered UI elements (`#3 button "New Note"`), the text on screen and the menu commands.
 - **Act as it writes**: the model writes one command per line, and each line runs as soon as it is written; once the UI settles it looks at the result, until the task is done. Before it says "done", it must see the evidence in a screenshot or a returned result.
-- **Shortcut actions**: common actions in Calendar, Notes, Mail and Finder run in one step through vetted AppleScript, only inside your home folder, never deleting, never sending.
+- **Shortcut actions**: common actions in Calendar, Notes, Mail, Finder and Excel (filling many cells at once) run in one step through vetted AppleScript, only inside your home folder, never deleting, never sending.
+- **Done check**: before a "done" is believed, a second model call compares the task with every line that ran, its result, the text on screen and a fresh screenshot; if something is missing (an event only put on the to-do list, a row of cells left out) the planner goes back and does it.
 - **Safety gate**: every line is checked before it runs; risky buttons and shortcuts ask you first, and password fields are never typed into.
 
 ## Test results
 
-On a 100-case suite of everyday macOS tasks (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.6.0**, each case counted by its latest result:
+On a 100-case suite of everyday macOS tasks (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.8.0**, each case counted by its latest result (no case re-run since 0.2.6.0):
 
 | | Result |
 |---|---|
@@ -114,7 +115,7 @@ On a 100-case suite of everyday macOS tasks (Mail, browser, Finder, Notes, Syste
 | Cases handed to Codex | 13 / 96 |
 | By app | Mail 15/15, multi-app 10/10, System Settings 9/9, Safari 15/16, Notes 12/13, Finder 11/13, Calendar 8/9, code editor 3/10 |
 
-The 12 failures: 7 code-editor cases failed because a Terminal window was in front after the test reset, so the task went straight to Codex, and the system does not let Codex operate Terminal (fixed by opening the app the task needs first; checked at the model level only, the full cases not yet re-run). The other 5: a Finder window not found, Finder not brought to the front, the second queued calendar event not added, an answer cut short after a list stopped at its failed step, and asking before logging in.
+The 12 failures: 7 code-editor cases failed because a Terminal window was in front after the test reset, so the task went straight to Codex, and the system does not let Codex operate Terminal (fixed by opening the app the task needs first; checked at the model level only, the full cases not yet re-run). The other 5: a Finder window not found, Finder not brought to the front, the second queued calendar event not added, an answer cut short after a list stopped at its failed step, and asking before logging in. Fixes for these are in 0.2.8.0 (the done check, checking the app is in front, calendar events never put on the to-do list, Finder file actions); they take effect once the cases are re-run.
 
 Round-by-round records and the reason for each case: [test results](docs/TEST-RESULTS.md).
 

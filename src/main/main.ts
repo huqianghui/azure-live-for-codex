@@ -621,8 +621,8 @@ async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boole
     // says 后台 / in the background keeps it behind (freefall's suite checks the app is in front, 2026-12-26).
     const activate = rules.activate || inst.front;
     const r = await executor.send({ op: "open", name: appAlias(inst.name), activate }, 12000);
-    if (r.ok && activate && r.app) await frontApp(String(r.app));
-    log("skydive.instant.open", { ok: r.ok, app: r.app, error: r.error, front: activate, ms: Date.now() - t0 });
+    const fr = r.ok && activate && r.app ? await ensureFront(String(r.app), Number(r.pid)) : null;
+    log("skydive.instant.open", { ok: r.ok, app: r.app, error: r.error, front: activate, frontNow: fr?.front, tries: fr?.tries, ms: Date.now() - t0 });
     if (!r.ok) return null; // no app by that name ("打开蓝牙设置", "打开帮助中心"): silent acting / Codex as usual
     if (!activate) bgTarget = { pid: Number(r.pid), app: String(r.app), frontWas };
     skydive.acting(tr(`已打开「${r.app}」${activate ? "" : "（在后台）"}`, `Opened "${r.app}"${activate ? "" : " (in the background)"}`));
@@ -831,6 +831,21 @@ function frontApp(app: string): Promise<void> {
   return new Promise((res) => execFile("/usr/bin/open", ["-a", app], { timeout: 8000 }, () => res()));
 }
 
+/** Bring the app `pid` to the front and check that it is there (the helper's accessibility focus, no new permission);
+ *  ask again up to twice. "Open Finder" reported front while the app opened just before came forward after it:
+ *  2 of 7 runs of finder-001 (2026-12-27). */
+async function ensureFront(app: string, pid: number): Promise<{ front: string; tries: number }> {
+  let front = "";
+  for (let i = 1; i <= 3; i++) {
+    await frontApp(app);
+    await new Promise((r) => setTimeout(r, 250 * i));
+    const f = await executor.send({ op: "frontmost" }, 3000).catch(() => null);
+    front = String(f?.name ?? "");
+    if (!f?.ok || !Number(f.pid) || !pid || Number(f.pid) === pid) return { front, tries: i }; // unknown counts as there
+  }
+  return { front, tries: 3 };
+}
+
 /** What people call an app, to the app on this Mac ("my code editor" opened nothing, 2026-12-26). */
 function appAlias(name: string): string {
   const n = name.trim().toLowerCase().replace(/^(the|my)\s+/, "");
@@ -870,7 +885,7 @@ async function plannerOpen(target: string): Promise<{ ok: boolean; error?: strin
   const folder = t.startsWith("~") ? path.join(home, t.slice(1)) : t.startsWith("/") ? t : ["Desktop", "Documents", "Downloads", "Applications", "Pictures", "Music", "Movies", "Projects"].includes(t) ? path.join(t === "Applications" ? "/" : home, t) : null;
   if (folder && existsSync(folder) && statSync(folder).isDirectory()) return { ...(await sh(["-a", "Finder", folder])), app: "Finder" };
   const r = await executor.send({ op: "open", name: appAlias(t), activate: true }, 12000);
-  if (r.ok && r.app) await frontApp(String(r.app));
+  if (r.ok && r.app) { const fr = await ensureFront(String(r.app), Number(r.pid)); if (fr.tries > 1) log("planner.open.front", { app: r.app, ...fr }); }
   if (r.ok) bgTarget = null;
   return r.ok ? { ok: true, app: String(r.app) } : { ok: false, error: String(r.error ?? "no such app") };
 }
@@ -928,6 +943,7 @@ function plannerDeps(): PlannerDeps {
       });
     }),
     stream: plannerStream(),
+    check: plannerStream(), // the done check (checker.ts): same model — quality first (owner, 2026-12-28)
     stopped: () => plannerStop,
     log,
   };
