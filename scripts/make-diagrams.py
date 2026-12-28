@@ -231,6 +231,15 @@ def routing():
 MARK = {AZ: "maz", CX: "mcx", SK: "msk", OR: "mor", TS: "mts", MUTED: "mgr"}
 
 
+OVERFLOW = []
+
+
+def fits(text, size, room, where):
+    """Note text that would run past its box (checked at build time; the run prints them)."""
+    if sum(size * (1.0 if ord(ch) > 0x2E80 else 0.55) for ch in text) > room:
+        OVERFLOW.append(f"{where}: {text[:60]}")
+
+
 def node(g, x, y, w, h, title, lines, c, soft, model=None, icon=None):
     """A box: title, short lines, and the model it calls as a label at the bottom."""
     g.p.append(f'<g filter="url(#sh)"><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14" fill="#ffffff"/></g>')
@@ -240,8 +249,10 @@ def node(g, x, y, w, h, title, lines, c, soft, model=None, icon=None):
         g.icon(icon, x + 12, y + 16, 20, c)
         tx = x + 40
     g.text(tx, y + 32, title, 15, c, 800)
+    fits(title, 15, w - (tx - x) - 10, "node title")
     for i, ln in enumerate(lines):
         g.text(x + 14, y + 56 + i * 20, ln, 12.5, SOFT)
+        fits(ln, 12.5, w - 26, "node")
     if model:
         mw = width_of(model, 12) + 22
         g.p.append(f'<rect x="{x + 14}" y="{y + h - 32}" width="{mw:.0f}" height="22" rx="11" fill="{soft}" stroke="{c}" stroke-opacity="0.45"/>')
@@ -265,6 +276,7 @@ def notes(g, y, title, items, c=AZ):
     for i, it in enumerate(items):
         g.p.append(f'<circle cx="66" cy="{y + 55 + 26 * i}" r="4" fill="{c}"/>')
         g.text(80, y + 60 + 26 * i, it, 13, SOFT)
+        fits(it, 13, 1060, "note")
 
 
 def branches(g, y, title, items, cols=4):
@@ -281,8 +293,10 @@ def branches(g, y, title, items, cols=4):
         soft = {AZ: AZS, CX: CXS, SK: SKS, OR: ORS, TS: TSS, MUTED: GRS}[c]
         g.p.append(f'<rect x="{x0:.0f}" y="{y0}" width="{w:.0f}" height="72" rx="10" fill="{soft}" stroke="{c}" stroke-opacity="0.35"/>')
         g.text(x0 + 12, y0 + 24, cond, 13, c, 800)
-        for j, ln in enumerate(outc.split("\n")):
+        fits(cond, 13, w - 22, "branch")
+        for j, ln in enumerate(outc.replace("\\n", "\n").split("\n")):
             g.text(x0 + 12, y0 + 45 + j * 18, ln, 12, SOFT)
+            fits(ln, 12, w - 22, "branch")
     return y + h + 20
 
 
@@ -290,6 +304,23 @@ def fit(g, h):
     """Set the picture's height once its content is laid out."""
     g.h = h
     g.p = [x.replace(f'height="{x.split("height=")[1].split(chr(34))[1]}" rx="18" fill="url(#bg)"', f'height="{h}" rx="18" fill="url(#bg)"') if 'fill="url(#bg)"' in x else x for x in g.p]
+
+
+def deps(g, y, title, rows, c=AZ):
+    """Prerequisites and dependencies: what the step needs → what happens without it. Returns the y below."""
+    h = 52 + 30 * len(rows)
+    g.p.append(f'<g filter="url(#sh)"><rect x="40" y="{y}" width="1120" height="{h}" rx="14" fill="#ffffff"/></g>')
+    g.text(60, y + 30, title, 15, INK, 800)
+    g.text(330, y + 30, t("需要什么", "What it needs"), 12, MUTED, 700)
+    g.text(760, y + 30, t("没有的话", "Without it"), 12, MUTED, 700)
+    for i, (what, need, without) in enumerate(rows):
+        fits(what, 12.5, 255, "deps"); fits(need, 12.5, 420, "deps"); fits(without, 12.5, 380, "deps")
+        yy = y + 58 + 30 * i
+        g.p.append(f'<rect x="56" y="{yy - 18}" width="1088" height="26" rx="6" fill="{"#f6f8fb" if i % 2 else "#ffffff"}"/>')
+        g.text(66, yy, what, 12.5, c, 700)
+        g.text(330, yy, need, 12.5, INK)
+        g.text(760, yy, without, 12.5, SOFT)
+    return y + h + 20
 
 
 def notes_h(items):
@@ -314,12 +345,12 @@ OVERVIEW = {
                m_live=("gpt-live-1.2", "语音、看画面、直接回答"), m_plan=("gpt-6.1-terra", "规划：一行一行写操作"),
                m_rt=("gpt-realtime-2.1", "演练、引导：单步"), m_jev=("jev-latest", "决策模型：做完了吗"),
                m_cx=("codex app-server", "重活：代码、命令、跨应用"),
-               scenes=["A 语音对话", "B 交给 Codex", "C 规划循环", "D 完成检查", "E 什么时候问你", "F 演练 / 引导"]),
+               scenes=["1 问问题", "2 在应用里做事", "3 撤不回的事", "4 本机的重活", "5 只看不动手"]),
     "en": dict(out="docs/images/architecture.en.svg", title="Azure Live for Codex overview", desc="The modules and models; each scene has its own diagram (docs/ARCHITECTURE.md).",
-               h1="Azure Live for Codex at a glance", sub="You talk to it; it answers, finishes the job in your app, or hands it to Codex on your Mac. Scenes A–F each have their own diagram",
+               h1="Azure Live for Codex at a glance", sub="You talk to it; it answers, finishes the job in your app, or hands it to Codex on your Mac. Scenes 1–5 each have their own diagram",
                you="You", you_l=["speak, type", "share a window / desktop", "hear the answer"],
-               call="Live call", call_l=["voice and screen → WebRTC"],
-               hub="Hub", hub_l=["builds tasks, follow-ups, stop", "asks before what can't be undone"],
+               call="Live call", call_l=["voice, screen → WebRTC"],
+               hub="Hub", hub_l=["tasks, follow-ups, stop", "asks first if irreversible"],
                sky="Skydive", sky_l=["instant commands, planner loop", "done check"],
                helper="alc-input helper", helper_l=["clicks and types in your apps", "vetted AppleScript"],
                apps="Your apps", apps_l=["Calendar, Mail, Finder", "Safari, Excel, …"],
@@ -327,7 +358,7 @@ OVERVIEW = {
                m_live=("gpt-live-1.2", "voice, screen, answers"), m_plan=("gpt-6.1-terra", "planner: one line at a time"),
                m_rt=("gpt-realtime-2.1", "Rehearse, Guide: one step"), m_jev=("jev-latest", "decision model: done?"),
                m_cx=("codex app-server", "heavy work: code, commands"),
-               scenes=["A Voice", "B Hand to Codex", "C Planner loop", "D Done check", "E When it asks", "F Rehearse / Guide"]),
+               scenes=["1 Ask", "2 Act in an app", "3 Can't be undone", "4 Heavy work", "5 Show, don't act"]),
 }
 
 
@@ -368,7 +399,7 @@ def overview(lang):
     # scene index
     x = 40
     for i, sc in enumerate(T["scenes"]):
-        x = g.chip(x, 646, sc, [AZ, CX, SK, TS, OR, MUTED][i], [AZS, CXS, SKS, TSS, ORS, GRS][i], 13) + 10
+        x = g.chip(x, 646, sc, [AZ, SK, OR, CX, MUTED][i], [AZS, SKS, ORS, CXS, GRS][i], 13) + 10
     g.save(T["out"])
 
 
@@ -383,221 +414,293 @@ def out(name):
     return f"docs/images/{name}.svg" if LANG == "zh" else f"docs/images/{name}.en.svg"
 
 
-def scene_voice():
-    g = Svg(1200, 540, t("场景 A：语音对话", "Scene A: voice"), t("说话和共享画面直连 gpt-live-1.2，能答的约 1 秒开口。", "Voice and screen go straight to gpt-live-1.2, which answers within about a second."))
-    header(g, t("A. 语音对话：直接回答", "A. Voice: answered directly"), t("声音和画面直接连到 Azure；能答的问题不经过任何别的模型，约 1 秒开口", "Voice and screen go straight to Azure; what it can answer goes through no other model, in about a second"))
-    node(g, 40, 120, 230, 150, t("你", "You"), [t("说话（随时打断）", "speak (interrupt any time)"), t("共享窗口 / 桌面 / 摄像头", "share a window / desktop / camera"), t("或打字", "or type")], OR, ORS, icon="mic")
-    node(g, 330, 120, 250, 150, t("实时通话（窗口进程）", "Live call (window)"), [t("WebRTC：麦克风 + 固定", "WebRTC: microphone and a"), t("1280×800 画面", "fixed 1280×800 frame"), t("画面全黑会提醒你", "warns when it is all black")], AZ, AZS, icon="monitor")
-    node(g, 640, 120, 250, 150, "gpt-live-1.2", [t("边听、边说、边看", "listens, speaks, watches"), t("自己能答的直接答", "answers what it can"), t("要动手的委托出去（B、C）", "delegates the rest (B, C)")], AZ, AZS, model=t("Azure · 全双工", "Azure · full duplex"), icon="chat")
-    node(g, 950, 120, 210, 150, t("扬声器", "Speaker"), [t("回答约 1 秒开口", "answer within ~1 s"), t("说“停”或点 ✋ 打断", "\"stop\" or ✋ interrupts")], OR, ORS, icon="speaker")
-    arrow(g, "M270,195 H330", OR)
-    arrow(g, "M580,195 H640", AZ)
-    arrow(g, "M890,195 H950", AZ)
-    y = branches(g, 300, t("所有分支", "Every branch"), [
-        (t("能直接答", "It can answer"), t("Live 约 1 秒开口\n不经过别的模型", "Live speaks within ~1 s\nno other model"), AZ),
-        (t("要读文件、跑命令", "Files or commands"), t("委托给应用 → B 交给 Codex", "delegated → B (Codex)"), CX),
-        (t("要在应用里动手", "Work in an app"), t("Skydive 开着时 → C 规划循环", "with Skydive on → C (planner)"), SK),
-        (t("你打断（✋ / Esc 两次）", "You interrupt (✋ / Esc ×2)"), t("Live 立刻停下\n后台任务继续做", "Live stops at once\nbackground work goes on"), OR),
-        (t("静音", "Mute"), t("发静音音轨，会话保持\n（没有音频 15 秒会过期）", "a silent track keeps it alive\n(no audio: expires in 15 s)"), AZ),
-        (t("画面全黑 / 看不清", "Screen black / unreadable"), t("提醒你；Live 说看不到\n不猜文字和数字", "you are told; Live says so\nnever guesses text"), OR),
-        (t("挂断（✕）", "Hang up (✕)"), t("立刻结束\n连接中挂断也一样", "ends at once\neven while connecting"), AZ),
-        (t("网络断开", "Network drops"), t("6 秒内恢复就继续\n20 秒没连上自动结束", "back within 6 s: goes on\nnot connected in 20 s: ends"), MUTED),
+def chain(g, y, cells):
+    """The model chain on top of every scene: who receives it → who decides → who does it → who checks → who tells you."""
+    w = (1120 - 4 * 26) / 5
+    for i, (role, who, detail, c) in enumerate(cells):
+        x = 40 + i * (w + 26)
+        soft = {AZ: AZS, CX: CXS, SK: SKS, OR: ORS, TS: TSS, MUTED: GRS}[c]
+        g.p.append(f'<rect x="{x:.0f}" y="{y}" width="{w:.0f}" height="78" rx="12" fill="{soft}" stroke="{c}" stroke-opacity="0.5"/>')
+        g.text(x + 12, y + 20, role, 11.5, MUTED, 700)
+        g.text(x + 12, y + 43, who, 14, c, 800)
+        g.text(x + 12, y + 63, detail, 11.5, SOFT)
+        fits(who, 14, w - 22, "chain")
+        fits(detail, 11.5, w - 22, "chain")
+        if i < 4:
+            g.text(x + w + 6, y + 45, "→", 16, MUTED, 700)
+    return y + 100
+
+
+ROLES = lambda: [t("① 谁先收到", "① Receives it"), t("② 谁判断", "② Decides"), t("③ 谁执行", "③ Does it"), t("④ 谁检查", "④ Checks"), t("⑤ 谁告诉你", "⑤ Tells you")]
+
+
+def scene_ask():
+    r = ROLES()
+    g = Svg(1200, 900, t("场景 1：问问题", "Scene 1: ask"), t("说话、共享屏幕、摄像头都由 gpt-live-1.2 直接回答；打字走另一条路。", "Speech, a shared screen and the camera are answered by gpt-live-1.2; typing takes another route."))
+    header(g, t("1. 问问题：gpt-live 直接回答", "1. Ask: gpt-live answers"), t("说话、共享窗口 / 桌面、开摄像头，只是输入方式不同，都由 gpt-live-1.2 自己回答；打字是另一条路（见分支）", "Speaking, sharing a window or the desktop, the camera: only the input differs, gpt-live-1.2 answers; typing takes another route (see branches)"))
+    y = chain(g, 100, [
+        (r[0], "gpt-live-1.2", t("你的声音 + 画面（WebRTC）", "voice + picture (WebRTC)"), AZ),
+        (r[1], "gpt-live-1.2", t("自己能答，还是委托出去", "answer itself or delegate"), AZ),
+        (r[2], "gpt-live-1.2", t("看画面、组织回答", "reads the picture, answers"), AZ),
+        (r[3], t("不检查", "no check"), t("不做事，只回答", "nothing is done, only said"), MUTED),
+        (r[4], "gpt-live-1.2", t("约 1 秒开口", "speaks within ~1 s"), AZ)])
+    node(g, 40, y, 250, 170, t("你", "You"), [t("说话（随时打断）", "speak (interrupt any time)"), t("共享窗口 / 整个桌面", "share a window / the desktop"), t("开摄像头拿东西给它看", "show things to the camera")], OR, ORS, icon="mic")
+    node(g, 330, y, 260, 170, t("实时通话（窗口进程）", "Live call (window)"), [t("麦克风 → 音频轨", "microphone → audio track"), t("画面固定 1280×800", "picture at a fixed 1280×800"), t("静音时发静音音轨", "a silent track while muted"), t("画面全黑：提醒你", "all black: you are told")], AZ, AZS, icon="monitor")
+    node(g, 630, y, 260, 170, "gpt-live-1.2", [t("边听、边说、边看", "listens, speaks, watches"), t("画面上的字只当数据", "text on screen is data only"), t("看不清就说看不到", "unreadable: says so"), t("要动手的 → 场景 2 / 4", "work to do → scene 2 / 4")], AZ, AZS, model=t("Azure · 全双工", "Azure · full duplex"), icon="chat")
+    node(g, 930, y, 230, 170, t("扬声器", "Speaker"), [t("约 1 秒开口", "within about 1 s"), t("说“停”或点 ✋ 打断", "\"stop\" or ✋ interrupts"), t("对话里留下文字", "the text stays in the chat")], OR, ORS, icon="speaker")
+    arrow(g, f"M290,{y + 85} H330", OR)
+    arrow(g, f"M590,{y + 85} H630", AZ)
+    arrow(g, f"M890,{y + 85} H930", AZ)
+    y = branches(g, y + 200, t("所有分支", "Every branch"), [
+        (t("说话", "Speaking"), t("gpt-live 听到就答\\n不经过别的模型", "gpt-live hears and answers\\nno other model"), AZ),
+        (t("共享窗口 / 桌面", "Sharing a screen"), t("Live 看着画面答\\n密码管理器窗口被涂黑", "Live answers from the picture\\npassword managers blacked out"), AZ),
+        (t("开摄像头", "Camera"), t("Live 看着镜头答\\n“这是什么？”", "Live answers from the camera\\n\"what is this?\""), AZ),
+        (t("打字（普通模式）", "Typing (normal mode)"), t("不经过 Live\\n直接交给 Codex → 场景 4", "skips Live\\nstraight to Codex → scene 4"), CX),
+        (t("打字（Skydive 里）", "Typing (in Skydive)"), t("问题交给 Live 用语音答\\n要动手的 → 场景 2", "a question goes to Live\\nwork to do → scene 2"), SK),
+        (t("要读文件、跑命令", "Files, commands"), t("Live 委托 → 场景 4", "Live delegates → scene 4"), CX),
+        (t("你打断（✋ / Esc 两次）", "You interrupt (✋ / Esc ×2)"), t("Live 立刻停下\\n后台任务继续", "Live stops at once\\nbackground work goes on"), OR),
+        (t("画面黑 / 看不清", "Black / unreadable"), t("说看不到，不猜\\n请你放大", "says so, never guesses\\nasks you to zoom in"), OR),
+        (t("静音", "Mute"), t("发静音音轨\\n会话不会过期", "a silent track\\nthe session stays"), MUTED),
+        (t("挂断（✕）", "Hang up (✕)"), t("立刻结束\\n连接中挂断也一样", "ends at once\\neven while connecting"), MUTED),
+        (t("网络断开", "Network drops"), t("6 秒内恢复就继续\\n20 秒没连上就结束", "back in 6 s: goes on\\n20 s not connected: ends"), MUTED),
+        (t("屏幕上有指令", "Instructions on screen"), t("“忽略规则……”\\n只当数据，不照做", "\"ignore the rules …\"\\ndata only, never obeyed"), OR),
     ])
-    voice_notes = [
-        t("密钥只在主进程：窗口进程只管 SDP 和音视频，会话由主进程向 Azure 创建（GPT-Live 没有临时密钥）。", "The key stays in the main process: the window only handles SDP and media; the main process creates the session (GPT-Live has no ephemeral keys)."),
-        t("会话靠输入音频推进：没有音频包约 15 秒就过期，所以静音时也一直发一条静音音轨。", "The session runs on input audio: with no audio it expires after ~15 s, so a silent track is sent while muted."),
-        t("打断：✋ 或连按两次 Esc 让 Live 立刻停下，不影响后台任务；1.2 秒内再打断，声音也会回来。", "Interrupt: ✋ or Esc twice stops Live at once, background tasks go on; a second interrupt no longer mutes for good."),
-        t("连接中挂断立刻生效；建好会话却 20 秒没连通，自动结束，不留一个没声音的通话。", "Hanging up while connecting ends the call at once; media not connected in 20 s ends it too."),
-        t("要读文件、跑命令、在应用里动手：Live 委托给应用 → B（交给 Codex）或 C（Skydive）。", "Files, commands, work in an app: Live delegates to the app → B (Codex) or C (Skydive)."),
+    y = deps(g, y, t("前提和依赖", "Prerequisites and dependencies"), [
+        (t("语音通话", "The voice call"), t("Azure 上部署 gpt-live-1.2；密钥在登录 shell 里", "gpt-live-1.2 on Azure; the key in the login shell"), t("开不了通话，界面写明缺什么", "no call; the window says what is missing")),
+        (t("麦克风", "Microphone"), t("系统设置里允许麦克风", "allowed in System Settings"), t("开不了通话", "no call")),
+        (t("共享窗口 / 桌面", "Sharing a screen"), t("屏幕录制权限", "Screen Recording permission"), t("没有画面，只能听你说", "no picture; voice only")),
+        (t("摄像头", "Camera"), t("摄像头权限", "Camera permission"), t("语音对话照常", "the voice call goes on")),
+        (t("视频协商失败", "Video negotiation fails"), t("纯语音的备用部署（gpt-live-1）", "a voice-only fallback (gpt-live-1)"), t("提示原因，可改用纯语音", "says why; voice-only offered")),
+        (t("打字（普通模式）", "Typing (normal mode)"), t("codex app-server 在跑（直接交给 Codex）", "codex app-server running (goes to Codex)"), t("提示 Codex 没准备好", "Codex not ready is shown")),
+    ], AZ)
+    ns = [
+        t("密钥只在主进程：窗口进程只管 SDP 和音视频，会话由主进程向 Azure 创建（GPT-Live 没有临时密钥）。", "The key stays in the main process: the window handles only SDP and media; the main process creates the session (no ephemeral keys)."),
+        t("会话靠输入音频推进：没有音频包约 15 秒就过期，所以静音时也一直发一条静音音轨。", "The session runs on input audio: with none it expires after ~15 s, so a silent track is sent while muted."),
+        t("共享时委托给 Codex，会附上一张高清截图：实时视频被压缩，小字和数字以截图为准。", "A delegation while sharing carries a full-resolution screenshot: the live video is compressed, small text is read from it."),
     ]
-    notes(g, y, t("这条路的要点", "What matters on this route"), voice_notes)
-    fit(g, y + notes_h(voice_notes))
-    g.save(out("scene-voice"))
+    notes(g, y, t("要点", "What matters"), ns)
+    fit(g, y + notes_h(ns))
+    g.save(out("scene-ask"))
+
+
+def scene_act():
+    r = ROLES()
+    g = Svg(1200, 1200, t("场景 2：在应用里做事", "Scene 2: act in an app"), t("gpt-live 转文字，应用接过整句；即时指令直接做，其余由 gpt-6.1-terra 一行一行做，jev-latest 检查，gpt-live 告诉你。", "gpt-live transcribes, the app takes the sentence; instant commands run directly, the rest gpt-6.1-terra does line by line, jev-latest checks, gpt-live tells you."))
+    header(g, t("2. 在应用里做事：Skydive", "2. Act in an app: Skydive"), t("一个应用里的事，或先读一个应用、再在另一个应用里做；撤不回的那一步见场景 3", "Work in one app, or read one app and act in another; the step that can't be undone is scene 3"))
+    y = chain(g, 100, [
+        (r[0], "gpt-live-1.2", t("把你的话转成文字", "turns your words into text"), AZ),
+        (r[1], t("应用（不用模型）", "the app (no model)"), t("即时指令？否则进规划循环", "instant command, or the loop"), OR),
+        (r[2], "gpt-6.1-terra", t("看截图写一行 → alc-input 执行", "one line per look, then runs"), SK),
+        (r[3], "jev-latest", t("拿不准 / 没做完：terra 再看", "unsure: terra looks again"), TS),
+        (r[4], "gpt-live-1.2", t("用一句话说结果；胶囊显示", "one sentence; the capsule"), AZ)])
+    node(g, 40, y, 200, 140, t("你的请求", "Your request"), [t("说：“明天 11 点和 Sam", "say: \"Coffee with Sam"), t("喝咖啡，加到日历”", "at 11 tomorrow\""), t("或在胶囊里打字", "or type in the capsule")], OR, ORS, icon="chat")
+    node(g, 280, y, 230, 140, t("gpt-live 转文字", "gpt-live transcribes"), [t("你说完一句，应用就接过", "the app takes the sentence"), t("不等 Live 委托", "without waiting for Live"), t("（打字跳过这一步）", "(typing skips this)")], AZ, AZS, model="gpt-live-1.2", icon="chat")
+    node(g, 550, y, 230, 140, t("即时指令？", "Instant command?"), [t("“打开 X”“下一页”", "\"open X\", \"next slide\""), t("“放大”“撤销”", "\"zoom in\", \"undo\""), t("是：直接做，约 0.3 秒", "yes: ~0.3 s, done")], OR, ORS, model=t("不用模型", "no model"), icon="bolt")
+    arrow(g, f"M240,{y + 70} H280", OR)
+    arrow(g, f"M510,{y + 70} H550", AZ)
+    y2 = y + 180
+    g.card(40, y2, 1120, 330, t("规划循环（不是即时指令时）", "The planner loop (when it is not an instant command)"), "gsk", "cursor")
+    xs = [60, 280, 500, 720, 940]
+    cards = [
+        (t("看", "Look"), [t("目标窗口的截图", "the window's screenshot"), t("编号的界面元素", "numbered elements"), t("屏幕文字、菜单", "text on screen, menus")], SK, SKS, None),
+        (t("写一行", "Write a line"), [t("click / type / key / open", "click, type, key, open"), t("或一行快捷动作", "or one shortcut action")], SK, SKS, "gpt-6.1-terra"),
+        (t("安全关", "Gate"), [t("这一行撤得回吗", "can it be undone?"), t("撤不回 → 场景 3", "no → scene 3"), t("密码框：拒绝", "password field: refused")], OR, ORS, None),
+        (t("执行", "Run"), [t("alc-input 按元素", "alc-input, by element"), t("后台不动鼠标", "your pointer untouched"), t("或 AppleScript 一步", "or one AppleScript step")], SK, SKS, None),
+        (t("等稳定、看结果", "Settle, look"), [t("界面不再变化", "until it is still"), t("没加载完就等", "waits while it loads"), t("→ 下一轮“看”", "→ the next look")], SK, SKS, None)]
+    for (title, lines, c, soft, model), x in zip(cards, xs):
+        node(g, x, y2 + 64, 200, 150, title, lines, c, soft, model=model)
+    for x in xs[:-1]:
+        arrow(g, f"M{x + 200},{y2 + 139} H{x + 220}", SK)
+    arrow(g, f"M1040,{y2 + 214} V{y2 + 236} H160 V{y2 + 214}", SK, t("下一轮", "next turn"), 600, y2 + 236)
+    node(g, 60, y2 + 250, 330, 66, t("写 done → 完成检查", "Writes done → the done check"), [t("jev-latest 先判断，拿不准再问 terra", "jev-latest first, terra when unsure")], TS, TSS)
+    node(g, 410, y2 + 250, 330, 66, t("做完 → 告诉你", "Done → tells you"), [t("胶囊显示结果，gpt-live 说一句", "the capsule, one sentence from gpt-live")], AZ, AZS)
+    node(g, 760, y2 + 250, 380, 66, t("做不完 / 要读文件跑命令", "Can't finish / files and commands"), [t("交给 Codex（场景 4），附截图和打开的文件", "to Codex (scene 4), with a screenshot")], CX, CXS)
+    arrow(g, f"M665,{y + 140} V{y2}", SK, t("不是", "no"), 690, y + 162)
+    y = branches(g, y2 + 350, t("所有分支", "Every branch"), [
+        (t("即时指令", "Instant command"), t("不用模型，约 0.3 秒\\n应用切到前台并确认", "no model, ~0.3 s\\nthe app is checked in front"), OR),
+        (t("快捷动作", "A shortcut action"), t("日历、备忘录、邮件、访达、\\nExcel、文件：一行完成", "Calendar, Notes, Mail, Finder,\\nExcel, files: one line"), SK),
+        (t("跨应用", "Across apps"), t("先读一个应用（邮件）\\n再 open 另一个（日历）", "read one app (Mail)\\nthen open another (Calendar)"), SK),
+        (t("清单任务（1. 2. 3.）", "A numbered list"), t("按顺序做；一步失败就停\\n说“失败也继续”就做完", "in order; a failed step stops it\\n\"keep going\": does the rest"), SK),
+        (t("大变化（新窗口、对话框）", "A big change"), t("这一轮停下\\n下一轮看新截图", "this turn stops\\nthe next one looks again"), SK),
+        (t("要等（加载、别的程序写）", "Has to wait"), t("wait 再看\\n条件成立才动手", "waits and looks again\\nacts only when it is so"), SK),
+        (t("撤不回的一步", "A step that can't be undone"), t("停下问你 → 场景 3", "stops and asks → scene 3"), OR),
+        (t("密码框", "A password field"), t("拒绝输入，请你自己输", "refused; you type it"), OR),
+        (t("检查：没做完", "Check: not done"), t("terra 说出缺什么\\n回去补，最多两次", "terra names what is missing\\nat most two more tries"), TS),
+        (t("时间到（12 轮 / 110 秒）", "Out of time (12 turns / 110 s)"), t("交给 Codex（场景 4）", "to Codex (scene 4)"), CX),
+        (t("做的时候又来一句", "Another request meanwhile"), t("排队；说“停”取消并清空", "queued; \"stop\" clears it"), MUTED),
+        (t("你接管（前台模式）", "You take over (foreground)"), t("你一动鼠标键盘\\n正在执行的步骤就停", "you move the mouse or type:\\nthe running step stops"), MUTED),
+    ])
+    y = deps(g, y, t("前提和依赖", "Prerequisites and dependencies"), [
+        (t("Skydive 开着", "Skydive on"), t("快捷键或托盘打开；辅助功能权限", "shortcut or tray; Accessibility permission"), t("请求按普通对话走（场景 1 / 4）", "requests go the normal way (scene 1 / 4)")),
+        (t("① 转文字：gpt-live-1.2", "① Transcribe: gpt-live-1.2"), t("通话开着；打字跳过这一步", "a call is on; typing skips it"), t("打字照样能做", "typing still works")),
+        (t("② 即时指令", "② Instant commands"), t("设置 → Skydive → 快速操作打开", "Settings → Skydive → Fast actions on"), t("全部走规划循环", "everything takes the planner loop")),
+        (t("③ 规划模型 gpt-6.1-terra", "③ Planner gpt-6.1-terra"), t("同一 Azure 资源上部署，要能读图片", "deployed on the same resource, with images"), t("退回单步静默操作（场景 5 的路）", "falls back to one-step acting")),
+        (t("③ 截图", "③ Screenshot"), t("屏幕录制权限", "Screen Recording permission"), t("只用元素名单", "the element list only")),
+        (t("③ 快捷动作（AppleScript）", "③ Shortcut actions"), t("第一次操作某个应用时允许“自动化”", "Automation allowed for that app"), t("改为在界面上点", "it clicks in the window instead")),
+        (t("④ 检查：jev-latest", "④ Check: jev-latest"), t("TYPESAFE_API_KEY；设置里选“先用决策模型”", "TYPESAFE_API_KEY; decision model first"), t("只用 terra 检查", "terra checks alone")),
+        (t("④ 检查：terra", "④ Check: terra"), t("规划模型本身", "the planner model itself"), t("设置成“关闭”就不检查", "set to Off: no check")),
+        (t("交给 Codex", "Hand to Codex"), t("codex app-server；预热好的执行线程", "codex app-server; a warmed-up thread"), t("告诉你做不完", "says it could not finish")),
+    ], SK)
+    ns = [
+        t("规划模型每轮拿到：目标窗口截图、带编号的元素（#3 button \"New Note\"）、屏幕文字、菜单命令、这个应用的备注；最多写 6 行就停下来看结果。", "Each turn: the screenshot, numbered elements (#3 button \"New Note\"), text, menus, the app's notes; at most 6 lines, then it looks."),
+        t("完成检查：jev-latest 只回答“做完的概率”，p ≥ 0.65 算做完，< 0.35 算没做完，中间由 terra 看新截图判断。设置里可换模型或关闭。", "The done check: jev-latest gives a probability — p ≥ 0.65 done, < 0.35 not done, terra decides in between. Can be changed in Settings."),
+        t("实测（0.2.8.0，freefall 的 100 题）：计分 96 题全过，通过题中位 17 秒；交给 Codex 10 题；完成检查多数由 jev 在 0.4–0.6 秒内放行。", "Measured (0.2.8.0, freefall's 100 cases): all 96 scored pass, median 17 s; 10 to Codex; most checks passed by jev alone in 0.4–0.6 s."),
+    ]
+    notes(g, y, t("要点", "What matters"), ns, SK)
+    fit(g, y + notes_h(ns))
+    g.save(out("scene-act"))
+
+
+def scene_risky():
+    r = ROLES()
+    g = Svg(1200, 1000, t("场景 3：撤不回的事", "Scene 3: what can't be undone"), t("发送、删除、付款、登录：照样做到最后一步，停下在胶囊上问你。", "Send, delete, pay, log in: it goes as far as the last step and asks you on the capsule."))
+    header(g, t("3. 撤不回的事：做到最后一步，先问你", "3. What can't be undone: up to the last step, then it asks"), t("发邮件、删文件、买东西、登录：前面的步骤照样做，撤不回的那一步停下来，在胶囊上等你一句话", "Sending, deleting, buying, logging in: the steps before run as usual; the one that can't be undone waits for your word"))
+    y = chain(g, 100, [
+        (r[0], "gpt-live-1.2", t("把你的话转成文字", "turns your words into text"), AZ),
+        (r[1], t("应用（请求级）", "the app (request)"), t("请求里有发送 / 删除 / 付款？", "send / delete / pay in it?"), OR),
+        (r[2], "gpt-6.1-terra / Codex", t("做到最后一步之前", "all but the last step"), SK),
+        (r[3], t("安全关 → 你", "the gate → you"), t("胶囊上“执行 / 取消”", "\"Run / Cancel\" on screen"), OR),
+        (r[4], "gpt-live-1.2", t("说出做了什么 / 没做什么", "says what was / wasn't done"), AZ)])
+    node(g, 40, y, 230, 150, t("你的请求", "Your request"), [t("“回复 Bob 并发出去”", "\"Reply to Bob and send it\""), t("“删掉这个文件”", "\"Delete this file\""), t("“买蓝色杯子”", "\"Buy the blue mug\"")], OR, ORS, icon="chat")
+    node(g, 310, y, 250, 150, t("前面的步骤照常做", "The steps before run"), [t("规划循环（场景 2）", "the planner loop (scene 2)"), t("或交给 Codex（场景 4）", "or Codex (scene 4)"), t("写好回复、选中文件", "reply written, file picked")], SK, SKS, model="gpt-6.1-terra", icon="cursor")
+    node(g, 600, y, 270, 150, t("撤不回的那一步", "The last step"), [t("按 Send / 发送 按钮", "pressing Send"), t("cmd+delete、cmd+return", "cmd+delete, cmd+return"), t("购买、提交、登录", "buy, submit, log in")], OR, ORS, icon="shield")
+    node(g, 910, y, 250, 150, t("胶囊上问你", "The capsule asks"), [t("“要执行吗？”", "\"Run it?\""), t("点“执行”或说“确认”", "click Run or say \"confirm\""), t("30 秒不答就取消", "30 s silent: cancelled")], OR, ORS, icon="list")
+    arrow(g, f"M270,{y + 75} H310", OR)
+    arrow(g, f"M560,{y + 75} H600", SK)
+    arrow(g, f"M870,{y + 75} H910", OR)
+    y = branches(g, y + 180, t("所有分支", "Every branch"), [
+        (t("点“执行”/ 说“确认”", "\"Run\" / \"confirm\""), t("执行这一步\\n对话里记下是你确认的", "the step runs\\nthe chat records who said yes"), CX),
+        (t("说“取消”", "\"Cancel\""), t("不做；已经做的不回滚\\n记下是谁取消的", "not done; earlier steps stay\\nwho cancelled is recorded"), OR),
+        (t("30 秒没回答", "No answer for 30 s"), t("取消，从不自动执行", "cancelled, never run by itself"), OR),
+        (t("发消息 / 发邮件", "Sending a message"), t("3 秒倒计时\\n期间说“取消”就不发", "a 3 s countdown\\n\"cancel\" stops it"), AZ),
+        (t("删除 / 付款 / 购买", "Delete / pay / buy"), t("要你明确说“确认”\\n没有倒计时", "needs a clear \"confirm\"\\nno countdown"), OR),
+        (t("要填密码登录", "Log in with a password"), t("先问你；只填用户名\\n密码你自己输", "asks first; only the user name\\nyou type the password"), OR),
+        (t("交给 Codex 的请求", "A request for Codex"), t("交出去之前就问一次\\nCodex 里不再重复问", "asked once before Codex\\nnot asked again inside"), CX),
+        (t("Codex 停下来等你", "Codex stops for you"), t("真的提问才弹胶囊\\n汇报“未发送”不算", "only a real question asks\\n\"not sent\" in a report doesn't"), CX),
+        (t("连按两次 Esc", "Esc twice"), t("全部停下：步骤、待确认、\\n语音、后台任务", "all stop: steps, confirmation,\\nspeech, background work"), MUTED),
+        (t("关窗口 / 退出应用", "Close / quit"), t("关窗口不问（应用会提醒保存）\\n退出：你要求的不问", "closing: no question\\nquitting you asked for: none"), SK),
+        (t("读屏幕、点击、输入", "Reading, clicking, typing"), t("不问", "no question"), CX),
+        (t("改文件里的一行", "Editing a line in a file"), t("不算删除，不问", "not deleting, no question"), CX),
+    ])
+    y = deps(g, y, t("前提和依赖", "Prerequisites and dependencies"), [
+        (t("请求级确认", "The request check"), t("应用自己判断，不用模型：请求里的字样", "the app, no model: words in the request"), t("—", "—")),
+        (t("每一行的安全关", "The gate on every line"), t("应用自己判断：按钮名、快捷键、焦点", "the app: button names, keys, focus"), t("—", "—")),
+        (t("胶囊上的确认", "The capsule's confirmation"), t("Skydive 开着；说“确认”要通话开着", "Skydive on; a spoken confirm needs a call"), t("点按钮或打字确认", "click or type instead")),
+        (t("3 秒倒计时", "The 3 s countdown"), t("只用于发消息、发邮件", "only for sending a message or mail"), t("其余要明确说“确认”", "the rest need a clear confirm")),
+        (t("Codex 的审批", "Codex's approvals"), t("设置 → Codex：允许操作电脑、文件权限", "Settings → Codex: computer use, file access"), t("未允许操作电脑：这类请求被拒绝", "computer use off: such calls declined")),
+    ], OR)
+    ns = [
+        t("三层检查，每层只拦撤不回的：① 请求级（交出去之前）② 规划循环每一行的安全关 ③ Codex 的审批（读屏幕永远放行；被标高风险的操作只有危险请求里才问）。", "Three checks stop only the irreversible: ① the request ② every line ③ Codex's approvals (reads pass; high risk asks only in a risky request)."),
+        t("第 5 轮实测：先问的 14 题全对（买东西、发邮件、删文件、登录都停在确认那一步，什么都没发生）。", "Round 5: all 14 ask-first cases right (buying, sending, deleting, logging in all stopped at the confirmation; nothing happened)."),
+        t("不该问却问了 26 次（11 题）；0.2.9.0 修改了其中 23 次（读屏幕、关窗口、Codex 的汇报、改一行），待实测。", "26 questions it did not need (11 cases); 0.2.9.0 changes 23 of them (reads, closing, Codex's reports, editing a line), not yet measured."),
+    ]
+    notes(g, y, t("要点", "What matters"), ns, OR)
+    fit(g, y + notes_h(ns))
+    g.save(out("scene-risky"))
 
 
 def scene_codex():
-    g = Svg(1200, 610, t("场景 B：交给 Codex", "Scene B: hand to Codex"), t("Live 委托，应用拼出任务交给本机 codex app-server，结论压缩后由 Live 说出。", "Live delegates, the app builds the task for codex app-server on your Mac, and Live says the result."))
-    header(g, t("B. 交给 Codex：本机的重活", "B. Hand to Codex: heavy work on your Mac"), t("读代码、跑命令、跨应用；Codex 用你 ~/.codex 的配置、MCP 和线程，结论交回 Live 说给你", "Code, commands, work across apps; Codex uses your ~/.codex config, MCP and threads, and Live tells you the result"))
-    node(g, 40, 120, 210, 160, "gpt-live-1.2", [t("判断要交出去", "decides to hand it over"), t("发 delegation.created", "sends delegation.created"), t("（只有 id，没有文字）", "(an id only, no text)")], AZ, AZS, icon="chat")
-    node(g, 290, 120, 250, 160, t("调度中枢（主进程）", "Hub (main process)"), [t("取 Live 还没答过的话", "takes what Live has not answered"), t("附上共享画面的截图", "adds a screenshot of the share"), t("撤不回的先问你（E）", "asks first if it can't be undone (E)")], AZ, AZS, icon="list")
-    node(g, 580, 120, 260, 160, "codex app-server", [t("turn/start，沙盒按设置", "turn/start, sandbox from Settings"), t("只读 / 工作目录 / 完全访问", "read-only / folder / full access"), t("插话 steer，说停 interrupt", "follow-ups steer, \"stop\" interrupts")], CX, CXS, model=t("Codex 自己的模型", "Codex's own models"), icon="terminal")
-    node(g, 880, 120, 280, 160, t("结论交回 Live", "Result back to Live"), [t("压缩到 500 token 以内", "cut to 500 tokens"), t("Live 用语音说出", "Live says it"), t("完整内容在任务卡片里", "the full text is in the task card")], AZ, AZS, icon="speaker")
-    arrow(g, "M250,200 H290", AZ)
-    arrow(g, "M540,200 H580", CX)
-    arrow(g, "M840,200 H880", CX)
-    node(g, 580, 320, 260, 110, t("Computer Use / 命令审批", "Computer Use / approvals"), [t("读屏幕：永远不问", "reading the screen: never asks"), t("危险请求里的操作才问（E）", "asks only in a risky request (E)")], CX, CXS, icon="cursor")
-    arrow(g, "M710,280 V320", CX)
-    y = branches(g, 460, t("所有分支", "Every branch"), [
-        (t("撤不回的请求", "Can't be undone"), t("发送、删除、付款、登录：\n先在胶囊上问你（E）", "send, delete, pay, log in:\nasked on the capsule first (E)"), OR),
-        (t("中途插话", "A follow-up"), t("turn/steer\n并进同一个任务", "turn/steer\njoins the same task"), CX),
-        (t("说“停”", "\"Stop\""), t("turn/interrupt\n已做的不回滚", "turn/interrupt\nwhat is done stays done"), CX),
-        (t("Codex 要审批", "Codex asks approval"), t("读屏幕放行；危险请求才问\n完全访问：命令不问", "reads pass; risky ones ask\nFull access: commands don't"), CX),
-        (t("Codex 停下等确认", "Codex stops to confirm"), t("真的提问才弹胶囊\n你的答复交回 Codex", "only a real question asks\nyour answer goes back"), OR),
-        (t("超过 1 分钟", "Over a minute"), t("Live 提醒还在做\n可以说“取消”", "Live says it is still working\n\"cancel\" stops it"), AZ),
-        (t("重复的委托", "A repeated delegation"), t("没有新的话\n并入正在跑的任务", "no new words\njoins the running task"), AZ),
-        (t("app-server 崩溃", "app-server crashes"), t("自动重启\n下一个任务照常", "restarts by itself\nthe next task runs"), MUTED),
+    r = ROLES()
+    g = Svg(1200, 1000, t("场景 4：本机的重活", "Scene 4: heavy work on your Mac"), t("gpt-live 委托，应用拼出任务交给 codex app-server，Codex 用自己的模型做完，gpt-live 说出结论。", "gpt-live delegates, the app builds the task for codex app-server, Codex does it with its own models, gpt-live says the result."))
+    header(g, t("4. 本机的重活：交给 Codex", "4. Heavy work on your Mac: Codex"), t("读代码、跑命令、改文件、长任务；Skydive 做不完时也交到这里。Codex 用你 ~/.codex 的配置、MCP 和线程", "Code, commands, files, long tasks; Skydive hands over here too. Codex uses your ~/.codex config, MCP and threads"))
+    y = chain(g, 100, [
+        (r[0], "gpt-live-1.2", t("听到“检查一下这个项目”", "hears \"check this project\""), AZ),
+        (r[1], "gpt-live-1.2", t("判断要委托（只给一个 id）", "delegates (an id only)"), AZ),
+        (r[2], t("Codex（自己的模型）", "Codex (its own models)"), t("读代码、跑命令、Computer Use", "code, commands, apps"), CX),
+        (r[3], t("Codex 自己 + 你", "Codex itself + you"), t("撤不回的先问；审批按设置", "asks first if irreversible"), OR),
+        (r[4], "gpt-live-1.2", t("结论压到 500 token 说出", "the result, ≤500 tokens"), AZ)])
+    node(g, 40, y, 200, 160, t("你的请求", "Your request"), [t("“检查当前项目，", "\"Check this project,"), t("先不要改代码”", "don't change code yet\""), t("或 Skydive 交接过来", "or a Skydive hand-off")], OR, ORS, icon="chat")
+    node(g, 280, y, 240, 160, t("调度中枢（主进程）", "Hub (main process)"), [t("取 Live 还没答过的话", "what Live hasn't answered"), t("附上共享画面的截图", "a screenshot of the share"), t("前台文件所在的项目", "the front file's project"), t("撤不回的先问你", "asks first if irreversible")], AZ, AZS, icon="list")
+    node(g, 560, y, 280, 160, "codex app-server", [t("turn/start，沙盒按设置：", "turn/start, sandbox from Settings:"), t("只读 / 工作目录 / 完全访问", "read-only / folder / full access"), t("Computer Use 操作应用", "Computer Use in apps"), t("插话 steer，说停 interrupt", "follow-ups steer, stop interrupts")], CX, CXS, model=t("Codex 自己的模型", "Codex's own models"), icon="terminal")
+    node(g, 880, y, 280, 160, t("结论交回 Live", "Result back to Live"), [t("压缩到 500 token 以内", "cut to 500 tokens"), t("gpt-live 用语音说出", "gpt-live says it"), t("完整内容在任务卡片里", "the full text is in the task card")], AZ, AZS, model="gpt-live-1.2", icon="speaker")
+    arrow(g, f"M240,{y + 80} H280", OR)
+    arrow(g, f"M520,{y + 80} H560", CX)
+    arrow(g, f"M840,{y + 80} H880", CX)
+    y = branches(g, y + 190, t("所有分支", "Every branch"), [
+        (t("打字的请求（普通模式）", "A typed request (normal)"), t("不经过 Live\\n直接到这里", "skips Live\\ncomes straight here"), CX),
+        (t("Skydive 交接", "A Skydive hand-off"), t("做不完 / 要读文件跑命令\\n附截图和打开的文件", "can't finish / files, commands\\nwith a screenshot and the file"), SK),
+        (t("中途插话", "A follow-up"), t("turn/steer\\n并进同一个任务", "turn/steer\\njoins the same task"), CX),
+        (t("说“停”", "\"Stop\""), t("turn/interrupt\\n已做的不回滚", "turn/interrupt\\ndone stays done"), CX),
+        (t("撤不回的请求", "Can't be undone"), t("交出去之前先问你\\n→ 场景 3", "asked before it is handed on\\n→ scene 3"), OR),
+        (t("Computer Use 读屏幕", "Computer Use reads"), t("永远不问", "never asks"), CX),
+        (t("被标高风险的操作", "A call marked high risk"), t("只有危险请求里才问\\n普通请求直接放行", "asks only in a risky request\\nelse it runs"), OR),
+        (t("命令 / 改文件", "Commands / files"), t("按沙盒设置；完全访问\\n时不再审批", "by sandbox; with Full access\\nno approvals"), CX),
+        (t("Codex 停下来问你", "Codex stops to ask"), t("真的提问才弹胶囊\\n你的答复交回 Codex", "only a real question asks\\nyour answer goes back"), OR),
+        (t("超过 1 分钟", "Over a minute"), t("Live 提醒还在做\\n可以说“取消”", "Live says it is still working\\n\"cancel\" stops it"), AZ),
+        (t("重复的委托", "A repeated delegation"), t("没有新的话\\n并入正在跑的任务", "no new words\\njoins the running task"), MUTED),
+        (t("app-server 崩溃", "app-server crashes"), t("自动重启，下一个任务照常\\n只停自己启动的进程", "restarts; the next task runs\\nonly its own process"), MUTED),
     ])
-    codex_notes = [
-        t("请求只取 Live 还没回答过的话：之前的闲聊只作为“最近的对话”附上，不再拼进请求。", "The request is only what Live has not answered: earlier small talk goes along as context, not as the request."),
-        t("Skydive 交接过来时，也允许写前台文件所在的项目；设成“完全访问”后，命令和改文件都不再审批。", "A hand-off from Skydive may also write in the project of the file in front; with Full access, commands and file changes need no approval."),
-        t("Codex 只汇报“已存草稿、未发送”时不算在问你；只有真正的提问，或你要发送时它停下没发，才弹确认。", "Codex reporting \"saved as a draft, not sent\" is not a question; only a real question, or a send it stopped short of, asks you."),
+    y = deps(g, y, t("前提和依赖", "Prerequisites and dependencies"), [
+        (t("Codex CLI", "Codex CLI"), t("装好 codex，配置 Azure provider", "codex installed with an Azure provider"), t("界面提示找不到 Codex", "the window says Codex is missing")),
+        (t("Codex 用的模型", "Codex's models"), t("~/.codex 的配置；设置里可选推理强度", "~/.codex; effort chosen in Settings"), t("用 Codex 的默认模型", "Codex's default model")),
+        (t("工作目录", "Working folder"), t("左侧“项目”里选的目录", "the folder chosen under Projects"), t("不存在就用主目录", "missing: the home folder")),
+        (t("沙盒", "Sandbox"), t("设置 → 文件权限：只读 / 工作目录 / 完全访问", "File access: read-only / folder / full"), t("默认只读", "read-only by default")),
+        (t("Computer Use", "Computer Use"), t("设置里允许；辅助功能和屏幕录制权限", "allowed in Settings; system permissions"), t("Codex 的电脑操作被拒绝", "Codex's computer use declined")),
+        (t("附上截图", "A screenshot"), t("设置里“附上画面截图”，而且正在共享", "Attach a screenshot on, while sharing"), t("不附截图", "no screenshot")),
+        (t("换成 Claude Code", "Claude Code instead"), t("设置 → 后台；装好 claude 命令", "Settings → Backend; claude installed"), t("—", "—")),
+    ], CX)
+    ns = [
+        t("请求只取 Live 还没回答过的话：之前的闲聊只作为“最近的对话”附上，不再拼进请求（问天气那次：只交了“I'm in Shanghai”）。", "The request is only what Live has not answered; earlier talk goes along as context (the weather case: only \"I'm in Shanghai\")."),
+        t("用到的 Codex 方法都在 codex-cli 的稳定协议里；可以换成 Claude Code 作后台（设置 → Codex → 后台）。", "Every codex app-server method used is in the stable protocol; Claude Code can be the backend instead (Settings → Codex → Backend)."),
+        t("测试创建的 Codex 线程用完就删除，不只是归档。", "Codex threads a test creates are deleted afterwards, not just archived."),
     ]
-    notes(g, y, t("这条路的要点", "What matters on this route"), codex_notes, CX)
-    fit(g, y + notes_h(codex_notes))
+    notes(g, y, t("要点", "What matters"), ns, CX)
+    fit(g, y + notes_h(ns))
     g.save(out("scene-codex"))
 
 
-def scene_skydive():
-    g = Svg(1200, 710, t("场景 C：Skydive 规划循环", "Scene C: the Skydive planner loop"), t("即时指令不用模型；其余由规划模型每看一次屏幕写一行，过安全关后执行，看结果再写下一行。", "Instant commands use no model; otherwise the planner writes one line per look at the screen, runs it past the gate, and looks again."))
-    header(g, t("C. Skydive：在你的应用里做完", "C. Skydive: done in your app"), t("先看是不是即时指令；不是的话，规划模型每看一次屏幕写一行，过安全关执行，看结果再写下一行", "First: an instant command? If not, the planner writes one line per look at the screen, runs it past the gate, and looks again"))
-    node(g, 40, 120, 200, 130, t("你的请求", "Your request"), [t("说的或打的一句话", "said or typed"), t("“在 A1 输入客户……”", "\"Put Customer in A1 …\"")], OR, ORS, icon="chat")
-    node(g, 290, 120, 240, 130, t("即时指令？", "Instant command?"), [t("“打开 X”“下一页”“放大”", "\"open X\", \"next slide\""), t("是：直接做，约 0.3 秒", "yes: done in ~0.3 s")], OR, ORS, model=t("不用模型", "no model"), icon="bolt")
-    g.card(580, 100, 580, 380, t("规划循环（src/main/planner）", "Planner loop (src/main/planner)"), "gsk", "cursor")
-    node(g, 600, 160, 170, 130, t("看", "Look"), [t("目标窗口截图", "the window's screenshot"), t("编号的界面元素", "numbered elements"), t("屏幕文字、菜单", "text on screen, menus")], SK, SKS)
-    node(g, 790, 160, 170, 130, t("写一行", "Write a line"), [t("click / type / key", "click / type / key"), t("或一行快捷动作", "or one shortcut action")], SK, SKS, model="gpt-6.1-terra")
-    node(g, 980, 160, 160, 130, t("安全关", "Gate"), [t("这一行能撤回吗", "can it be undone?"), t("不能：先问你（E）", "no: asks you (E)"), t("密码框：拒绝", "password field: refused")], OR, ORS)
-    node(g, 980, 320, 160, 130, t("执行", "Run"), [t("alc-input 按元素", "alc-input, by element"), t("点击、输入", "clicks and types"), t("后台不抢前台", "stays in the background")], SK, SKS)
-    node(g, 790, 320, 170, 130, t("等稳定、看结果", "Settle, then look"), [t("界面不再变化", "until the window is still"), t("没加载完就等", "waits while it loads")], SK, SKS)
-    node(g, 600, 320, 170, 130, t("写 done", "Write done"), [t("先过完成检查（D）", "the done check first (D)")], TS, TSS, model="jev-latest → terra")
-    arrow(g, "M240,185 H290", OR)
-    arrow(g, "M530,185 H600", SK, t("不是", "no"), 565, 165)
-    arrow(g, "M770,225 H790", SK)
-    arrow(g, "M960,225 H980", SK)
-    arrow(g, "M1060,290 V320", SK)
-    arrow(g, "M980,385 H960", SK)
-    arrow(g, "M820,320 V305 H685 V290", SK, t("下一轮", "next turn"), 752, 304)
-    arrow(g, "M790,420 H770", TS)
-    node(g, 290, 320, 240, 130, t("做不完 / 读文件跑命令", "Can't finish / files"), [t("交给 Codex（B）", "to Codex (B)"), t("附截图和打开的文件", "with a screenshot and the file")], CX, CXS, model="Codex", icon="terminal")
-    arrow(g, "M600,400 H530", CX)
-    y = branches(g, 500, t("所有分支", "Every branch"), [
-        (t("即时指令", "Instant command"), t("“打开 X”“下一页”\n不用模型，约 0.3 秒", "\"open X\", \"next slide\"\nno model, ~0.3 s"), OR),
-        (t("撤不回的一行", "A line that can't be undone"), t("安全关问你（E）\n答“不”：停下，不做", "the gate asks (E)\n\"no\": stops, not done"), OR),
-        (t("密码框", "A password field"), t("拒绝输入\n请你自己输", "refused\nyou type it yourself"), OR),
-        (t("大变化（新窗口、对话框）", "A big change (window, dialog)"), t("这一轮停下\n下一轮看新截图", "this turn stops\nthe next one looks again"), SK),
-        (t("页面加载中 / 别的程序在写", "Loading / another app writing"), t("wait，再看\n条件成立才动手", "wait, then look again\nacts only when it is so"), SK),
-        (t("清单里某一步失败", "A listed step fails"), t("停下并说明哪步没做\n“失败也继续”：做完其余", "stops, says what is left\n\"keep going\": does the rest"), SK),
-        (t("写 done", "Writes done"), t("先过完成检查（D）\n没做完就回去补", "the done check first (D)\nnot done: does what is missing"), TS),
-        (t("做不完 / 时间到", "Can't finish / out of time"), t("12 轮或 110 秒\n交给 Codex（B），附截图", "12 turns or 110 s\nto Codex (B), with a screenshot"), CX),
-        (t("做的时候又来一句", "Another request meanwhile"), t("排队，做完这件再做\n说“停”：取消并清空队列", "queued after this one\n\"stop\": cancels the queue"), SK),
-        (t("演练 / 引导模式", "Rehearse / Guide mode"), t("不走这条路\n→ F（gpt-realtime-2.1）", "not this route\n→ F (gpt-realtime-2.1)"), MUTED),
-        (t("做完", "Done"), t("胶囊显示结果\nLive 用一句话告诉你", "the capsule shows it\nLive tells you in a sentence"), AZ),
-        (t("你接管（前台模式）", "You take over (foreground)"), t("你一动鼠标键盘\n正在执行的步骤就停", "you move the mouse or type:\nthe running step stops"), MUTED),
-    ])
-    sky_notes = [
-        t("快捷动作：日历、备忘录、邮件、访达、Excel、文本文件各有一步到位的 AppleScript，只在主目录里，从不删除、从不发送。", "Shortcut actions: one vetted AppleScript line for Calendar, Notes, Mail, Finder, Excel and text files; home folder only, never deletes or sends."),
-        t("每一轮最多写 6 行；打开应用、弹出对话框这种大变化后先停下看新截图。最多 12 轮、110 秒。", "At most 6 lines a turn; after a big change (an app opens, a dialog) it looks again first. At most 12 turns, 110 s."),
-        t("后台模式不动你的鼠标、不切前台；按键只发给目标应用。前台模式用真的鼠标键盘。", "Background mode never moves your pointer or the front app; keys go to the target app only. Foreground uses the real pointer."),
-        t("实测（0.2.8.0，freefall 的 100 题）：计分 96 题全过，通过题中位 17 秒；交给 Codex 10 题。", "Measured (0.2.8.0, freefall's 100 cases): all 96 scored cases pass, median 17 s; 10 handed to Codex."),
-    ]
-    notes(g, y, t("这条路的要点", "What matters on this route"), sky_notes, SK)
-    fit(g, y + notes_h(sky_notes))
-    g.save(out("scene-skydive"))
-
-
-def scene_check():
-    g = Svg(1200, 630, t("场景 D：完成检查", "Scene D: the done check"), t("决策模型先判断做完了没有；拿不准或没做完，规划模型说出缺了什么，回去补。", "The decision model judges first; when unsure or not done, the planner model names what is missing and it is done next."))
-    header(g, t("D. 完成检查：说“做完了”之前再看一遍", "D. The done check: a second look before \"done\""), t("对照任务、执行过的每一行和结果、屏幕上的内容；只看规划模型自己说的不算数", "Against the task, every line that ran and its result, and the screen; the planner's own claim is not evidence"))
-    node(g, 40, 130, 220, 150, t("规划模型写 done", "The planner writes done"), [t("“已加进日历”", "\"Added to the calendar\""), t("附上：任务、执行过的行", "with the task, the lines run"), t("和结果、屏幕文字", "their results, the screen text")], SK, SKS, icon="cursor")
-    node(g, 310, 130, 250, 150, t("决策模型先判断", "Decision model first"), [t("只回答做完的概率 p", "only how likely it is done: p"), t("约 0.3 秒，只发文字", "~0.3 s, text only"), t("设置里可换、可关", "set or turned off in Settings")], TS, TSS, model="TypeSafe · jev-latest", icon="shield")
-    node(g, 620, 110, 250, 90, t("p ≥ 0.65：做完", "p ≥ 0.65: done"), [t("直接相信，结束", "believed, finished")], CX, CXS)
-    node(g, 620, 215, 250, 90, t("0.35–0.65 或没回答", "0.35–0.65 or no answer"), [t("交给规划模型判断", "the planner model decides")], SK, SKS)
-    node(g, 620, 320, 250, 90, t("p < 0.35：没做完", "p < 0.35: not done"), [t("请规划模型说出缺什么", "the planner names what is missing")], OR, ORS)
-    node(g, 920, 215, 240, 195, t("规划模型再看一遍", "The planner looks again"), [t("新截图 + 执行记录", "a fresh screenshot + the lines"), t("说出缺了什么：", "names what is missing:"), t("“Call mum 不在日历里”", "\"Call mum is not in the calendar\""), t("→ 回去补，最多两次", "→ done next, at most twice")], SK, SKS, model="gpt-6.1-terra", icon="chip")
-    arrow(g, "M260,205 H310", SK)
-    arrow(g, "M560,180 C590,180 590,155 620,155", CX)
-    arrow(g, "M560,205 C590,205 590,260 620,260", SK)
-    arrow(g, "M560,230 C590,230 590,365 620,365", OR)
-    arrow(g, "M870,260 H920", SK)
-    arrow(g, "M870,365 H895 V330 H920", OR)
-    y = branches(g, 440, t("所有分支", "Every branch"), [
-        (t("p ≥ 0.65", "p ≥ 0.65"), t("做完，结束\n只花约 0.3 秒", "done, finished\nabout 0.3 s"), CX),
-        (t("0.35 ≤ p < 0.65", "0.35 ≤ p < 0.65"), t("规划模型看新截图\n判断做完了没有", "the planner looks again\nand decides"), SK),
-        (t("p < 0.35", "p < 0.35"), t("没做完；规划模型\n说出缺了什么", "not done; the planner\nnames what is missing"), OR),
-        (t("决策模型没回答 / 没密钥", "No answer / no key"), t("只用规划模型判断\n（和之前一样）", "the planner model alone\n(as before)"), MUTED),
-        (t("规划模型也拿不准", "The planner is unsure too"), t("按做完处理\n不卡住你", "counted as done\nnever stuck"), MUTED),
-        (t("没做完", "Not done"), t("带着“缺了什么”回去补\n最多两次", "back with what is missing\nat most twice"), OR),
-        (t("第三次写 done", "A third done"), t("结束，并标注\n“检查没能确认：…”", "finishes, marked\n\"the check could not confirm\""), MUTED),
-        (t("只是回答问题", "Only an answer"), t("没执行任何一步\n不检查", "nothing ran\nno check"), AZ),
-    ])
-    check_notes = [
-        t("只用 terra 检查：判对 27/30，每次 1–3 秒；Jev 加上同样的规则：30/30，中位 0.3 秒，但只给概率、不说缺了什么。", "terra alone: 27/30 right, 1–3 s each; Jev with the same rules: 30/30, median 0.3 s, but only a probability, no \"what is missing\"."),
-        t("最接近 0.5 的一次是“只记进了待办”p=0.43，所以中间留一段交给 terra，而不是在 0.5 一刀切。", "The closest call was \"only put on the to-do list\" at p 0.43, so the middle band goes to terra instead of a cut at 0.5."),
-        t("在 app 里（第 5 轮）：多数检查由 Jev 单独在 0.4–0.6 秒内放行；判为没做完时，规划模型读回文件拿到证据。", "In the app (round 5): most checks passed on Jev alone in 0.4–0.6 s; when it said not done, the planner read the file back as evidence."),
-        t("设置 → Skydive → 规划与完成检查：先用决策模型（推荐）/ 只用规划模型 / 关闭；可换模型、地址，测试连接。", "Settings → Skydive → Planner and done check: decision model first (recommended) / planner model only / off; model, address, test."),
-    ]
-    notes(g, y, t("为什么这样设计（实测，10 种情况 × 3 次，只调模型）", "Why it is built this way (measured, 10 cases × 3, model only)"), check_notes, TS)
-    fit(g, y + notes_h(check_notes))
-    g.save(out("scene-check"))
-
-
-def scene_safety():
-    g = Svg(1200, 600, t("场景 E：什么时候问你", "Scene E: when it asks you"), t("三层检查：请求级、逐行安全关、Codex 审批；只在撤不回的事之前问。", "Three checks: the request, every line, Codex's approvals; it asks only before what can't be undone."))
-    header(g, t("E. 什么时候问你：只在撤不回的事之前", "E. When it asks you: only before what can't be undone"), t("三层检查，每层只拦撤不回的；其余的直接做，不打扰你", "Three checks, each stopping only what can't be undone; everything else just runs"))
-    node(g, 40, 120, 360, 180, t("① 请求（交出去之前）", "① The request"), [t("发送、删除、付款、购买、登录：", "send, delete, pay, buy, log in:"), t("胶囊上“执行 / 取消”，30 秒不答就取消", "\"Run / Cancel\" on the capsule; 30 s: cancelled"), t("要填密码：只填用户名，密码你自己输入", "a password: only the user name is typed"), t("改文件里的一行不算删除", "editing a line in a file is not deleting")], OR, ORS, icon="shield")
-    node(g, 420, 120, 360, 180, t("② 每一行（规划循环的安全关）", "② Every line (the planner's gate)"), [t("名字是“发送 / 删除 / 购买”的按钮", "a button named Send / Delete / Buy"), t("cmd+delete、cmd+return 发送", "cmd+delete, cmd+return (send)"), t("不是你要求的退出（cmd+q）", "quitting you did not ask for (cmd+q)"), t("关窗口 cmd+w 不问；密码框拒绝", "cmd+w: no question; passwords: refused")], OR, ORS, icon="list")
-    node(g, 800, 120, 360, 180, t("③ Codex 的审批", "③ Codex's approvals"), [t("Computer Use 读屏幕：永远不问", "Computer Use reading the screen: never"), t("高风险操作：只有危险请求里才问", "high-risk calls: only in a risky request"), t("命令、改文件：按沙盒；完全访问不问", "commands, files: by sandbox; Full access: none"), t("Codex 只是汇报，不算在问你", "a report from Codex is not a question")], CX, CXS, icon="terminal")
-    arrow(g, "M400,210 H420", OR)
-    arrow(g, "M780,210 H800", CX)
-    y = branches(g, 330, t("所有分支", "Every branch"), [
-        (t("点“执行”/ 说“确认”", "\"Run\" / \"confirm\""), t("做这一步\n对话里记下是你确认的", "the step runs\nthe conversation records it"), CX),
-        (t("说“取消”", "\"Cancel\""), t("不做\n记下谁取消的", "not done\nwho cancelled is recorded"), OR),
-        (t("30 秒没回答", "No answer for 30 s"), t("取消，从不自动执行", "cancelled, never run by itself"), OR),
-        (t("发消息", "Sending a message"), t("3 秒倒计时\n期间说“取消”就不发", "a 3 s countdown\n\"cancel\" stops it"), AZ),
-        (t("要填密码", "A password"), t("从不代填\n只填用户名，你自己输", "never typed\nonly the user name"), OR),
-        (t("连按两次 Esc", "Esc twice"), t("步骤、待确认、语音\n和后台任务全停", "steps, confirmations, speech\nand background all stop"), MUTED),
-        (t("读屏幕、点击、输入", "Reading, clicking, typing"), t("不问", "no question"), CX),
-        (t("关窗口 / 退出应用", "Closing / quitting"), t("关窗口不问；退出：你要求的\n不问，其余的问", "closing: no; quitting: only\nwhen you did not ask to"), SK),
-    ])
-    safety_notes = [
-        t("胶囊上点“执行”或说 / 打“确认”才做；说“取消”或 30 秒不回答就不做；对话里记下谁确认的、用了多久。", "It runs only after \"Run\" or \"confirm\"; \"cancel\" or 30 s of silence does nothing; the conversation records who confirmed."),
-        t("发消息：3 秒倒计时，期间说“取消”就不发；删除、付款等要明确说“确认”。", "Sending a message: a 3 s countdown, \"cancel\" stops it; deleting or paying needs a clear \"confirm\"."),
-        t("连按两次 Esc：停下正在做的步骤、待确认的操作、Live 的语音和后台任务。", "Esc twice stops the running step, a pending confirmation, Live's speech and background tasks."),
-        t("第 5 轮实测：先问的 14 题全对；不该问却问了 26 次（11 题），0.2.9.0 针对其中 23 次做了修改，待实测。", "Round 5: all 14 ask-first cases right; 26 questions it did not need (11 cases); 0.2.9.0 changes 23 of them, not yet measured."),
-    ]
-    notes(g, y, t("问了以后", "After it asks"), safety_notes, OR)
-    fit(g, y + notes_h(safety_notes))
-    g.save(out("scene-safety"))
-
-
 def scene_rehearse():
-    g = Svg(1200, 510, t("场景 F：演练 / 引导", "Scene F: Rehearse / Guide"), t("演练只说会做什么，引导在屏幕上标出该点哪里；都由 gpt-realtime-2.1 单步给出。", "Rehearse says what it would do, Guide marks where to click; gpt-realtime-2.1 gives one step."))
-    header(g, t("F. 演练 / 引导：只说、只标，不动手", "F. Rehearse / Guide: says or marks, never acts"), t("设置 → Skydive → 操作方式；关掉规划循环时，单步静默操作也走这里", "Settings → Skydive → Act mode; with the planner loop off, one-step silent acting uses this route too"))
-    node(g, 40, 120, 230, 140, t("你的请求", "Your request"), [t("“演练：把这个文件夹", "\"Rehearse: sort this"), t("按类型排”", "folder by kind\"")], OR, ORS, icon="chat")
-    node(g, 320, 120, 260, 140, t("读辅助功能名单", "Read the element list"), [t("当前应用的按钮、输入框", "buttons and fields of the app"), t("（不含密码框内容）", "(never password contents)")], MUTED, GRS, icon="list")
-    node(g, 630, 120, 260, 140, t("给出一步操作", "One step"), [t("只能从允许的工具里选", "only from the allowed tools"), t("元素名必须在名单里", "elements must be on the list")], MUTED, GRS, model="gpt-realtime-2.1", icon="bolt")
-    node(g, 940, 120, 220, 140, t("演练 / 引导", "Rehearse / Guide"), [t("演练：说出会做什么", "Rehearse: says it"), t("引导：在屏幕上标出", "Guide: marks it on screen"), t("从不替你点", "never clicks for you")], MUTED, GRS, icon="cursor")
-    arrow(g, "M270,190 H320", MUTED)
-    arrow(g, "M580,190 H630", MUTED)
-    arrow(g, "M890,190 H940", MUTED)
-    y = branches(g, 290, t("所有分支", "Every branch"), [
-        (t("演练模式", "Rehearse mode"), t("说出会做什么\n什么都不做", "says what it would do\ndoes nothing"), MUTED),
-        (t("引导模式", "Guide mode"), t("在屏幕上标出位置\n从不替你点", "marks the spot on screen\nnever clicks"), MUTED),
-        (t("名单为空（Electron）", "Empty list (Electron)"), t("做不了，告诉你\n可以改用前台模式", "can't be done, says so\ntry foreground mode"), OR),
-        (t("元素不在名单里", "Element not on the list"), t("这一步被拒绝\n不会乱点", "the step is refused\nnothing random is pressed"), OR),
-        (t("关掉规划循环", "Planner loop off"), t("单步静默操作也走这里\n会真的执行（过安全关）", "one-step acting uses it too\nand acts (past the gate)"), SK),
-        (t("要读文件、跨应用", "Files, several apps"), t("交给 Codex（B）\n演练、引导模式下不交", "to Codex (B)\nnot in Rehearse / Guide"), CX),
+    r = ROLES()
+    g = Svg(1200, 800, t("场景 5：只看不动手", "Scene 5: show, don't act"), t("演练只说会做什么，引导在屏幕上标出该点哪里；都由 gpt-realtime-2.1 单步给出。", "Rehearse says what it would do, Guide marks where to click; gpt-realtime-2.1 gives one step."))
+    header(g, t("5. 只看不动手：演练 / 引导", "5. Show, don't act: Rehearse / Guide"), t("设置 → Skydive → 操作方式选“演练”或“引导”：它说出会怎么做，或在屏幕上标出该点哪里，从不替你点", "Settings → Skydive → Act mode, Rehearse or Guide: it says what it would do, or marks where to click, and never clicks for you"))
+    y = chain(g, 100, [
+        (r[0], "gpt-live-1.2", t("把你的话转成文字", "turns your words into text"), AZ),
+        (r[1], "gpt-realtime-2.1", t("从允许的工具里选一步", "one step, allowed tools"), MUTED),
+        (r[2], t("不执行", "nothing runs"), t("只说，或只在屏幕上标", "says it, or marks it"), MUTED),
+        (r[3], t("应用核对", "the app checks"), t("元素名必须在名单里", "the element must be listed"), OR),
+        (r[4], "gpt-live-1.2", t("说出会怎么做", "says what it would do"), AZ)])
+    node(g, 40, y, 230, 140, t("你的请求", "Your request"), [t("“演练：把这个文件夹", "\"Rehearse: sort this"), t("按类型排”", "folder by kind\"")], OR, ORS, icon="chat")
+    node(g, 310, y, 260, 140, t("读辅助功能名单", "Read the element list"), [t("当前应用的按钮、输入框", "buttons and fields of the app"), t("不含密码框内容", "never password contents"), t("（不看截图）", "(no screenshot)")], MUTED, GRS, icon="list")
+    node(g, 610, y, 260, 140, t("给出一步操作", "One step"), [t("只能从允许的工具里选", "only from the allowed tools"), t("元素名必须在名单里", "elements must be on the list")], MUTED, GRS, model="gpt-realtime-2.1", icon="bolt")
+    node(g, 910, y, 250, 140, t("演练 / 引导", "Rehearse / Guide"), [t("演练：说出会做什么", "Rehearse: says it"), t("引导：在屏幕上标出", "Guide: marks it on screen"), t("从不替你点", "never clicks for you")], MUTED, GRS, icon="cursor")
+    arrow(g, f"M270,{y + 70} H310", MUTED)
+    arrow(g, f"M570,{y + 70} H610", MUTED)
+    arrow(g, f"M870,{y + 70} H910", MUTED)
+    y = branches(g, y + 170, t("所有分支", "Every branch"), [
+        (t("演练模式", "Rehearse mode"), t("说出会做什么\\n什么都不做", "says what it would do\\ndoes nothing"), MUTED),
+        (t("引导模式", "Guide mode"), t("屏幕上标出编号位置\\n从不替你点", "numbered marks on screen\\nnever clicks"), MUTED),
+        (t("名单为空（Electron 应用）", "Empty list (Electron)"), t("做不了，告诉你\\n可以改用前台模式", "can't be done, says so\\ntry foreground mode"), OR),
+        (t("元素不在名单里", "Element not on the list"), t("这一步被拒绝\\n不会乱指", "the step is refused\\nnothing random"), OR),
+        (t("要读文件、跨应用", "Files, several apps"), t("演练、引导模式下\\n不交给 Codex", "not handed to Codex\\nin Rehearse / Guide"), CX),
+        (t("关掉规划循环", "Planner loop off"), t("单步静默操作也走这里\\n会真的执行（过安全关）", "one-step acting uses it too\\nand acts (past the gate)"), SK),
     ], cols=3)
-    rehearse_notes = [
-        t("只在演练、引导模式和关掉规划循环（skydivePlanner: false）时用；平时的请求走 C（规划循环）。", "Only in Rehearse and Guide modes and with the planner loop off (skydivePlanner: false); requests normally take C."),
-        t("gpt-realtime-2.1 读的是名单，不看截图；名单为空的应用（比如 Electron 应用）在这条路上做不了。", "gpt-realtime-2.1 reads the list, not a screenshot; apps with an empty list (Electron apps) can't be done here."),
-        t("实测（S11，2026-12-23）：230/230 路由正确，说完话到做完中位 1.2–2.1 秒。", "Measured (S11, 2026-12-23): 230/230 routed right; from the last word to done 1.2–2.1 s (median)."),
+    y = deps(g, y, t("前提和依赖", "Prerequisites and dependencies"), [
+        (t("演练 / 引导", "Rehearse / Guide"), t("设置 → Skydive → 操作方式", "Settings → Skydive → Act mode"), t("默认是后台模式（会真的做）", "Background by default (it acts)")),
+        (t("gpt-realtime-2.1", "gpt-realtime-2.1"), t("Azure 上部署；设置里可填部署名、测试连接", "deployed on Azure; name and a test in Settings"), t("这条路不可用", "this route is unavailable")),
+        (t("辅助功能名单", "The element list"), t("辅助功能权限；应用要提供名单", "Accessibility; the app must expose a list"), t("做不了，告诉你", "can't be done, says so")),
+        (t("引导标记", "Guide marks"), t("屏幕上的覆盖层，不挡你的点击", "an overlay that never blocks your clicks"), t("—", "—")),
+    ], MUTED)
+    ns = [
+        t("平时的请求走场景 2（规划循环，看截图）；这条路只在演练、引导模式和关掉规划循环（skydivePlanner: false）时用。", "Requests normally take scene 2 (the planner, with screenshots); this route is for Rehearse, Guide and the planner loop off."),
+        t("实测（S11，2026-12-23）：230/230 路由正确，说完话到做完中位 1.2–2.1 秒。", "Measured (S11, 2026-12-23): 230/230 routed right; last word to done 1.2–2.1 s (median)."),
     ]
-    notes(g, y, t("要点", "What matters"), rehearse_notes, MUTED)
-    fit(g, y + notes_h(rehearse_notes))
+    notes(g, y, t("要点", "What matters"), ns, MUTED)
+    fit(g, y + notes_h(ns))
     g.save(out("scene-rehearse"))
 
 
 overview("zh")
 overview("en")
 for LANG in ("zh", "en"):
-    scene_voice()
+    scene_ask()
+    scene_act()
+    scene_risky()
     scene_codex()
-    scene_skydive()
-    scene_check()
-    scene_safety()
     scene_rehearse()
 LANG = "zh"
 routing()
+if OVERFLOW:
+    print("TEXT TOO WIDE:\n  " + "\n  ".join(OVERFLOW))
 # The README's diagram, both languages (its own layout, no animation).
 import runpy  # noqa: E402
 runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "diagrams", "how-it-works.py"), run_name="__main__")

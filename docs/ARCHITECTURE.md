@@ -6,48 +6,27 @@
 
 ![Azure Live for Codex 总览](images/architecture.svg)
 
-每个场景一张完整的图（README 里也有，可点开）：
+每个场景一张完整的图（README 里也有，可点开）：最上面是模型链，然后是主流程、所有分支、前提和依赖。
 
-### A. 语音对话：直接回答
+### 1. 问问题
 
-![A. 语音对话：直接回答](images/scene-voice.svg)
+![1. 问问题](images/scene-ask.svg)
 
-### B. 交给 Codex：本机的重活
+### 2. 在应用里做事（Skydive）
 
-![B. 交给 Codex：本机的重活](images/scene-codex.svg)
+![2. 在应用里做事（Skydive）](images/scene-act.svg)
 
-### C. Skydive：在你的应用里做完
+### 3. 撤不回的事
 
-![C. Skydive：在你的应用里做完](images/scene-skydive.svg)
+![3. 撤不回的事](images/scene-risky.svg)
 
-### D. 完成检查
+### 4. 本机的重活（Codex）
 
-![D. 完成检查](images/scene-check.svg)
+![4. 本机的重活（Codex）](images/scene-codex.svg)
 
-### E. 什么时候问你
+### 5. 只看不动手（演练 / 引导）
 
-![E. 什么时候问你](images/scene-safety.svg)
-
-### F. 演练 / 引导
-
-![F. 演练 / 引导](images/scene-rehearse.svg)
-
-
-- **密钥不出主进程**：渲染进程只负责 SDP 和媒体；`contextIsolation`、沙箱化 preload、固定 IPC 接口。
-- **从 Finder 启动也能工作**：启动时读取登录 shell 的环境变量，自动找到真正的 `codex` 和 `AZURE_OPENAI_API_KEY`。
-- **只管理自己的子进程**：退出时只停自己启动的 `codex app-server`，不碰机器上其他 Codex 进程。
-- **用到的模型**（2026-12-28 起每个都画在图里）：
-
-  | 模型 | 在哪里 | 做什么 | 设置 |
-  |---|---|---|---|
-  | `gpt-live-1.2` | Azure（你的资源） | 实时语音和画面；自己能答的直接答，要动手的委托给应用 | 设置 → 语音 |
-  | `gpt-6.1-terra` | Azure | Skydive 的规划模型：每一轮看截图和元素写操作；完成检查拿不准时说出缺了什么 | 设置 → Skydive → 规划与完成检查 |
-  | `jev-latest`（决策模型，可选） | TypeSafe（`TYPESAFE_API_KEY`） | 完成检查：只回答“做完了吗”的概率，约 0.3 秒；只发文字，不发截图 | 同上，可换模型、地址，或改成只用规划模型 / 关闭 |
-  | `gpt-realtime-2.1` | Azure | 演练、引导模式和关掉规划循环时：单步给出要按的元素和要输入的字 | 设置 → Skydive → 静默操作 |
-  | Codex 的推理模型（如 `gpt-6.3-astra`） | Azure，由 Codex 自己调用 | 交给 Codex 的重活；Computer Use 操作应用 | `~/.codex/config.toml`、设置 → Codex |
-  | 即时指令 | 本机 | “打开 X”“下一页”等固定说法，**不用模型** | 设置 → Skydive → 快速操作 |
-
-- **操作电脑的小助手** `native/alc-input.swift`：按辅助功能元素操作（不按屏幕坐标），后台模式下不激活应用、按键只发给目标应用；只监听不拦截地留意 Esc 和你的输入，只报告“按了 Esc”“有输入”，从不报告按了什么键。
+![5. 只看不动手（演练 / 引导）](images/scene-rehearse.svg)
 
 ## 不同情况下走哪条路
 

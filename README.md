@@ -116,47 +116,40 @@ At the core of Skydive is a **planner loop** (`src/main/planner`):
 | Codex's own models | Azure, through Codex | Heavy work handed to Codex, with Computer Use |
 | — | your Mac | Instant commands ("open X", "next slide") use no model |
 
-Each scene, complete with every branch — click one to open it:
+Each scene, complete: the model chain on top (who receives it, decides, does it, checks, tells you), the flow, every branch, and what each step depends on — click one to open it:
 
 <details>
-<summary><b>A. Voice: answered directly</b> — you → WebRTC → gpt-live-1.2 → the answer in about a second; interrupt, mute, black screen, hang-up, network drops</summary>
+<summary><b>1. Ask</b> — speak, share a screen or show the camera: gpt-live-1.2 answers; typing takes another route</summary>
 
-![A. Voice: answered directly](docs/images/scene-voice.en.svg)
+![1. Ask](docs/images/scene-ask.en.svg)
 
 </details>
 
 <details>
-<summary><b>B. Hand to Codex: heavy work on your Mac</b> — Live delegates → the task with a screenshot → codex app-server → the result spoken back; follow-ups, stop, approvals</summary>
+<summary><b>2. Act in an app (Skydive)</b> — gpt-live transcribes → instant command (no model) or gpt-6.1-terra line by line → jev-latest checks → gpt-live tells you</summary>
 
-![B. Hand to Codex: heavy work on your Mac](docs/images/scene-codex.en.svg)
-
-</details>
-
-<details>
-<summary><b>C. Skydive: done in your app</b> — instant commands without a model, or the planner loop: look → write a line (gpt-6.1-terra) → gate → run → look again</summary>
-
-![C. Skydive: done in your app](docs/images/scene-skydive.en.svg)
+![2. Act in an app (Skydive)](docs/images/scene-act.en.svg)
 
 </details>
 
 <details>
-<summary><b>D. The done check</b> — the decision model jev-latest first (~0.3 s), the planner model when unsure or not done, at most two more tries</summary>
+<summary><b>3. What can't be undone</b> — send, delete, pay, log in: up to the last step, then it asks on the capsule; confirm, cancel, 30 s, countdown</summary>
 
-![D. The done check](docs/images/scene-check.en.svg)
-
-</details>
-
-<details>
-<summary><b>E. When it asks you</b> — the request, every line, Codex's approvals: only before what can't be undone; what happens after yes, no or silence</summary>
-
-![E. When it asks you](docs/images/scene-safety.en.svg)
+![3. What can't be undone](docs/images/scene-risky.en.svg)
 
 </details>
 
 <details>
-<summary><b>F. Rehearse / Guide</b> — gpt-realtime-2.1 gives one step from the element list; says it or marks it, never clicks</summary>
+<summary><b>4. Heavy work on your Mac (Codex)</b> — gpt-live delegates → the task with a screenshot → codex app-server with its own models → the result spoken back</summary>
 
-![F. Rehearse / Guide](docs/images/scene-rehearse.en.svg)
+![4. Heavy work on your Mac (Codex)](docs/images/scene-codex.en.svg)
+
+</details>
+
+<details>
+<summary><b>5. Show, don't act (Rehearse / Guide)</b> — gpt-realtime-2.1 gives one step from the element list; it says it or marks it, never clicks</summary>
+
+![5. Show, don't act (Rehearse / Guide)](docs/images/scene-rehearse.en.svg)
 
 </details>
 

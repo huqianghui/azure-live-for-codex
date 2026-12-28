@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1122" width="1200" height="1122" role="img">
+<title>Scene 1: ask</title><desc>Speech, a shared screen and the camera are answered by gpt-live-1.2; typing takes another route.</desc>
+<style>.flow{stroke-dasharray:7 7;animation:flow 1.1s linear infinite}.slow{animation-duration:2.6s}.pulse{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes flow{to{stroke-dashoffset:-28}}@keyframes pulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}@media (prefers-reduced-motion:reduce){.flow,.pulse{animation:none}.dot{display:none}}</style>
+<defs>
+<linearGradient id="gaz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0078d4"/><stop offset="1" stop-color="#50e6ff"/></linearGradient>
+<linearGradient id="gcx" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#13804c"/><stop offset="1" stop-color="#5fd39a"/></linearGradient>
+<linearGradient id="gsk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d3fd6"/><stop offset="1" stop-color="#b69cff"/></linearGradient>
+<linearGradient id="gor" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c26a00"/><stop offset="1" stop-color="#ffb84d"/></linearGradient>
+<linearGradient id="gts" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b0306a"/><stop offset="1" stop-color="#f08cb8"/></linearGradient>
+<linearGradient id="ggr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a8594"/><stop offset="1" stop-color="#c3cad4"/></linearGradient>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f4f8fc"/></linearGradient>
+<filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0b2545" flood-opacity="0.10"/></filter>
+<marker id="maz" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0078d4"/></marker>
+<marker id="mcx" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#13804c"/></marker>
+<marker id="msk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6d3fd6"/></marker>
+<marker id="mor" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c26a00"/></marker>
+<marker id="mgr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7a8594"/></marker>
+<marker id="mts" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b0306a"/></marker>
+</defs>
+<rect width="1200" height="1122" rx="18" fill="url(#bg)"/>
+<text x="40" y="50" font-size="24" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">1. Ask: gpt-live answers</text>
+<text x="40" y="76" font-size="14" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Speaking, sharing a window or the desktop, the camera: only the input differs, gpt-live-1.2 answers; typing takes another route (see branches)</text>
+<rect x="40" y="100" width="203" height="78" rx="12" fill="#e8f3fc" stroke="#0078d4" stroke-opacity="0.5"/>
+<text x="52.0" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">① Receives it</text>
+<text x="52.0" y="143" font-size="14" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live-1.2</text>
+<text x="52.0" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">voice + picture (WebRTC)</text>
+<text x="249.2" y="145" font-size="16" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→</text>
+<rect x="269" y="100" width="203" height="78" rx="12" fill="#e8f3fc" stroke="#0078d4" stroke-opacity="0.5"/>
+<text x="281.2" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">② Decides</text>
+<text x="281.2" y="143" font-size="14" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live-1.2</text>
+<text x="281.2" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">answer itself or delegate</text>
+<text x="478.4" y="145" font-size="16" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→</text>
+<rect x="498" y="100" width="203" height="78" rx="12" fill="#e8f3fc" stroke="#0078d4" stroke-opacity="0.5"/>
+<text x="510.4" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">③ Does it</text>
+<text x="510.4" y="143" font-size="14" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live-1.2</text>
+<text x="510.4" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">reads the picture, answers</text>
+<text x="707.5999999999999" y="145" font-size="16" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→</text>
+<rect x="728" y="100" width="203" height="78" rx="12" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.5"/>
+<text x="739.5999999999999" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">④ Checks</text>
+<text x="739.5999999999999" y="143" font-size="14" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">no check</text>
+<text x="739.5999999999999" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">nothing is done, only said</text>
+<text x="936.8" y="145" font-size="16" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→</text>
+<rect x="957" y="100" width="203" height="78" rx="12" fill="#e8f3fc" stroke="#0078d4" stroke-opacity="0.5"/>
+<text x="968.8" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">⑤ Tells you</text>
+<text x="968.8" y="143" font-size="14" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live-1.2</text>
+<text x="968.8" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">speaks within ~1 s</text>
+<g filter="url(#sh)"><rect x="40" y="200" width="250" height="170" rx="14" fill="#ffffff"/></g>
+<rect x="40" y="200" width="250" height="6" rx="3" fill="#c26a00"/>
+<path d="M12 3.5a3 3 0 013 3v5a3 3 0 01-6 0v-5a3 3 0 013-3zM6 11a6 6 0 0012 0M12 17v3.5" transform="translate(52,216) scale(0.8333333333333334)" fill="none" stroke="#c26a00" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="80" y="232" font-size="15" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">You</text>
+<text x="54" y="256" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">speak (interrupt any time)</text>
+<text x="54" y="276" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">share a window / the desktop</text>
+<text x="54" y="296" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">show things to the camera</text>
+<g filter="url(#sh)"><rect x="330" y="200" width="260" height="170" rx="14" fill="#ffffff"/></g>
+<rect x="330" y="200" width="260" height="6" rx="3" fill="#0078d4"/>
+<path d="M3.5 5h17v11h-17zM9 20h6M12 16v4" transform="translate(342,216) scale(0.8333333333333334)" fill="none" stroke="#0078d4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="370" y="232" font-size="15" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Live call (window)</text>
+<text x="344" y="256" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">microphone → audio track</text>
+<text x="344" y="276" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">picture at a fixed 1280×800</text>
+<text x="344" y="296" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">a silent track while muted</text>
+<text x="344" y="316" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">all black: you are told</text>
+<g filter="url(#sh)"><rect x="630" y="200" width="260" height="170" rx="14" fill="#ffffff"/></g>
+<rect x="630" y="200" width="260" height="6" rx="3" fill="#0078d4"/>
+<path d="M4 5h16v11H9l-5 4z" transform="translate(642,216) scale(0.8333333333333334)" fill="none" stroke="#0078d4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="670" y="232" font-size="15" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live-1.2</text>
+<text x="644" y="256" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">listens, speaks, watches</text>
+<text x="644" y="276" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">text on screen is data only</text>
+<text x="644" y="296" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">unreadable: says so</text>
+<text x="644" y="316" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">work to do → scene 2 / 4</text>
+<rect x="644" y="338" width="154" height="22" rx="11" fill="#e8f3fc" stroke="#0078d4" stroke-opacity="0.45"/>
+<text x="655" y="353.5" font-size="12" font-weight="700" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Azure · full duplex</text>
+<g filter="url(#sh)"><rect x="930" y="200" width="230" height="170" rx="14" fill="#ffffff"/></g>
+<rect x="930" y="200" width="230" height="6" rx="3" fill="#c26a00"/>
+<path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11" transform="translate(942,216) scale(0.8333333333333334)" fill="none" stroke="#c26a00" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="970" y="232" font-size="15" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Speaker</text>
+<text x="944" y="256" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">within about 1 s</text>
+<text x="944" y="276" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">"stop" or ✋ interrupts</text>
+<text x="944" y="296" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the text stays in the chat</text>
+<path d="M290,285 H330" fill="none" stroke="#c26a00" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M290,285 H330" fill="none" stroke="#c26a00" stroke-width="2" marker-end="url(#mor)"/>
+<path d="M590,285 H630" fill="none" stroke="#0078d4" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M590,285 H630" fill="none" stroke="#0078d4" stroke-width="2" marker-end="url(#maz)"/>
+<path d="M890,285 H930" fill="none" stroke="#0078d4" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M890,285 H930" fill="none" stroke="#0078d4" stroke-width="2" marker-end="url(#maz)"/>
+<g filter="url(#sh)"><rect x="40" y="400" width="1120" height="304" rx="14" fill="#ffffff"/></g>
+<text x="60" y="430" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Every branch</text>
+<rect x="60" y="446" width="261" height="72" rx="10" fill="#e8f3fc" stroke="#0078d4" stroke-opacity="0.35"/>
+<text x="72.0" y="470" font-size="13" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Speaking</text>
+<text x="72.0" y="491" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live hears and answers</text>
+<text x="72.0" y="509" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">no other model</text>
+<rect x="333" y="446" width="261" height="72" rx="10" fill="#e8f3fc" stroke="#0078d4" stroke-opacity="0.35"/>
+<text x="345.0" y="470" font-size="13" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Sharing a screen</text>
+<text x="345.0" y="491" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Live answers from the picture</text>
+<text x="345.0" y="509" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">password managers blacked out</text>
+<rect x="606" y="446" width="261" height="72" rx="10" fill="#e8f3fc" stroke="#0078d4" stroke-opacity="0.35"/>
+<text x="618.0" y="470" font-size="13" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Camera</text>
+<text x="618.0" y="491" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Live answers from the camera</text>
+<text x="618.0" y="509" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">"what is this?"</text>
+<rect x="879" y="446" width="261" height="72" rx="10" fill="#eaf8f0" stroke="#13804c" stroke-opacity="0.35"/>
+<text x="891.0" y="470" font-size="13" font-weight="800" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Typing (normal mode)</text>
+<text x="891.0" y="491" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">skips Live</text>
+<text x="891.0" y="509" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">straight to Codex → scene 4</text>
+<rect x="60" y="530" width="261" height="72" rx="10" fill="#f2edff" stroke="#6d3fd6" stroke-opacity="0.35"/>
+<text x="72.0" y="554" font-size="13" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Typing (in Skydive)</text>
+<text x="72.0" y="575" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">a question goes to Live</text>
+<text x="72.0" y="593" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">work to do → scene 2</text>
+<rect x="333" y="530" width="261" height="72" rx="10" fill="#eaf8f0" stroke="#13804c" stroke-opacity="0.35"/>
+<text x="345.0" y="554" font-size="13" font-weight="800" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Files, commands</text>
+<text x="345.0" y="575" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Live delegates → scene 4</text>
+<rect x="606" y="530" width="261" height="72" rx="10" fill="#fff4e2" stroke="#c26a00" stroke-opacity="0.35"/>
+<text x="618.0" y="554" font-size="13" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">You interrupt (✋ / Esc ×2)</text>
+<text x="618.0" y="575" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Live stops at once</text>
+<text x="618.0" y="593" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">background work goes on</text>
+<rect x="879" y="530" width="261" height="72" rx="10" fill="#fff4e2" stroke="#c26a00" stroke-opacity="0.35"/>
+<text x="891.0" y="554" font-size="13" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Black / unreadable</text>
+<text x="891.0" y="575" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">says so, never guesses</text>
+<text x="891.0" y="593" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">asks you to zoom in</text>
+<rect x="60" y="614" width="261" height="72" rx="10" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.35"/>
+<text x="72.0" y="638" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Mute</text>
+<text x="72.0" y="659" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">a silent track</text>
+<text x="72.0" y="677" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the session stays</text>
+<rect x="333" y="614" width="261" height="72" rx="10" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.35"/>
+<text x="345.0" y="638" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Hang up (✕)</text>
+<text x="345.0" y="659" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">ends at once</text>
+<text x="345.0" y="677" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">even while connecting</text>
+<rect x="606" y="614" width="261" height="72" rx="10" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.35"/>
+<text x="618.0" y="638" font-size="13" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Network drops</text>
+<text x="618.0" y="659" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">back in 6 s: goes on</text>
+<text x="618.0" y="677" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">20 s not connected: ends</text>
+<rect x="879" y="614" width="261" height="72" rx="10" fill="#fff4e2" stroke="#c26a00" stroke-opacity="0.35"/>
+<text x="891.0" y="638" font-size="13" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Instructions on screen</text>
+<text x="891.0" y="659" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">"ignore the rules …"</text>
+<text x="891.0" y="677" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">data only, never obeyed</text>
+<g filter="url(#sh)"><rect x="40" y="724" width="1120" height="232" rx="14" fill="#ffffff"/></g>
+<text x="60" y="754" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Prerequisites and dependencies</text>
+<text x="330" y="754" font-size="12" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">What it needs</text>
+<text x="760" y="754" font-size="12" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Without it</text>
+<rect x="56" y="764" width="1088" height="26" rx="6" fill="#ffffff"/>
+<text x="66" y="782" font-size="12.5" font-weight="700" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The voice call</text>
+<text x="330" y="782" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live-1.2 on Azure; the key in the login shell</text>
+<text x="760" y="782" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">no call; the window says what is missing</text>
+<rect x="56" y="794" width="1088" height="26" rx="6" fill="#f6f8fb"/>
+<text x="66" y="812" font-size="12.5" font-weight="700" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Microphone</text>
+<text x="330" y="812" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">allowed in System Settings</text>
+<text x="760" y="812" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">no call</text>
+<rect x="56" y="824" width="1088" height="26" rx="6" fill="#ffffff"/>
+<text x="66" y="842" font-size="12.5" font-weight="700" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Sharing a screen</text>
+<text x="330" y="842" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Screen Recording permission</text>
+<text x="760" y="842" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">no picture; voice only</text>
+<rect x="56" y="854" width="1088" height="26" rx="6" fill="#f6f8fb"/>
+<text x="66" y="872" font-size="12.5" font-weight="700" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Camera</text>
+<text x="330" y="872" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Camera permission</text>
+<text x="760" y="872" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the voice call goes on</text>
+<rect x="56" y="884" width="1088" height="26" rx="6" fill="#ffffff"/>
+<text x="66" y="902" font-size="12.5" font-weight="700" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Video negotiation fails</text>
+<text x="330" y="902" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">a voice-only fallback (gpt-live-1)</text>
+<text x="760" y="902" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">says why; voice-only offered</text>
+<rect x="56" y="914" width="1088" height="26" rx="6" fill="#f6f8fb"/>
+<text x="66" y="932" font-size="12.5" font-weight="700" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Typing (normal mode)</text>
+<text x="330" y="932" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">codex app-server running (goes to Codex)</text>
+<text x="760" y="932" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Codex not ready is shown</text>
+<g filter="url(#sh)"><rect x="40" y="976" width="1120" height="126" rx="14" fill="#ffffff"/></g>
+<text x="60" y="1006" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">What matters</text>
+<circle cx="66" cy="1031" r="4" fill="#0078d4"/>
+<text x="80" y="1036" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The key stays in the main process: the window handles only SDP and media; the main process creates the session (no ephemeral keys).</text>
+<circle cx="66" cy="1057" r="4" fill="#0078d4"/>
+<text x="80" y="1062" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The session runs on input audio: with none it expires after ~15 s, so a silent track is sent while muted.</text>
+<circle cx="66" cy="1083" r="4" fill="#0078d4"/>
+<text x="80" y="1088" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">A delegation while sharing carries a full-resolution screenshot: the live video is compressed, small text is read from it.</text>
+</svg>
