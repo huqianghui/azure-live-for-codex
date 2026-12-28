@@ -47,6 +47,7 @@ export class LiveClient {
   private micMeter: Meter | null = null;
   private outMeter: Meter | null = null;
   sessionId: string | null = null;
+  private lastSessionId: string | null = null;
   micEnabled = false;
   withVideo = false;
 
@@ -62,8 +63,32 @@ export class LiveClient {
     return this.dc?.readyState === "open";
   }
 
-  /** Start a session. The microphone is requested here, from the user's click. */
-  async start(model: string, withVideo: boolean): Promise<{ ok: boolean; videoRelated?: boolean; error?: string }> {
+  private starting: Promise<{ ok: boolean; videoRelated?: boolean; error?: string }> | null = null;
+
+  /** Start a session. The microphone is requested here, from the user's click. A second start while one is still
+   *  connecting joins it: it used to tear the first one down halfway, leaving a call the app showed as connected with
+   *  no microphone (the mute button did nothing) and no audio (2026-12-28). */
+  start(model: string, withVideo: boolean): Promise<{ ok: boolean; videoRelated?: boolean; error?: string }> {
+    if (this.starting) return this.starting;
+    const run = this.startNow(model, withVideo)
+      .catch(async (e) => {
+        const msg = tr(`语音连接失败：${(e as Error)?.message ?? e}`, `The voice connection failed: ${(e as Error)?.message ?? e}`);
+        this.reportError("start", e);
+        await this.teardown("connect_failed", true);
+        this.ev.onStatus("error", msg);
+        return { ok: false, error: msg };
+      })
+      .finally(() => (this.starting = null));
+    this.starting = run;
+    return run;
+  }
+
+  /** Renderer-side failures go to main.log (they were invisible: a broken call left no trace, 2026-12-28). */
+  private reportError(where: string, e: unknown): void {
+    this.api.liveEvent(this.sessionId ?? "", { type: "__client_error__", where, message: String((e as Error)?.message ?? e).slice(0, 300) });
+  }
+
+  private async startNow(model: string, withVideo: boolean): Promise<{ ok: boolean; videoRelated?: boolean; error?: string }> {
     if (this.pc) await this.close("restart");
     this.closing = false;
     this.withVideo = withVideo;
@@ -135,13 +160,28 @@ export class LiveClient {
     await waitForIce(pc, 3000);
     const sdp = pc.localDescription?.sdp ?? offer.sdp ?? "";
     const r = await this.api.createSession({ sdp, model, withVideo });
+    if (pc !== this.pc) {
+      // Closed while the session was being created (the user hung up): end the new one too, so the app does not
+      // show a call nobody is connected to.
+      if (r.sessionId) this.api.liveEnded(r.sessionId, "superseded");
+      return { ok: false, error: "superseded" };
+    }
     if (!r.ok || !r.answerSdp || !r.sessionId) {
       await this.teardown("create_failed", true);
       this.ev.onStatus("error", r.error);
       return { ok: false, videoRelated: r.videoRelated, error: r.error };
     }
     this.sessionId = r.sessionId;
+    this.lastSessionId = r.sessionId;
     await pc.setRemoteDescription({ type: "answer", sdp: r.answerSdp });
+    // The app shows the call as connected once the session exists; if the media never connects, end it instead of
+    // leaving a silent call on screen.
+    setTimeout(() => {
+      if (pc === this.pc && pc.connectionState !== "connected" && !this.closing) {
+        this.reportError("connect_timeout", pc.connectionState);
+        void this.teardown("connect_timeout");
+      }
+    }, 20000);
     return { ok: true };
   }
 
@@ -164,9 +204,19 @@ export class LiveClient {
 
   /** Mute keeps an audio track sending (silence): the session timeline is driven by input audio. */
   async setMic(enabled: boolean): Promise<void> {
-    if (!this.audioSender || !this.mic || !this.silent) return;
+    if (!this.audioSender || !this.mic || !this.silent) {
+      this.reportError("setMic", "no call media");
+      this.ev.onError(tr("语音连接已经断开，请结束这次语音再重新开始。", "The voice connection is gone. End this call and start again."));
+      return;
+    }
     const micTrack = this.mic.getAudioTracks()[0] ?? null;
-    await this.audioSender.replaceTrack(enabled ? micTrack : this.silent.track);
+    try {
+      await this.audioSender.replaceTrack(enabled ? micTrack : this.silent.track);
+    } catch (e) {
+      this.reportError("setMic", e);
+      this.ev.onError(tr(`切换麦克风失败：${(e as Error).message}`, `Could not switch the microphone: ${(e as Error).message}`));
+      return;
+    }
     this.sendLocal({ type: enabled ? "session.input_audio.unmute" : "session.input_audio.mute" });
     this.micEnabled = enabled;
     this.ev.onMic(enabled);
@@ -344,7 +394,11 @@ export class LiveClient {
 
   /** Graceful close: session.close, wait for session.closed, then release media. */
   async close(reason = "user"): Promise<void> {
-    if (!this.pc) return;
+    if (!this.pc) {
+      // Nothing left here, but the app may still show a call (its media was already gone): end it there too.
+      this.api.liveEnded(this.lastSessionId ?? "", reason);
+      return;
+    }
     this.closing = true;
     if (this.dc?.readyState === "open") {
       const closed = new Promise<void>((resolve) => {

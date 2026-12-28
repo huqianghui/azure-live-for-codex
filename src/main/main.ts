@@ -1871,6 +1871,7 @@ function registerIpc(): void {
   ipcMain.on(IPC.liveEvent, (e, sessionId: string, event: any) => {
     if (!fromWin(e)) return;
     if (event?.type === "__connection_state__") return void log("live.connection", event.state);
+    if (event?.type === "__client_error__") return void log("live.client_error", { sessionId, where: String(event.where ?? ""), message: String(event.message ?? "") });
     if (event?.type === "session.input_transcript.delta") { liveSaid = ""; clickedThisTurn = false; }
     if (event?.type === "session.output_transcript.delta") void onLiveSpeech(String(event.delta ?? ""));
     if (event?.type === "error" || event?.type === "session.closed" || event?.type === "session.delegation.created") log(`live.${event.type}`, event.type === "error" ? event.error : event.type === "session.closed" ? { reason: event.reason, usage: event.usage } : event.delegation?.id);
@@ -1882,8 +1883,11 @@ function registerIpc(): void {
     pushState();
   });
 
-  ipcMain.on(IPC.liveEnded, (e, sessionId: string, reason: string) => {
+  ipcMain.on(IPC.liveEnded, (e, ended: string, reason: string) => {
     if (!fromWin(e)) return;
+    // A hang-up with nothing left in the window ends whatever call the app still shows: its media was already gone,
+    // and the end button did nothing (2026-12-28).
+    const sessionId = reason === "user" && state.live.status !== "idle" && state.live.sessionId ? state.live.sessionId : ended;
     log("live.ended", { sessionId, reason });
     bridge.sessionEnded(sessionId, reason);
     if (sessionId === state.live.sessionId) state.live = { ...state.live, status: "idle", sessionId: null };
