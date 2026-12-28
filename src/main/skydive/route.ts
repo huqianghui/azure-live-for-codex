@@ -13,6 +13,7 @@
 // The act mode (gate.ts) narrows this further: background has no GPT-Live pointing (it needs the real
 // pointer), guide never hands work to Codex (Codex would act).
 import { modeRules, type ActMode } from "./gate";
+import { tr } from "../../shared/i18n";
 
 export type RouteOption = "click" | "liveCoords" | "codex" | "answer";
 export type RouteSetting = "auto" | "live" | "codex";
@@ -60,8 +61,8 @@ export function route(r: RouteInput): Route {
     reason,
   });
 
-  if (!r.skydive) return done(["answer", "codex"], "普通模式：Live 回答，需要本机操作时交给 Codex");
-  if (r.setting === "codex" && r.mode !== "guide") return done(["codex"], "设置为总是交给 Codex");
+  if (!r.skydive) return done(["answer", "codex"], tr("普通模式：Live 回答，需要本机操作时交给 Codex", "Normal mode: Live answers; local work goes to Codex"));
+  if (r.setting === "codex" && r.mode !== "guide") return done(["codex"], tr("设置为总是交给 Codex", "Set to always hand to Codex"));
 
   // No mode given: the behaviour before act modes existed (drive), which the older tests describe.
   const rules = modeRules(r.mode ?? "drive");
@@ -70,26 +71,26 @@ export function route(r: RouteInput): Route {
   const coords = r.canAct && screen && rules.liveCoords;
   const codex = (o: RouteOption[]) => (r.mode === "guide" ? o.filter((x) => x !== "codex") : o);
 
-  if (r.mode === "guide" && r.setting === "codex") return done(["answer"], "引导模式不交给 Codex：Live 讲解");
+  if (r.mode === "guide" && r.setting === "codex") return done(["answer"], tr("引导模式不交给 Codex：Live 讲解", "Guide mode never hands to Codex: Live explains"));
   if (r.setting === "auto" && r.realtime && r.canAct && axOk) {
     // Named elements: gpt-realtime picks silently. Unnamed visible targets can still go to GPT-Live.
     const allowed: RouteOption[] = codex(coords ? ["click", "liveCoords", "codex", "answer"] : ["click", "codex", "answer"]);
-    const why = r.axElements !== null && r.axElements >= MIN_AX_ELEMENTS ? "当前应用有辅助功能名单：静默操作" : "焦点在可输入的位置：静默输入";
+    const why = r.axElements !== null && r.axElements >= MIN_AX_ELEMENTS ? tr("当前应用有辅助功能名单：静默操作", "The app has an accessibility list: acting silently") : tr("焦点在可输入的位置：静默输入", "The focus is where text can go: typing silently");
     return done(allowed, why, "realtime");
   }
   if (coords) {
     const why =
-      r.setting === "live" ? "设置为由 Live 念坐标"
-      : !r.realtime ? "未配置 gpt-realtime：由 Live 念坐标"
-      : "当前应用没有可用的辅助功能名单：由 Live 念坐标";
+      r.setting === "live" ? tr("设置为由 Live 念坐标", "Set to Live pointing")
+      : !r.realtime ? tr("未配置 gpt-realtime：由 Live 念坐标", "No gpt-realtime configured: Live points")
+      : tr("当前应用没有可用的辅助功能名单：由 Live 念坐标", "The app has no usable accessibility list: Live points");
     return done(codex(["liveCoords", "codex", "answer"]), why);
   }
   const why =
-    !r.canAct ? "快速点击未开启或没有辅助功能权限：交给 Codex"
-    : screen && !rules.liveCoords ? `${rules.label}模式不动真实指针：交给 Codex`
-    : r.sharing === "camera" ? "共享的是摄像头，不是屏幕：交给 Codex"
-    : "没有共享屏幕，也没有辅助功能名单：交给 Codex";
-  if (r.mode === "guide") return done(["answer"], "引导模式：没有可指的元素，由 Live 讲解");
+    !r.canAct ? tr("快速点击未开启或没有辅助功能权限：交给 Codex", "Fast actions are off or Accessibility is not allowed: handed to Codex")
+    : screen && !rules.liveCoords ? tr(`${rules.label}模式不动真实指针：交给 Codex`, `${rules.label} mode never uses the real pointer: handed to Codex`)
+    : r.sharing === "camera" ? tr("共享的是摄像头，不是屏幕：交给 Codex", "The camera is shared, not the screen: handed to Codex")
+    : tr("没有共享屏幕，也没有辅助功能名单：交给 Codex", "No shared screen and no accessibility list: handed to Codex");
+  if (r.mode === "guide") return done(["answer"], tr("引导模式：没有可指的元素，由 Live 讲解", "Guide mode: nothing to point at; Live explains"));
   return done(["codex", "answer"], why);
 }
 
@@ -183,11 +184,11 @@ export function decide(rt: Route, call: { name: string; arguments: string }): Re
   try {
     args = call.arguments ? (JSON.parse(call.arguments) as Record<string, unknown>) : {};
   } catch {
-    return { kind: "invalid", why: "参数不是 JSON" };
+    return { kind: "invalid", why: tr("参数不是 JSON", "arguments are not JSON") };
   }
   const byName: Record<string, RouteOption> = { act: "click", point_visually: "liveCoords", handoff: "codex", not_an_action: "answer" };
   const opt = byName[call.name];
-  if (!opt || !rt.allowed.includes(opt)) return { kind: "invalid", why: `不允许的选项：${call.name}` };
+  if (!opt || !rt.allowed.includes(opt)) return { kind: "invalid", why: tr(`不允许的选项：${call.name}`, `option not allowed: ${call.name}`) };
   if (opt === "click") {
     const raw = Array.isArray(args.steps) ? (args.steps as Record<string, unknown>[]) : [];
     const steps: Step[] = [];
@@ -201,9 +202,9 @@ export function decide(rt: Route, call: { name: string; arguments: string }): Re
       else if (typeof x?.menu === "string" && x.menu) steps.push({ menu: x.menu });
       else if (typeof x?.goto === "string" && x.goto.trim()) steps.push({ goto: x.goto.trim() });
       else if (typeof x?.choose === "string" && x.choose && typeof x?.in === "string" && x.in) steps.push({ choose: x.choose, in: x.in });
-      else return { kind: "invalid", why: "步骤格式不对" };
+      else return { kind: "invalid", why: tr("步骤格式不对", "malformed steps") };
     }
-    return steps.length ? { kind: "click", steps } : { kind: "invalid", why: "没有给出步骤" };
+    return steps.length ? { kind: "click", steps } : { kind: "invalid", why: tr("没有给出步骤", "no steps given") };
   }
   if (opt === "liveCoords") return { kind: "liveCoords", what: String(args.what ?? "") };
   if (opt === "codex") return { kind: "codex", reason: String(args.reason ?? "") };

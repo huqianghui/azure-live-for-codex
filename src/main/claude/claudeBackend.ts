@@ -6,6 +6,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import readline from "node:readline";
+import { tr } from "../../shared/i18n";
 
 export type Notify = (method: string, params: any) => void;
 
@@ -84,7 +85,7 @@ export class ClaudeBackend {
     child.on("error", (e) => {
       if (this.done || this.ids !== ids) return;
       this.done = true;
-      this.notify("turn/completed", { threadId: ids.threadId, turnId: ids.turnId, turn: { id: ids.turnId, status: "failed", error: { message: `Claude 没能启动：${e.message}` } } });
+      this.notify("turn/completed", { threadId: ids.threadId, turnId: ids.turnId, turn: { id: ids.turnId, status: "failed", error: { message: `${tr("Claude 没能启动：", "Claude could not start: ")}${e.message}` } } });
     });
     readline.createInterface({ input: child.stdout }).on("line", (l) => {
       let ev: any;
@@ -128,8 +129,8 @@ export class ClaudeBackend {
 /** Which backend a request goes to. Explicit words win; then the setting; "auto" sends documents to Claude. */
 export type BackendSetting = "auto" | "codex" | "claude";
 export function chooseBackend(request: string, setting: BackendSetting): "codex" | "claude" {
-  if (/(让|用|交给|请)\s*claude|claude\s*(来|做|帮)/i.test(request)) return "claude";
-  if (/(让|用|交给|请)\s*codex|codex\s*(来|做|帮)/i.test(request)) return "codex";
+  if (/(让|用|交给|请)\s*claude|claude\s*(来|做|帮)|\b(use|ask|with)\s+claude\b/i.test(request)) return "claude";
+  if (/(让|用|交给|请)\s*codex|codex\s*(来|做|帮)|\b(use|ask|with)\s+codex\b/i.test(request)) return "codex";
   if (setting !== "auto") return setting;
-  return /ppt|幻灯片|演示文稿|汇报页|slides?|excel|表格|工作簿|透视表|xlsx|word|文档|报告|纪要|docx|pdf|图表/i.test(request) ? "claude" : "codex";
+  return /ppt|幻灯片|演示文稿|汇报页|slides?|excel|表格|工作簿|透视表|xlsx|word|文档|报告|纪要|docx|pdf|图表|spreadsheet|workbook|pivot|document|report|minutes|chart|presentation|deck/i.test(request) ? "claude" : "codex";
 }

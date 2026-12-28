@@ -6,6 +6,9 @@ describe("parseClick", () => {
     expect(parseClick("点击 640, 400")).toEqual({ x: 640, y: 400 });
     expect(parseClick("点击（215，88）")).toEqual({ x: 215, y: 88 });
     expect(parseClick("点击 1012 733")).toEqual({ x: 1012, y: 733 });
+    expect(parseClick("Click 640, 400")).toEqual({ x: 640, y: 400 });
+    expect(parseClick("click at (215, 88)")).toEqual({ x: 215, y: 88 });
+    expect(parseClick("I clicked 3 times")).toBeNull();
   });
   it("ignores ordinary speech with numbers", () => {
     expect(parseClick("九乘以九等于 81")).toBeNull();

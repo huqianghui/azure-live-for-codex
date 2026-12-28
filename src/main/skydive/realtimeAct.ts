@@ -6,6 +6,7 @@
 // behind the speech; the request is sent when the utterance has settled (ask).
 
 import { notesLine } from "../../shared/notes";
+import { tr } from "../../shared/i18n";
 
 export interface AxElement {
   name: string;
@@ -117,16 +118,16 @@ export class ActSession {
       this.wake?.();
     };
     this.ready = new Promise<string | null>((resolve) => {
-      const timer = setTimeout(() => resolve("连接 gpt-realtime 超时"), connectTimeoutMs);
+      const timer = setTimeout(() => resolve(tr("连接 gpt-realtime 超时", "Connecting to gpt-realtime timed out")), connectTimeoutMs);
       const settle = (v: string | null) => { clearTimeout(timer); resolve(v); };
-      ws.onerror = () => settle("连接 gpt-realtime 失败");
+      ws.onerror = () => settle(tr("连接 gpt-realtime 失败", "Could not connect to gpt-realtime"));
       ws.onopen = () => {
         ws.send(JSON.stringify({
           type: "session.update",
           session: { type: "realtime", output_modalities: ["text"], instructions: actInstructions(list), tools, tool_choice: "required", audio: { input: { turn_detection: null } } },
         }));
         void this.until((ev) => ev.type === "session.updated" || ev.type === "error", connectTimeoutMs).then((ev) =>
-          settle(!ev ? "gpt-realtime 没有响应" : ev.type === "error" ? String(ev.error?.message ?? "gpt-realtime 报错") : null),
+          settle(!ev ? tr("gpt-realtime 没有响应", "gpt-realtime did not respond") : ev.type === "error" ? String(ev.error?.message ?? tr("gpt-realtime 报错", "gpt-realtime error")) : null),
         );
       };
     });
@@ -161,14 +162,14 @@ export class ActSession {
       let ms: number | null = null;
       const deadline = this.now() + timeoutMs;
       for (let ev; (ev = await this.next(deadline)); ) {
-        if (ev.type === "error") return { call: null, ms: null, error: String(ev.error?.message ?? "gpt-realtime 报错") };
+        if (ev.type === "error") return { call: null, ms: null, error: String(ev.error?.message ?? tr("gpt-realtime 报错", "gpt-realtime error")) };
         if (ev.type === "response.function_call_arguments.done" && !call) {
           call = { name: String(ev.name), arguments: String(ev.arguments ?? "") };
           ms = Math.round(this.now() - t0);
         }
         if (ev.type === "response.done") break;
       }
-      return call ? { call, ms } : { call: null, ms: null, error: "gpt-realtime 没有给出操作" };
+      return call ? { call, ms } : { call: null, ms: null, error: tr("gpt-realtime 没有给出操作", "gpt-realtime gave no action") };
     } finally {
       this.close();
     }
@@ -188,9 +189,9 @@ export function checkDeployment(ws: WsLike, timeoutMs = 10000, now: () => number
       if (ws.readyState <= 1) ws.close();
       resolve(r);
     };
-    const timer = setTimeout(() => done({ ok: false, error: "连接超时" }), timeoutMs);
-    ws.onerror = () => done({ ok: false, error: "连接失败（部署名或网络）" });
-    ws.onclose = () => done({ ok: false, error: "连接被关闭（部署名可能不存在）" });
+    const timer = setTimeout(() => done({ ok: false, error: tr("连接超时", "Connection timed out") }), timeoutMs);
+    ws.onerror = () => done({ ok: false, error: tr("连接失败（部署名或网络）", "Connection failed (deployment name or network)") });
+    ws.onclose = () => done({ ok: false, error: tr("连接被关闭（部署名可能不存在）", "Connection closed (the deployment may not exist)") });
     ws.onopen = () => ws.send(JSON.stringify({ type: "session.update", session: { type: "realtime", output_modalities: ["text"] } }));
     ws.onmessage = (m) => {
       let ev: any = null;
@@ -200,7 +201,7 @@ export function checkDeployment(ws: WsLike, timeoutMs = 10000, now: () => number
         return;
       }
       if (ev?.type === "session.updated") done({ ok: true, ms: Math.round(now() - t0) });
-      if (ev?.type === "error") done({ ok: false, error: String(ev.error?.message ?? "报错") });
+      if (ev?.type === "error") done({ ok: false, error: String(ev.error?.message ?? tr("报错", "error")) });
     };
   });
 }

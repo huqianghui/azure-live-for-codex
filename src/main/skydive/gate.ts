@@ -4,6 +4,7 @@
 //   M0  what each act mode may do: background (default), drive, dry run, guide
 import type { SkydiveActMode } from "../../shared/types";
 import type { Step } from "./route";
+import { tr } from "../../shared/i18n";
 
 export type ActMode = SkydiveActMode;
 
@@ -21,10 +22,10 @@ export interface ModeRules {
 }
 
 export const MODE_RULES: Record<ActMode, ModeRules> = {
-  background: { acts: true, activate: false, codex: true, liveCoords: false, label: "后台" },
-  drive: { acts: true, activate: true, codex: true, liveCoords: true, label: "前台" },
-  dryRun: { acts: false, activate: false, codex: false, liveCoords: true, label: "演练" },
-  guide: { acts: false, activate: false, codex: false, liveCoords: true, label: "引导" },
+  background: { acts: true, activate: false, codex: true, liveCoords: false, get label() { return tr("后台", "Background"); } },
+  drive: { acts: true, activate: true, codex: true, liveCoords: true, get label() { return tr("前台", "Foreground"); } },
+  dryRun: { acts: false, activate: false, codex: false, liveCoords: true, get label() { return tr("演练", "Rehearsal"); } },
+  guide: { acts: false, activate: false, codex: false, liveCoords: true, get label() { return tr("引导", "Guide"); } },
 };
 
 export function modeRules(mode: ActMode | undefined): ModeRules {

@@ -7,6 +7,7 @@ import { judge, taskIsRisky } from "./gate";
 import { parseLine, type Command, type Parsed } from "./lines";
 import type { Stream, Usage } from "./model";
 import { elementTable, systemPrompt, turnText, type ActMode, type AxElement, type Shot } from "./prompt";
+import { tr } from "../../shared/i18n";
 
 /** One step for the helper (the app's Step type). */
 export type HelperStep = { press: string } | { type: string; replace?: boolean } | { key: string; mods?: string[] } | { scroll: "up" | "down" | "left" | "right"; amount?: number } | { menu: string };
@@ -86,10 +87,10 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
 
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     if (d.stopped()) return end("stopped", "", turn - 1);
-    if (Date.now() - t0 > MAX_MS) return end("limit", "时间到了，还没做完", turn - 1);
+    if (Date.now() - t0 > MAX_MS) return end("limit", tr("时间到了，还没做完", "Out of time before it was done"), turn - 1);
     const tList = Date.now();
     const list = await d.list();
-    if (!list) return end("failed", "读不到当前应用", turn - 1);
+    if (!list) return end("failed", tr("读不到当前应用", "Could not read the app in use"), turn - 1);
     const tShot = Date.now();
     const shot = await d.shot(list.pid).catch(() => null);
     const clocks = { listMs: tShot - tList, shotMs: Date.now() - tShot }; // where a slow turn's time goes, before the model
@@ -163,14 +164,14 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
     if (handoffReason !== null) return end("handoff", handoffReason, turn);
     if (!acted && !changed && !verifyDone) {
       // A turn with nothing done: once more with the rejection in view, then give up to Codex.
-      if (history.slice(-3).every((h) => h.includes("rejected")) && turn >= 2) return end("handoff", "规划没有给出能执行的步骤", turn);
+      if (history.slice(-3).every((h) => h.includes("rejected")) && turn >= 2) return end("handoff", tr("规划没有给出能执行的步骤", "The planner gave no step that could run"), turn);
     }
     if (actedUi || changed) {
       const why = await settle(d, signature(list), sleep);
       if (why !== "still") d.log("planner.settle", { turn, why });
     }
   }
-  return end("limit", "步数到了上限，还没做完", MAX_TURNS);
+  return end("limit", tr("步数到了上限，还没做完", "Reached the step limit before it was done"), MAX_TURNS);
 }
 
 type Outcome = { ok: boolean; note: string; acted?: boolean; changesScreen?: boolean; stop?: boolean; final?: { status: PlannerResult["status"]; text: string } };
@@ -183,7 +184,7 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
   if (v.kind === "deny") return { ok: false, note: `refused: ${v.why}`, stop: true };
   if (v.kind === "confirm") {
     const yes = await d.confirm(describe(c, el), v.why);
-    if (!yes) return { ok: false, note: "the user said no", final: { status: "asked", text: "已取消，没有执行" } };
+    if (!yes) return { ok: false, note: "the user said no", final: { status: "asked", text: tr("已取消，没有执行", "Cancelled, nothing done") } };
   }
   const helper = async (steps: HelperStep[], changes = false): Promise<Outcome> => {
     const r = await d.act(list.pid, steps);
@@ -252,9 +253,9 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
 }
 
 function describe(c: Command, el?: AxElement): string {
-  if (c.verb === "el_press" && el) return `按下「${el.name}」`;
-  if (c.verb === "el_type" && el) return `在「${el.name}」里输入`;
-  if (c.verb === "press") return `按 ${(c.args.keys as string[]).join("+")}`;
-  if (c.verb === "type") return "输入文字";
+  if (c.verb === "el_press" && el) return tr(`按下「${el.name}」`, `press "${el.name}"`);
+  if (c.verb === "el_type" && el) return tr(`在「${el.name}」里输入`, `type in "${el.name}"`);
+  if (c.verb === "press") return `${tr("按", "press")} ${(c.args.keys as string[]).join("+")}`;
+  if (c.verb === "type") return tr("输入文字", "type text");
   return c.raw;
 }

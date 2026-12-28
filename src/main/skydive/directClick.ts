@@ -11,11 +11,11 @@ export interface FrameGeometry {
 }
 
 /**
- * Find "点击 x, y" in Live's output (Arabic numerals, comma / space / 、 between). Returns null for
+ * Find "点击 x, y" (or "click x, y" in English mode) in Live's output (Arabic numerals, comma / space / 、 between). Returns null for
  * anything else, so ordinary speech that happens to contain numbers is not clicked.
  */
 export function parseClick(text: string): { x: number; y: number } | null {
-  const m = /点击\s*[（(]?\s*(\d{1,4})\s*[,，、 ]\s*(\d{1,4})\s*[)）]?/.exec(text);
+  const m = /(?:点击|\bclick(?:\s+at)?)\s*[（(]?\s*(\d{1,4})\s*[,，、 ]\s*(\d{1,4})\s*[)）]?/i.exec(text);
   if (!m) return null;
   return { x: Number(m[1]), y: Number(m[2]) };
 }

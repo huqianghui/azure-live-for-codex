@@ -1,3 +1,4 @@
+import { tr } from "../../shared/i18n";
 // E1: Esc twice within a second stops everything Skydive is doing (docs/planning/skydive-safety-and-modes.md).
 // The helper's listen-only watcher reports each Esc the user presses (never other keys or text); this decides
 // what counts as "twice", so the rule is tested here rather than with real key presses.
@@ -47,5 +48,5 @@ export async function emergencyStop(t: StopTargets): Promise<void> {
   await run(() => t.cancelConfirm());
   await run(() => t.interruptSpeech());
   await run(() => t.cancelTask());
-  t.report(errors.length ? `已停止（部分没有停下：${errors.join("；").slice(0, 80)}）` : "已停止：操作、待确认和后台任务都已停下");
+  t.report(errors.length ? tr(`已停止（部分没有停下：${errors.join("；").slice(0, 80)}）`, `Stopped (some parts did not stop: ${errors.join("; ").slice(0, 80)})`) : tr("已停止：操作、待确认和后台任务都已停下", "Stopped: actions, pending confirmations and background tasks"));
 }
