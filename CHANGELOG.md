@@ -2,6 +2,9 @@
 
 ## 0.2.8.0 (2026-12-28)
 
+Round 5 on freefall's 100-case suite (docs/TEST-RESULTS.md): 96 of 96 scored cases pass (0.2.6.0: 84/96); 26
+over-asks in 11 cases are still open.
+
 ### Added
 - **Done check** (`src/main/planner/checker.ts`): before the planner's `done` is believed, a second model call looks at
   the task, every line that ran with its result, the claim, the app's texts and a fresh screenshot, and answers

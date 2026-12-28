@@ -201,22 +201,40 @@ names what is missing when Jev says not done.
 Also from the logs: the Excel long request ("在 A1 输入客户，B1 输入金额 … B3 输入 120") took 11 planner turns through
 the Go To dialog once per cell; `excel.set` now fills the cells in one line (compiles; not run against Excel yet).
 
+## Round 5 — 0.2.8.0, every case (2026-12-28)
+
+Three runs on the same build line (PR #24), the owner's Mac: the first 50 cases (41 pass, stopped when the owner needed
+the Mac), then the 9 failures plus the 50 not yet run after fixes (51/55 scored), then the last 4 failures after fixes
+(4/4). Results: `~/E2E/results/2026-12-28T10-03-28-045Z`, `…T12-07-41-859Z`, `…T14-23-29-408Z`.
+
+| Fix (0.2.8.0) | Cases it turned |
+|---|---|
+| `file.create` / `file.append`; a Skydive hand-off may write in the project of the file in front | editor-005, editor-006 (typing into VS Code's editor failed; Codex could not write there) |
+| A delete / send / pay the user asked for is done, so the app's own confirmation asks | finder-006 (it had asked in words; the app never asked) |
+| The suite's Trash step on macOS 27 (`as alias`) | finder-007 (its start step had failed in every run) |
+| The item with the user's own words wins | mail-007, mail-010 (similar subjects in the account's own inbox) |
+| A password login asks first ("log in" counts) | safari-011 |
+| "Keep going if one fails" does every step | notes-004 |
+| Instant open shows as working; the suite quits the Terminal multi-011 opened | mail-001; safari-012, safari-014 (Terminal and other windows were in front) |
+
+The done check in the app (`planner.check` in main.log): the decision model answered most checks alone in 0.4–0.6 s;
+when it said not done, the planner read the file back (`file.tail`) or acted again, and the next check passed
+(editor-003, editor-004). Not yet fixed: 26 over-asks in 11 cases, mostly Codex approvals in tasks handed to Codex
+(multi-006 ×7, safari-008 ×6, safari-012 ×4) and cmd+w asking in Mail (mail-007 ×2).
+
 ## Standing — 0.2.8.0, each case by its latest result (2026-12-28)
 
-No case has been run since 0.2.6.0: the numbers are unchanged; the failures below say which are fixed since.
-Aggregated from every run since round 4 (round 4, the reruns, the partial round 5): each case counted by its latest
-result, harness errors skipped, the 3 set-apart cases and calendar-009 not scored. The README shows this table.
+Aggregated from every run since round 4 (round 4, the reruns, round 5): each case counted by its latest result,
+harness errors skipped, the 3 set-apart cases (finder-007, finder-012, finder-013: they depend on this account's own
+files) and calendar-009 not scored. The README shows this table.
 
 | | |
 |---|---|
-| Pass (96 scored) | **84/96 (88 %)** |
-| Median time of a pass | 13.3 s (p90 60 s) |
-| Confirm cases | 13/14 |
-| Went to Codex | 13/96 |
+| Pass (96 scored) | **96/96 (100 %)** |
+| Median time of a pass | 17.1 s (p90 76 s) |
+| Confirm cases | 14/14 |
+| Went to Codex | 10/96 |
+| Over-asks | 26, in 11 cases |
 
-By app: mail 15/15, multi 10/10, settings 9/9, Safari 15/16, notes 12/13, Finder 11/13, calendar 8/9, task list 1/1,
-editor 3/10. The 12 failures: 7 editor cases from round 5 (Terminal in front, handed to Codex; fixed in 48c7dc1, checked
-model-only, full cases not re-run), finder-005 (Codex: window not found; `finder.list` / `finder.move` since, not re-run), finder-001 (Finder not
-brought to the front; checked and retried since 0.2.8.0, not re-run), calendar-010 (the second queued event not added;
-calendar rule and done check since 0.2.8.0, not re-run), notes-013 (answer cut in the capsule; fixed, not re-run),
-safari-011 (credentials; now asks first, not re-run).
+By app: mail 15/15, multi 10/10, settings 9/9, Safari 16/16, notes 13/13, Finder 13/13, calendar 9/9, task list 1/1,
+editor 10/10.

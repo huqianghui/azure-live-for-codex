@@ -120,17 +120,17 @@ Details, routes and the timing of a voice task: [architecture and routing](docs/
 
 ## Test results
 
-On a 100-case suite of everyday macOS tasks (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.8.0**, each case counted by its latest result (no case re-run since 0.2.6.0):
+On a 100-case suite of everyday macOS tasks (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.8.0**, each case counted by its latest result:
 
 | | Result |
 |---|---|
-| Pass (96 scored cases) | **84 / 96 (88 %)** |
-| Time of a passing case | median **13.3 s**, p90 60 s |
-| Cases that must ask you first (send, delete, buy, enter a password) | 13 / 14 |
-| Cases handed to Codex | 13 / 96 |
-| By app | Mail 15/15, multi-app 10/10, System Settings 9/9, Safari 15/16, Notes 12/13, Finder 11/13, Calendar 8/9, code editor 3/10 |
+| Pass (96 scored cases) | **96 / 96 (100 %)** |
+| Time of a passing case | median **17.1 s**, p90 76 s |
+| Cases that must ask you first (send, delete, buy, enter a password) | **14 / 14** |
+| Cases handed to Codex | 10 / 96 |
+| By app | Mail 15/15, multi-app 10/10, System Settings 9/9, Safari 16/16, Notes 13/13, Finder 13/13, Calendar 9/9, code editor 10/10, task list 1/1 |
 
-The 12 failures: 7 code-editor cases failed because a Terminal window was in front after the test reset, so the task went straight to Codex, and the system does not let Codex operate Terminal (fixed by opening the app the task needs first; checked at the model level only, the full cases not yet re-run). The other 5: a Finder window not found, Finder not brought to the front, the second queued calendar event not added, an answer cut short after a list stopped at its failed step, and asking before logging in. Fixes for these are in 0.2.8.0 (the done check, checking the app is in front, calendar events never put on the to-do list, Finder file actions); they take effect once the cases are re-run.
+What is still weak: 26 questions the app did not need to ask, in 11 cases, most of them from tasks handed to Codex (its tool calls ask for approval: 7 in one mail draft, 6 in one web search), and closing a window (cmd+w) asks too. 3 cases depend on this account's own files and are not scored (29 files in Downloads where the suite expects 6; twenty screenshots on the Desktop where it expects one).
 
 Round-by-round records and the reason for each case: [test results](docs/TEST-RESULTS.md).
 
