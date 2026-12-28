@@ -4,7 +4,7 @@
 // the model writes done, hands off to Codex, needs the user, or the limits are reached.
 import { parseAction, scriptFor, type AppleAction } from "./appleActions";
 import { checkTiered, type Decide } from "./checker";
-import { judge, taskIsRisky } from "./gate";
+import { judge, taskIsRisky, taskQuits } from "./gate";
 import { parseLine, type Command, type Parsed } from "./lines";
 import type { Stream, Usage } from "./model";
 import { elementTable, systemPrompt, turnText, type ActMode, type AxElement, type Shot } from "./prompt";
@@ -84,6 +84,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
   const usage: Usage = { input: 0, output: 0, cached: 0 };
   const history: string[] = [];
   const risky = taskIsRisky(task);
+  const quits = taskQuits(task);
   let lines = 0;
   let verifyDone = false;
   let ran = 0; // lines that ran other than done / say: a pure answer from the screen is not checked
@@ -147,7 +148,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
         lines++;
         if ("rejected" in p) { history.push(`${p.raw} → rejected: ${p.reason}`); continue; }
         if (d.stopped()) { ctrl.abort(); finished = { status: "stopped", text: "" }; break; }
-        const out = await runCommand(p, list, table.byNumber, shot, d, { risky, sleep });
+        const out = await runCommand(p, list, table.byNumber, shot, d, { risky, quits, sleep });
         history.push(`${p.raw} → ${out.note}`);
         if (p.verb !== "done" && p.verb !== "say") ran++;
         d.log("planner.line", { turn, verb: p.verb, ok: out.ok, note: out.note.slice(0, 80) });
@@ -205,11 +206,11 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
 
 type Outcome = { ok: boolean; note: string; acted?: boolean; changesScreen?: boolean; stop?: boolean; final?: { status: PlannerResult["status"]; text: string } };
 
-async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, AxElement>, shot: Shot | null, d: PlannerDeps, ctx: { risky: boolean; sleep: (ms: number) => Promise<void> }): Promise<Outcome> {
+async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, AxElement>, shot: Shot | null, d: PlannerDeps, ctx: { risky: boolean; quits: boolean; sleep: (ms: number) => Promise<void> }): Promise<Outcome> {
   const el = typeof c.args.el === "number" ? byNumber.get(c.args.el) : undefined;
   // What has keyboard focus, for the Delete floor: a text input erases text there; anything else may delete a selection.
   const focus = list.focusedEditable ? [{ role: "AXTextField", describe: "a text field" }] : [];
-  const v = judge(c, el, { focused: list.focused, taskRisky: ctx.risky, focus, app: list.app });
+  const v = judge(c, el, { focused: list.focused, taskRisky: ctx.risky, focus, app: list.app, taskQuits: ctx.quits });
   if (v.kind === "deny") return { ok: false, note: `refused: ${v.why}`, stop: true };
   if (v.kind === "confirm") {
     const yes = await d.confirm(describe(c, el), v.why);

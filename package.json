@@ -1,7 +1,7 @@
 {
   "name": "azure-live-for-codex",
   "productName": "Azure Live for Codex",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "description": "Real-time voice and screen sharing with Azure GPT-Live, delegating work to the local Codex agent.",
   "main": ".vite/build/main.cjs",
   "private": true,

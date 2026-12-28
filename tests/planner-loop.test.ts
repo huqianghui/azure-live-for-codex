@@ -120,6 +120,15 @@ describe("planner gate: parity with freefall", () => {
     expect(press(["cmd", "shift", "q"]).kind).toBe("confirm");
     expect(press(["cmd", "return"]).kind).toBe("confirm");
     expect(press(["cmd", "l"]).kind).toBe("allow");
+    expect(press(["cmd", "w"]).kind).toBe("allow"); // the app asks itself before unsaved work is lost (round 5: 4 over-asks)
+    expect(press(["cmd", "q"])).toEqual({ kind: "confirm", why: "quits: cmd+q" });
+    const quitTask = judge({ verb: "press", args: { keys: ["cmd", "q"] }, raw: "", index: 0, source: null }, undefined, { taskRisky: false, taskQuits: true });
+    expect(quitTask.kind).toBe("allow"); // "Quit TextEdit" is the task itself
+    const menu = (path: string, taskQuits = false) => judge({ verb: "menu", args: { path }, raw: "", index: 0, source: null }, undefined, { taskRisky: false, taskQuits }).kind;
+    expect(menu("Finder > Empty Trash…")).toBe("confirm");
+    expect(menu("TextEdit > Quit TextEdit")).toBe("confirm");
+    expect(menu("TextEdit > Quit TextEdit", true)).toBe("allow");
+    expect(menu("File > Close Window")).toBe("allow");
     expect(press(["delete"]).kind).toBe("allow"); // backspace in a text field
   });
 });

@@ -66,7 +66,14 @@ export interface Risk {
 /** "给自己发 hello world", "发一条消息", "发个文件": sending without the word 发送. */
 const SEND_PHRASE = /给.{0,10}发|发(一|个|条|封|张|段|句)|发(消息|信息|邮件|文件|图片)/;
 
+/** Removing a line or some words inside a file is editing it, not deleting a thing: "Remove the TODO line from notes.md"
+ *  asked before it reached Codex (editor-009, round 5, 2026-12-28). */
+const EDIT_REMOVAL = /\b(remove|delete|erase)\s+(the\s+|a\s+|this\s+|that\s+)?([\w'-]+\s+){0,2}(lines?|words?|text|sentences?|paragraphs?|comments?|todo|headings?|spaces?|characters?)\b|删(除|掉)?(掉)?(这|那)?(一)?(行|句|段|个字|几个字|空格|注释)|(行|句|段|个字|几个字|空格|注释).{0,2}删(除|掉)?(掉)?/i;
+
 function riskWords(text: string): string[] {
+  if (EDIT_REMOVAL.test(text) && !/(file|folder|note|email|mail|message|event|文件|文件夹|备忘录|邮件|消息|日程)\s*$/i.test(text.replace(/[.。!！]+$/, "")) && !/\b(send|pay|buy|submit|post|发送|付款|购买|提交)\b/i.test(text)) {
+    text = text.replace(EDIT_REMOVAL, " ");
+  }
   const out = RISK_ZH.filter((w) => text.includes(w));
   if (SEND_PHRASE.test(text) && !out.includes("发送")) out.push("发送");
   const en = RISK_EN.exec(text);
@@ -120,8 +127,15 @@ export function confirmAnswer(text: string): "yes" | "no" | "other" {
 }
 
 /** Codex stopped and asked the user ("已输入，尚未发送", "请确认…"): its next yes goes back to Codex. */
-export function asksForConfirmation(codexText: string): boolean {
-  return /尚未发送|还没(有)?发送|未发送|请(你)?确认|需要你确认|等你确认|确认后|要不要|是否(要|需要)?(发送|执行|提交|删除|继续)|\?$|？$/.test(codexText.trim());
+export function asksForConfirmation(codexText: string, request?: string): boolean {
+  const t = codexText.trim();
+  // A report, not a question: "已保存为草稿，未发送" for a draft the user asked for, then "没有等待确认的步骤" after the
+  // yes — six questions in a row for one draft (multi-006, round 5, 2026-12-28).
+  if (/(没有|无)(需要|等待)?(你)?确认|无需确认|不需要(你)?确认|nothing (is )?(waiting|to confirm)/i.test(t)) return false;
+  if (/请(你)?确认|需要你确认|等你确认|确认后(再|我)|要不要|是否(要|需要)?(发送|执行|提交|删除|继续)|\?$|？$/.test(t)) return true;
+  // "Typed it, not sent yet" stops for a yes only when the user asked to send (not for a draft).
+  if (/尚未发送|还没(有)?发送|未发送/.test(t)) return request === undefined || (/发送|发出|send/i.test(request) && !/草稿|draft/i.test(request));
+  return false;
 }
 
 /** The words that tell Codex the app already asked: it must not stop to ask again. */

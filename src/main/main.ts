@@ -21,6 +21,7 @@ import { EscDetector, emergencyStop } from "./skydive/stopWatch";
 import { projectRootOf, resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive/modelChoice";
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
 import { jevAsk, jevDecide } from "./planner/checker";
+import { taskIsRisky } from "./planner/gate";
 import { runPlanner, type HelperStep, type PlannerDeps } from "./planner/loop";
 import { azureStream } from "./planner/model";
 import { costUsd } from "./planner/prices";
@@ -202,7 +203,7 @@ const bridge = new DelegationBridge({
     const params: Record<string, unknown> = {
       threadId,
       input,
-      sandboxPolicy: readOnly ? { type: "readOnly" } : { type: "workspaceWrite", writableRoots: writableRootsFor(threadId) },
+      sandboxPolicy: readOnly ? { type: "readOnly" } : state.settings.sandbox === "fullAccess" ? { type: "dangerFullAccess" } : { type: "workspaceWrite", writableRoots: writableRootsFor(threadId) },
       approvalPolicy: "on-request",
     };
     if (model) params.model = model;
@@ -850,6 +851,11 @@ async function ensureFront(app: string, pid: number): Promise<{ front: string; t
     if (!f?.ok || !Number(f.pid) || !pid || Number(f.pid) === pid) return { front, tries: i }; // unknown counts as there
   }
   return { front, tries: 3 };
+}
+
+/** The thread-level sandbox name codex app-server takes (Settings → Codex → File access). */
+function threadSandbox(): "read-only" | "workspace-write" | "danger-full-access" {
+  return state.settings.sandbox === "readOnly" ? "read-only" : state.settings.sandbox === "fullAccess" ? "danger-full-access" : "workspace-write";
 }
 
 /** Where a turn may write: the thread's workspace, and for a Skydive hand-off also the project of the file open in front. */
@@ -1509,7 +1515,7 @@ async function ensureThread(): Promise<string> {
   const res = await requireCodex().request<any>("thread/start", {
     cwd,
     approvalPolicy: "on-request",
-    sandbox: state.settings.sandbox === "readOnly" ? "read-only" : "workspace-write",
+    sandbox: threadSandbox(),
     ...(codexCfg?.provider ? { modelProvider: codexCfg.provider } : {}),
   });
   state.codex.threadId = String(res.thread?.id);
@@ -1569,7 +1575,15 @@ function onServerRequest(req: ServerRequest): void {
       // Duplicating one file asked 19 times (2026-12-26, freefall's suite); what cannot be undone already asked once
       // for the whole request before it reached Codex (send, delete, buy …), the way freefall's gate asks only then.
       const highRisk = /high|critical/i.test(String(meta.riskLevel ?? ""));
-      if (isComputerUse && state.settings.allowComputerUse && !highRisk) {
+      // Codex marks computer-use calls in a browser high (safari-008 asked for get_app_state, click, press_key and
+      // type_text, 11 questions in 3 cases, round 5): reading the screen never asks, and a high mark asks only when the
+      // request itself is a send / delete / pay / log-in — which the app already asked about once before Codex got it.
+      const tool = String(meta.tool_name ?? "");
+      const readOnlyTool = /^(get_app_state|list_apps|screenshot|get_screenshot|read_|get_)/i.test(tool);
+      const requestRisky = taskIsRisky(bridge.task?.request ?? "");
+      const autoOk = isComputerUse && state.settings.allowComputerUse && (readOnlyTool || !highRisk || !requestRisky);
+      log("codex.elicitation", { connector, tool, risk: String(meta.riskLevel ?? ""), auto: autoOk });
+      if (autoOk) {
         codex?.respond(req.id, { action: "accept", content: formDefaults(p), ...(persist.includes("session") ? { _meta: { persist: "session" } } : {}) });
         return;
       }
@@ -1684,7 +1698,7 @@ async function startCodex(): Promise<void> {
         const said = bridge.task?.finalText ?? "";
         skydive.turnCompleted(params.turn?.status === "completed", (said || undefined)?.slice(0, 120));
         // Codex stopped to ask ("已输入，尚未发送"): the same confirmation bar; the yes goes back to Codex.
-        if (params.turn?.status === "completed" && asksForConfirmation(said)) {
+        if (params.turn?.status === "completed" && asksForConfirmation(said, bridge.task?.request)) {
           askConfirmCodex("用户确认：执行你刚才停下来等确认的那一步。", tr(`后台在等你确认：${said.replace(/\s+/g, " ").slice(0, 60)}`, `The background is waiting for you to confirm: ${said.replace(/\s+/g, " ").slice(0, 60)}`), ["codex-asked"]);
         }
       }
@@ -2026,7 +2040,7 @@ function registerIpc(): void {
         return { ok: false, error: tr(`这个线程使用的 provider 是 ${t.modelProvider}，与当前配置 ${codexCfg.provider} 不一致，不能恢复。`, `This thread uses the provider ${t.modelProvider}, not the configured ${codexCfg.provider}; it can't be resumed.`) };
       }
       if (t.status?.type === "active") return { ok: false, error: tr("这个线程正在别处执行任务（例如 ChatGPT 桌面版），为避免两个客户端同时控制，暂不恢复。", "This thread is running a task elsewhere (e.g. the ChatGPT desktop app); not resumed, so two clients don't control it at once.") };
-      const res = await codex.request<any>("thread/resume", { threadId: id, sandbox: state.settings.sandbox === "readOnly" ? "read-only" : "workspace-write", approvalPolicy: "on-request", excludeTurns: true });
+      const res = await codex.request<any>("thread/resume", { threadId: id, sandbox: threadSandbox(), approvalPolicy: "on-request", excludeTurns: true });
       state.codex.threadId = String(res.thread?.id ?? id);
       state.codex.threadCwd = String(res.cwd ?? t.cwd ?? "");
       pushState();

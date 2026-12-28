@@ -2,7 +2,9 @@ import type { Lang, LangSetting } from "./i18n";
 // Types shared by the main process, preload and renderer.
 // The renderer never sees credentials: nothing in here carries the Azure key.
 
-export type SandboxMode = "readOnly" | "workspaceWrite";
+/** fullAccess: Codex's danger-full-access sandbox — it runs commands and writes files anywhere without asking; what
+ *  cannot be undone (send, delete, pay, log in) is still asked by the app before the request reaches Codex. */
+export type SandboxMode = "readOnly" | "workspaceWrite" | "fullAccess";
 
 export interface Settings {
   /** Azure GPT-Live deployment used for voice + video. */

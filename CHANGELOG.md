@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.9.0 (2026-12-28)
+
+Fewer questions: round 5 asked 26 times where nothing needed asking, in 11 cases (none from the prompt).
+
+### Changed
+- Codex's computer use: reading the screen (`get_app_state` and the like) never asks; a call Codex marks high risk asks
+  only when the request itself is a send / delete / pay / log-in (asked by the app once before Codex got it). Codex
+  marked every call in a browser high (11 questions in 3 cases). Each request is logged (`codex.elicitation`).
+- Closing a window or tab (cmd+w, File > Close) no longer asks: the app asks itself before unsaved work is lost.
+  Quitting (cmd+q, Quit) asks unless quitting is the task.
+- "Remove the TODO line from notes.md" is editing a file, not deleting a thing: no question before Codex.
+- Settings → Codex → File access: a third choice, **Full access** (Codex's danger-full-access sandbox): commands and
+  files anywhere without approvals; sending, deleting, paying and logging in are still asked by the app.
+
+### Fixed
+- Codex's report "saved as a draft, not sent" was taken for a question; after the yes its answer "nothing is waiting for
+  confirmation" asked again — 6 questions for one draft (multi-006). Only a real question, or "not sent" when the user
+  asked to send (not a draft), asks now.
+
 ## 0.2.8.0 (2026-12-28)
 
 Round 5 on freefall's 100-case suite (docs/TEST-RESULTS.md): 96 of 96 scored cases pass (0.2.6.0: 84/96); 26

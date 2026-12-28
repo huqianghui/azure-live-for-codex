@@ -200,10 +200,11 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           </Row>
         </Section>
         <Section title={tr("权限", "Permissions")}>
-          <Row title={tr("文件权限", "File access")} desc={st.sandbox === "readOnly" ? tr("只读检查，不改文件", "Read-only checks; files are not changed") : tr("可以修改工作目录里的文件", "May change files in the working folder")}>
+          <Row title={tr("文件权限", "File access")} desc={st.sandbox === "readOnly" ? tr("只读检查，不改文件", "Read-only checks; files are not changed") : st.sandbox === "fullAccess" ? tr("完全访问：Codex 在任何地方读写文件、运行命令都不再问你；发送、删除、付款、登录仍由应用先问你", "Full access: Codex reads and writes files and runs commands anywhere without asking; sending, deleting, paying and logging in are still asked by the app first") : tr("可以修改工作目录里的文件", "May change files in the working folder")}>
             <select className="sselect" value={st.sandbox} onChange={(e) => save({ sandbox: e.target.value as Settings["sandbox"] })}>
               <option value="readOnly">{tr("只读", "Read-only")}</option>
               <option value="workspaceWrite">{tr("可修改工作目录", "Can change the working folder")}</option>
+              <option value="fullAccess">{tr("完全访问", "Full access")}</option>
             </select>
           </Row>
           <Row title={tr("附上画面截图", "Attach a screenshot")} desc={tr("委派任务时附上当前共享画面的一张截图", "Attach one screenshot of what is being shared when handing off a task")}><Switch label={tr("附上画面截图", "Attach a screenshot")} checked={st.sendKeyframes} onChange={(v) => save({ sendKeyframes: v })} /></Row>

@@ -14,8 +14,11 @@ const BACKS_OUT = /^(cancel|取消|close|关闭|back|返回|not now|以后再说
 // Key tables from freefall's gate (clients/brain/gate/src/rules.rs, macOS):
 // Move to Trash, Empty Trash, delete immediately — deleting files.
 const DELETE_COMBOS = [["cmd", "delete"], ["cmd", "shift", "delete"], ["cmd", "option", "delete"]];
-// Quitting an app and closing a window or tab can lose unsaved work: a chord that contains one asks too (cmd+shift+q).
-const CLOSE_COMBOS = [["cmd", "q"], ["cmd", "w"]];
+// Quitting an app can lose work the app does not keep (a running job): it asks unless quitting is the task itself
+// (multi-003 "Quit TextEdit" asked, round 5). Closing a window or tab (cmd+w) no longer asks: macOS apps ask on their own
+// before unsaved work is lost (Mail offers to save the draft, TextEdit to save the file) and a tab reopens — it asked 4
+// times in round 5 for a viewer window in Mail. A chord that contains cmd+q asks too (cmd+shift+q logs out).
+const QUIT_COMBOS = [["cmd", "q"]];
 // Send shortcuts: Cmd+Return (Mail, Messages, Slack, Gmail, Outlook), Mail's Cmd+Shift+D.
 const SEND_COMBOS = [["cmd", "return"], ["cmd", "shift", "d"]];
 const sameKeys = (a: string[], b: string[]) => a.length === b.length && a.every((k) => b.includes(k));
@@ -43,13 +46,16 @@ export function deletesSelection(keys: string[], focus: Focused[]): string | nul
 // Chat and mail apps (Return can send) are not in the list and still ask.
 export const DOCUMENT_APPS = /^(TextEdit|文本编辑|Notes|备忘录|Pages|Microsoft Word|Microsoft PowerPoint|Code|Code - Insiders|Visual Studio Code.*|Cursor|Xcode|Sublime Text|BBEdit|Nova|Zed)$/i;
 
-export function judge(c: Command, el: AxElement | undefined, ctx: { focused?: AxElement; taskRisky: boolean; focus?: Focused[]; app?: string }): Verdict {
+/** The task itself is to quit or close something ("Quit TextEdit", "关掉文本编辑"). */
+export const taskQuits = (task: string) => /\b(quit|close|exit)\b|退出|关闭|关掉/i.test(task);
+
+export function judge(c: Command, el: AxElement | undefined, ctx: { focused?: AxElement; taskRisky: boolean; focus?: Focused[]; app?: string; taskQuits?: boolean }): Verdict {
   if (c.verb === "el_type" && el?.secure) return { kind: "deny", why: "password field" };
   if (c.verb === "el_press" && el && RISKY.test(el.name) && !BACKS_OUT.test(el.name.trim())) return { kind: "confirm", why: `press "${el.name}"` };
   if (c.verb === "press") {
     const keys = (c.args.keys as string[]) ?? [];
     if (DELETE_COMBOS.some((k) => sameKeys(k, keys))) return { kind: "confirm", why: `deletes: ${keys.join("+")}` };
-    if (CLOSE_COMBOS.some((k) => contains(k, keys))) return { kind: "confirm", why: `quits or closes: ${keys.join("+")}` };
+    if (QUIT_COMBOS.some((k) => contains(k, keys)) && !(ctx.taskQuits && sameKeys(keys, ["cmd", "q"]))) return { kind: "confirm", why: `quits: ${keys.join("+")}` };
     if (SEND_COMBOS.some((k) => sameKeys(k, keys))) return { kind: "confirm", why: `sends: ${keys.join("+")}` };
     const del = deletesSelection(keys, ctx.focus ?? []);
     if (del) return { kind: "confirm", why: del };
@@ -63,7 +69,9 @@ export function judge(c: Command, el: AxElement | undefined, ctx: { focused?: Ax
   // A menu command named like a risky action (Delete, Move to Trash, Send, Quit, Close, Empty Trash) asks.
   if (c.verb === "menu") {
     const last = String(c.args.path ?? "").split(">").pop()!.trim();
-    if ((RISKY.test(last) || /^(quit|close|empty trash|退出|关闭|清倒废纸篓)/i.test(last)) && !BACKS_OUT.test(last)) return { kind: "confirm", why: `menu ${c.args.path}` };
+    if (RISKY.test(last) && !BACKS_OUT.test(last)) return { kind: "confirm", why: `menu ${c.args.path}` };
+    if (/^(empty trash|清倒废纸篓|倒空废纸篓)/i.test(last)) return { kind: "confirm", why: `menu ${c.args.path}` };
+    if (/^(quit|退出)/i.test(last) && !ctx.taskQuits) return { kind: "confirm", why: `menu ${c.args.path}` };
   }
   return { kind: "allow" };
 }
