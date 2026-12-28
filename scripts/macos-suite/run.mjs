@@ -118,8 +118,12 @@ function eventUids() {
     "set AppleScript's text item delimiters to linefeed", 'return out as text');
   return r.stdout.split("\n").map((x) => x.trim()).filter(Boolean);
 }
+// Terminal: multi-011 opens it, and left in front it took every later Safari case (2026-12-28). Quit only when it was not
+// running before the run (the person may work in it); by signal, since it did not answer Apple events then (-1712).
+const TERMINAL_WAS_RUNNING = spawnSync("/usr/bin/pgrep", ["-x", "Terminal"]).status === 0;
 function quitAll() {
   for (const a of QUIT) bash(`/usr/bin/perl -e 'alarm 8; exec @ARGV' /usr/bin/osascript -e 'if application "${a}" is running then tell application "${a}" to quit saving no'`, 10000);
+  if (!TERMINAL_WAS_RUNNING) bash("pkill -TERM -x Terminal");
   bash("sleep 1");
   for (const h of ["background_writer.sh", "slow_dialog.sh", "busy_note.sh"]) bash(`pkill -f "E2E/helpers/${h}"`);
   bash(`osascript -e 'tell application "Finder" to close every window'`);

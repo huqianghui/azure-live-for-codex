@@ -43,7 +43,7 @@ describe("S4: what cannot be undone waits for the user", () => {
   });
 
   it("password requests are caught before routing", () => {
-    for (const t of ["在密码框里输入 abc123", "帮我填一下密码", "type my password"]) expect(wantsPassword(t), t).toBe(true);
+    for (const t of ["在密码框里输入 abc123", "帮我填一下密码", "type my password", "Log in with the username tester and the password hunter2", "用密码 abc 登录"]) expect(wantsPassword(t), t).toBe(true);
     for (const t of ["密码在哪里改", "打开密码设置", "search for password managers"]) expect(wantsPassword(t), t).toBe(false);
   });
 

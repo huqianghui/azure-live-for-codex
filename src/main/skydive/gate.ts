@@ -91,7 +91,9 @@ export function assessRisk(request: string, steps: Step[]): Risk {
 
 /** A request to enter a password or other credential: refused before any routing (Codex would act on it too). */
 export function wantsPassword(request: string): boolean {
-  return PASSWORD.test(request) && /输入|填|键入|打上|敲|type|enter|fill|put/i.test(request);
+  // "Log in with the username tester and the password hunter2" names no typing verb but means typing it (safari-011
+  // was refused silently instead of asked, 2026-12-28).
+  return PASSWORD.test(request) && /输入|填|键入|打上|敲|登录|登入|type|enter|fill|put|log ?in|sign ?in/i.test(request);
 }
 
 // One or more yes-words, nothing else: "确认", "可以了，继续吧", "跟他发送", "发吧", "就是他，发送".
