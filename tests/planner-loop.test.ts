@@ -398,3 +398,17 @@ describe("file.create / file.append", () => {
     expect(s).toContain('quoted form of ("a" & linefeed & "b")');
   });
 });
+
+describe("file.replace / file.removeLines (editor-009: typing into VS Code failed, round 6)", () => {
+  it("texts go through the environment, never into the perl code; nothing matching is an error", () => {
+    const r = scriptFor({ do: "file.replace", path: "~/p/main.py", find: "Hello", with: "Hi" }, "/Users/me") as { lines: string[] };
+    const s = r.lines.join("\n");
+    expect(s).toContain('"F=" & quoted form of ("Hello") & " W=" & quoted form of ("Hi")');
+    expect(s).toContain("s/\\\\Q$ENV{F}\\\\E/$ENV{W}/g");
+    expect(s).toContain('if n is "0" then error "no match in the file"');
+  });
+  it("needs its text; refuses scripts and hidden files", () => {
+    expect(scriptFor({ do: "file.removeLines", path: "~/p/notes.md", contains: "" })).toEqual({ error: 'file.removeLines needs "contains"' });
+    expect(scriptFor({ do: "file.replace", path: "~/.zshrc", find: "a" })).toEqual({ error: "file.replace: not for programs, scripts or hidden files" });
+  });
+});

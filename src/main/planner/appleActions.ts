@@ -29,7 +29,9 @@ export type AppleAction =
   | { do: "finder.open"; path: string }
   | { do: "excel.set"; cells: Record<string, string | number>; replace?: boolean }
   | { do: "file.create"; path: string; text: string }
-  | { do: "file.append"; path: string; text: string };
+  | { do: "file.append"; path: string; text: string }
+  | { do: "file.replace"; path: string; find: string; with?: string }
+  | { do: "file.removeLines"; path: string; contains: string };
 
 export const ACTION_HELP = `script {"do":"calendar.add","title":"…","calendar":"Home","start":"YYYY-MM-DD HH:MM","minutes":30}
 script {"do":"calendar.move","title":"…","start":"YYYY-MM-DD HH:MM"}      (keeps its length)
@@ -48,6 +50,8 @@ script {"do":"finder.reveal","path":"~/Projects/web/a.txt"}              (open i
 script {"do":"finder.open","path":"~/Projects/web"}                      (a Finder window showing that folder; also "Go to Folder")
 script {"do":"file.create","path":"~/Projects/hello/utils.py","text":"def add(a, b):\n    return a + b\n"}   (a NEW file with this text; refused if it exists)
 script {"do":"file.append","path":"~/Projects/hello/README.md","text":"Run it with python main.py"}   (adds the text as the file's last line)
+script {"do":"file.replace","path":"~/Projects/hello/main.py","find":"Hello","with":"Hi"}   (every exact match; says how many)
+script {"do":"file.removeLines","path":"~/Projects/hello/notes.md","contains":"TODO"}   (deletes each line that has it)
   For files: prefer these to typing into a code editor (typing there often fails); an editor showing the file reloads it.
 script {"do":"excel.set","cells":{"A1":"客户","B1":"金额","A2":"张三","B2":300}}   (Excel's active sheet, all cells in one line; numbers as numbers, "=SUM(B2:B3)" as a formula; a cell that is not empty is kept unless "replace":true — use it when the task says to change or overwrite)
 - Paths start with ~/ (the user's home). Several files: one line each.
@@ -200,6 +204,26 @@ export function scriptFor(a: AppleAction, home = "/Users/me"): { lines: string[]
       if (!dst) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
       const verb = a.do === "finder.copy" ? "duplicate" : "move";
       return { lines: [...(a.create ? [`do shell script "mkdir -p " & quoted form of ${asStr(dst)}`] : []), 'tell application "Finder"', `${verb} ${item(src)} to ${item(dst)}`, "end tell", a.do === "finder.copy" ? 'return "copied"' : 'return "moved"'] };
+    }
+    case "file.replace":
+    case "file.removeLines": {
+      // Editing inside a text file without the editor: typing into VS Code failed ("no focused element") and
+      // "Remove the TODO line from notes.md" ran out of time (editor-009, 2026-12-28). perl is on every Mac; the texts go
+      // in through the environment, so nothing in them is read as code. Refused when nothing matches.
+      const p = homePath(a.path, home);
+      if (!p) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
+      if (/\.(app|command|sh|zsh|bash|tool|pkg|plist|scpt|applescript|workflow)$/i.test(p) || /\/\.[^/]+(\/|$)/.test(p)) return { error: `${a.do}: not for programs, scripts or hidden files` };
+      const needle = a.do === "file.replace" ? a.find : a.contains;
+      if (typeof needle !== "string" || !needle) return { error: a.do === "file.replace" ? 'file.replace needs "find"' : 'file.removeLines needs "contains"' };
+      const f = `quoted form of ${asStr(p)}`;
+      const env = `"F=" & quoted form of (${asStr(needle)}) & " W=" & quoted form of (${asStr(a.do === "file.replace" ? String(a.with ?? "") : "")}) & " "`;
+      const count = a.do === "file.replace" ? "my $n = () = /\\\\Q$ENV{F}\\\\E/g; print $n" : "my $n = () = /^.*\\\\Q$ENV{F}\\\\E.*$/mg; print $n";
+      const edit = a.do === "file.replace" ? "s/\\\\Q$ENV{F}\\\\E/$ENV{W}/g" : "s/^.*\\\\Q$ENV{F}\\\\E.*(\\\\n|$)//mg";
+      return { lines: [`set f to ${f}`,
+        `set n to do shell script "test -f " & f & " || { echo 'no such file' >&2; exit 3; }; " & ${env} & "perl -0ne '${count}' " & f`,
+        'if n is "0" then error "no match in the file"',
+        `do shell script ${env} & "perl -0pi -e '${edit}' " & f`,
+        a.do === "file.replace" ? 'return "replaced " & n' : 'return "removed " & n & " line(s)"'] };
     }
     case "file.create":
     case "file.append": {
