@@ -40,7 +40,7 @@ async function quitApp() {
 }
 async function launch() {
   await quitApp();
-  spawn("open", ["-n", app, "--args", `--remote-debugging-port=${PORT}`, `--alc-e2e-audio=${silence}`], { stdio: "ignore" });
+  spawn("open", ["-n", app, "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", `--alc-e2e-audio=${silence}`], { stdio: "ignore" });
   for (let i = 0; i < 60; i++) { await sleep(500); try { const s = await state(); if (s.codex.status === "ready") return s; } catch {} }
   throw new Error("app did not come up");
 }

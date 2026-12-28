@@ -78,7 +78,7 @@ const desktop = snapshotDesktop(); // everything launched from here on is closed
 check("lease free before start", leaseStatus()?.busy === false, JSON.stringify(leaseStatus()));
 sh("open", ["-a", "Calculator"]);
 const logStart = existsSync(logFile) ? statSync(logFile).size : 0;
-spawn("open", ["-n", app, "--args", `--remote-debugging-port=${PORT}`, `--alc-e2e-audio=${wav}`], { stdio: "ignore" });
+spawn("open", ["-n", app, "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", `--alc-e2e-audio=${wav}`], { stdio: "ignore" });
 let s;
 for (let i = 0; i < 60; i++) { await sleep(500); try { s = await state(); if (s.codex.status === "ready") break; } catch {} }
 const before = s.settings;

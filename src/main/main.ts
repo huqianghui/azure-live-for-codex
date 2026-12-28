@@ -122,7 +122,9 @@ function loadSettings(): Settings {
 
 /** Resolve settings.language against macOS's preferred languages and make it the language of t(). */
 function applyLanguage(): void {
-  state.lang = resolveLang(state.settings.language, app.getPreferredSystemLanguages());
+  // --alc-lang=zh|en overrides the setting for this run only (end-to-end scripts click Chinese labels); never saved.
+  const forced = app.commandLine.getSwitchValue("alc-lang");
+  state.lang = resolveLang(forced === "zh" || forced === "en" ? forced : state.settings.language, app.getPreferredSystemLanguages());
   setLang(state.lang);
 }
 
@@ -206,7 +208,7 @@ const bridge = new DelegationBridge({
       pendingThreadName = false;
       // Without a name, ChatGPT desktop's Recents shows the prompt header; name it after the request.
       const request = bridge.task?.request ?? "";
-      const name = `Azure Live：${request.replace(/\s+/g, " ").trim().slice(0, 40) || "语音任务"}`;
+      const name = `Azure Live${tr("：", ": ")}${request.replace(/\s+/g, " ").trim().slice(0, 40) || tr("语音任务", "voice task")}`;
       void requireCodex().request("thread/name/set", { threadId, name }).catch(() => undefined);
     }
     return { turnId: String(res.turn.id) };
@@ -818,7 +820,7 @@ function plannerConfirm(what: string, why: string): Promise<boolean> {
     pendingConfirm = { kind: "planner", text: what, timer, resolve };
     log("skydive.confirm.ask", { reasons: [why], planner: true });
     skydive.setConfirm({ text: what, expiresAt: Date.now() + CONFIRM_MS });
-    skydive.acting(`等你确认：${what}`);
+    skydive.acting(tr(`等你确认：${what}`, `Waiting for you to confirm: ${what}`));
     bridge.instruct(`这一步做了就撤不回：${what}。用一句话问用户要不要执行（说“确认”就执行，说“取消”就放弃），用户确认前不要说已经完成。不要播报这条说明。`);
   });
 }
@@ -1077,7 +1079,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
   const t0 = Date.now();
   try {
     const r = await session.ask(text);
-    const d = r.call ? decide(rt, r.call) : ({ kind: "invalid", why: r.error ?? "没有给出操作" } as const);
+    const d = r.call ? decide(rt, r.call) : ({ kind: "invalid", why: r.error ?? tr("没有给出操作", "no action given") } as const);
     log("skydive.route", { text, input, app: list.app, elements: list.elements.length, allowed: rt.allowed, decision: d.kind, decideMs: r.ms, sinceLastWordMs: Date.now() - lastWordAt, error: r.error });
     if (d.kind === "answer" && hop > 0) {
       // Asked "anything left?" after a page / dialog / menu: nothing left — the request is done.

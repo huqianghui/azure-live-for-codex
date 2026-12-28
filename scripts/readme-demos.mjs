@@ -135,7 +135,7 @@ let before = null;
 async function launch() {
   osa('quit app "Azure Live for Codex"');
   await sleep(3000);
-  spawn("open", ["-n", APP, "--args", `--remote-debugging-port=${PORT}`, "--alc-demo", "--alc-record", `--alc-e2e-audio=${WAV}`], { stdio: "ignore" });
+  spawn("open", ["-n", APP, "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", "--alc-demo", "--alc-record", `--alc-e2e-audio=${WAV}`], { stdio: "ignore" });
   let st;
   for (let i = 0; i < 80; i++) { await sleep(500); try { st = await state(); if (st?.codex.status === "ready") break; } catch { /* starting */ } }
   before ??= st.settings;

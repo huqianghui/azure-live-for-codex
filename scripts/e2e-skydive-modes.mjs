@@ -68,7 +68,7 @@ osa('quit app "Azure Live for Codex"');
 await sleep(2500);
 const desktop = snapshotDesktop();
 const front0 = front();
-spawn("open", ["-n", "--env", `ALC_E2E_APP_DIR=${APPDIR}`, "--env", "ALC_E2E_MASK_NAMES=alc-fixture", appPath, "--args", `--remote-debugging-port=${PORT}`, `--alc-e2e-audio=${silent}`], { stdio: "ignore" });
+spawn("open", ["-n", "--env", `ALC_E2E_APP_DIR=${APPDIR}`, "--env", "ALC_E2E_MASK_NAMES=alc-fixture", appPath, "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", `--alc-e2e-audio=${silent}`], { stdio: "ignore" });
 let st;
 for (let i = 0; i < 60; i++) { await sleep(500); try { st = await state(); if (st?.codex.status === "ready") break; } catch { /* starting */ } }
 const before = st.settings;

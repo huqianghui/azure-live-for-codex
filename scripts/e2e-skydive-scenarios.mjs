@@ -128,7 +128,7 @@ const parse = (l) => JSON.parse(l.slice(l.indexOf("{")));
 osa('quit app "Azure Live for Codex"');
 await sleep(2500);
 const desktop = snapshotDesktop(); // everything launched from here on is closed at the end
-spawn("open", ["-n", appPath, "--args", `--remote-debugging-port=${PORT}`, `--alc-e2e-audio=${silent}`], { stdio: "ignore" });
+spawn("open", ["-n", appPath, "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", `--alc-e2e-audio=${silent}`], { stdio: "ignore" });
 let s;
 for (let i = 0; i < 60; i++) { await sleep(500); try { s = await evaluate("window.azureLive.getState()"); if (s.codex.status === "ready") break; } catch {} }
 const before = s.settings;

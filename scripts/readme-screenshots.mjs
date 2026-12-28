@@ -109,7 +109,7 @@ osa('quit app "Azure Live for Codex"');
 await sleep(2500);
 const silent = path.join(WORK, "silence.wav");
 { const n = 24000 * 4, h = Buffer.alloc(44); h.write("RIFF", 0); h.writeUInt32LE(36 + n * 2, 4); h.write("WAVE", 8); h.write("fmt ", 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(24000, 24); h.writeUInt32LE(48000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(n * 2, 40); writeFileSync(silent, Buffer.concat([h, Buffer.alloc(n * 2)])); }
-spawn("open", ["-n", APP, "--args", `--remote-debugging-port=${PORT}`, "--alc-demo", `--alc-e2e-audio=${silent}`], { stdio: "ignore" });
+spawn("open", ["-n", APP, "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", "--alc-demo", `--alc-e2e-audio=${silent}`], { stdio: "ignore" });
 let st;
 for (let i = 0; i < 60; i++) { await sleep(500); try { st = await state(); if (st?.codex.status === "ready") break; } catch { /* starting */ } }
 const before = st.settings;

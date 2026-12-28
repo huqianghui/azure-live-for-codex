@@ -54,7 +54,7 @@ let liveRestarted = false;
 async function ensureApp() {
   silence();
   try { await state(); } catch {
-    spawn("open", ["-g", "-n", "/Applications/Azure Live for Codex.app", "--args", `--remote-debugging-port=${PORT}`, `--alc-e2e-audio=${silence()}`], { stdio: "ignore" });
+    spawn("open", ["-g", "-n", "/Applications/Azure Live for Codex.app", "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", `--alc-e2e-audio=${silence()}`], { stdio: "ignore" });
     for (let i = 0; i < 60; i++) { await sleep(500); try { await state(); break; } catch {} }
   }
   // Once per run: a fresh Live session, so it opens the silence file, never a microphone opened earlier.

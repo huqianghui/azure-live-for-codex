@@ -38,7 +38,7 @@ if (calcRunning()) { console.log("Calculator is running; quit it first so the te
 const desktop = snapshotDesktop();
 try { execFileSync("osascript", ["-e", 'quit app "Azure Live for Codex"']); } catch {}
 await sleep(2500); // a running instance would keep the debugging port
-spawn("open", ["-n", appPath, "--args", `--remote-debugging-port=${PORT}`, `--alc-e2e-audio=${silent}`], { stdio: "ignore" });
+spawn("open", ["-n", appPath, "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", `--alc-e2e-audio=${silent}`], { stdio: "ignore" });
 let s;
 for (let i = 0; i < 120; i++) { await sleep(500); try { s = await state(); if (s.codex.status === "ready") break; } catch {} }
 if (!s) { console.log("FAIL  app did not come up within 60 s"); desktop.restore(); process.exit(1); }

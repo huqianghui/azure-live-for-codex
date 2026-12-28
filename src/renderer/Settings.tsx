@@ -34,6 +34,10 @@ const pagesNav = (): { group: string; items: { id: PageId; label: string; icon: 
   },
 ];
 
+/** Voice notes are written in Chinese (src/shared/types.ts); in English they are translated word by word. */
+const NOTE_EN: [string, string][] = [["默认", "default"], ["英语", "English"], ["葡萄牙语", "Portuguese"], ["西班牙语", "Spanish"], ["德语", "German"], ["法语", "French"], ["印地语", "Hindi"], ["日语", "Japanese"], ["韩语", "Korean"], ["澳大利亚", "Australia"], ["英国", "UK"], ["爱尔兰", "Ireland"], ["北美", "North America"], ["巴西", "Brazil"], ["菲律宾", "Philippines"], ["美国南部", "US South"], ["阿根廷", "Argentina"], ["墨西哥", "Mexico"], ["女声", "female"], ["男声", "male"], ["（合成）", " (synthetic)"]];
+const voiceNote = (n: string): string => tr(n, NOTE_EN.reduce((s, [zh, en]) => s.split(zh).join(en), n));
+
 const Query = createContext("");
 
 /** One settings row; hidden while searching unless its words match. */
@@ -156,7 +160,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           <Row title={tr("音色", "Voice")} desc={tr(`共 ${VOICE_CANDIDATES.length} 个，都在你的 Azure 部署上验证过能出声；说中文各有口音，试听后选择。通话中不能更换。`, `${VOICE_CANDIDATES.length} voices, each verified to speak on your Azure deployment; accents differ, so listen before choosing. Can't change during a call.`)}>
             <div className="row nowrap">
               <select className="sselect" value={st.voice} disabled={inCall} onChange={(e) => save({ voice: e.target.value })}>
-                {VOICE_CANDIDATES.map((v) => <option key={v.id} value={v.id}>{v.label}{v.note ? ` — ${v.note}` : ""}</option>)}
+                {VOICE_CANDIDATES.map((v) => <option key={v.id} value={v.id}>{v.label}{v.note ? ` — ${voiceNote(v.note)}` : ""}</option>)}
               </select>
               <button className="btn" disabled={inCall || previewing} title={tr("用这个音色说一句中文", "Say one sentence in this voice")} onClick={async () => {
                 setPreviewing(true);

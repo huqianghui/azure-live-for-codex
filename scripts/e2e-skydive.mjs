@@ -33,7 +33,7 @@ const checks = [];
 const check = (name, ok, detail = "") => { checks.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`); };
 for (let i = 0; i < 40; i++) { try { execFileSync("pgrep", ["-f", "Azure Live for Codex.app/Contents/MacOS/"]); await sleep(250); } catch { break; } }
 execFileSync("open", ["-a", "Calculator"]);
-spawn("open", ["-n", app, "--args", `--remote-debugging-port=${PORT}`, `--alc-e2e-audio=${wav}`], { stdio: "ignore" });
+spawn("open", ["-n", app, "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", `--alc-e2e-audio=${wav}`], { stdio: "ignore" });
 let s;
 for (let i = 0; i < 40; i++) { await sleep(500); try { s = await state(); if (s.codex.status === "ready") break; } catch {} }
 check("lease free before start", leaseStatus()?.busy === false, JSON.stringify(leaseStatus()));

@@ -55,7 +55,7 @@ execFileSync("open", ["-na", "Safari", "/tmp/alc-code-1.html"]);
 await sleep(2500);
 const winTitle = "ALC PURPLE-5830";
 for (let i = 0; i < 40; i++) { try { execFileSync("pgrep", ["-f", "Azure Live for Codex.app/Contents/MacOS/"]); await sleep(250); } catch { break; } }
-spawn("open", ["-n", app, "--args", `--remote-debugging-port=${PORT}`, `--alc-e2e-audio=${wav}`], { stdio: "ignore" });
+spawn("open", ["-n", app, "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", `--alc-e2e-audio=${wav}`], { stdio: "ignore" });
 let s;
 for (let i = 0; i < 40; i++) { await sleep(500); try { s = await state(); if (s.codex.status === "ready") break; } catch {} }
 await click("开始语音");

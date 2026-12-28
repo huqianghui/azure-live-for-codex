@@ -27,7 +27,7 @@ async function evaluate(expr) {
 const click = (label) => evaluate(`(() => { const L = ${JSON.stringify(label)}; const b = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === L || (b.title || '').startsWith(L)); if (!b || b.disabled) return false; b.click(); return true; })()`);
 const state = () => evaluate("window.azureLive.getState()");
 for (let i = 0; i < 40; i++) { try { execFileSync("pgrep", ["-f", "Azure Live for Codex.app/Contents/MacOS/"]); await sleep(250); } catch { break; } }
-spawn("open", ["-n", app, "--args", `--remote-debugging-port=${PORT}`, `--alc-e2e-audio=${wav}`], { stdio: "ignore" });
+spawn("open", ["-n", app, "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", `--alc-e2e-audio=${wav}`], { stdio: "ignore" });
 const checks = [];
 const check = (name, ok, detail = "") => { checks.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`); };
 let s;

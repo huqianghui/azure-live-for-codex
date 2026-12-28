@@ -163,7 +163,7 @@ export function App() {
   const save = (patch: Partial<Settings>) => void api.saveSettings(patch).then((n) => n && setS(n));
   const tasks = new Map<string, TaskView>([...s.history, ...(s.task ? [s.task] : [])].map((t) => [t.id, t]));
   const currentThread = threads.find((t) => t.id === s.codex.threadId);
-  const title = (currentThread?.name ?? (s.codex.threadId ? tr("Codex 线程", "Codex thread") : tr("新线程", "New thread"))).replace(/^Azure Live：/, "");
+  const title = (currentThread?.name ?? (s.codex.threadId ? tr("Codex 线程", "Codex thread") : tr("新线程", "New thread"))).replace(/^Azure Live(：|: )/, "");
 
   async function startCall(modelName = s!.settings.liveModel, withVideo = true) {
     setToast(null);
@@ -240,7 +240,7 @@ export function App() {
                   disabled={taskActive}
                   onClick={() => void api.resumeThread(t.id).then((r) => !r.ok && setToast(r.error ?? tr("恢复失败", "Could not resume")))}
                 >
-                  <span className="ellipsis">{(t.name ?? t.id.slice(0, 8)).replace(/^Azure Live：/, "")}</span>
+                  <span className="ellipsis">{(t.name ?? t.id.slice(0, 8)).replace(/^Azure Live(：|: )/, "")}</span>
                   {t.id === s.codex.threadId && taskActive && <span className="spinner" />}
                 </button>
               ))}

@@ -14,13 +14,15 @@ import readline from "node:readline";
 
 export const TEST_CWD = /^\/(private\/)?tmp\//;
 export const APP_PREFIX = "Azure Live：";
+/** The English app names its threads "Azure Live: …". */
+export const APP_PREFIX_EN = "Azure Live: ";
 
 /** The Skydive warm-up turn's text (src/main/skydive/controller.ts WARMUP): older versions kept these threads. */
 export const WARMUP_PREFIX = "初始化：用 node_repl 的 js 工具";
 
 export function isTestThread(t) {
   const name = String(t.name ?? "");
-  return Boolean(name.startsWith(APP_PREFIX) || name.startsWith(WARMUP_PREFIX) || (t.cwd && TEST_CWD.test(String(t.cwd))));
+  return Boolean(name.startsWith(APP_PREFIX) || name.startsWith(APP_PREFIX_EN) || name.startsWith(WARMUP_PREFIX) || (t.cwd && TEST_CWD.test(String(t.cwd))));
 }
 
 export class CodexRpc {

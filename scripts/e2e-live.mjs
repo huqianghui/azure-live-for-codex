@@ -73,7 +73,7 @@ for (let i = 0; i < 40; i++) {
 // E2E_DEMO=1 adds --alc-demo (resource name hidden) — used for README screenshots.
 const openEnv = process.env.E2E_CODEX_HOME ? ["--env", `CODEX_HOME=${process.env.E2E_CODEX_HOME}`] : [];
 const demoArg = process.env.E2E_DEMO === "1" ? ["--alc-demo"] : [];
-spawn("open", ["-n", ...openEnv, app, "--args", ...demoArg, `--remote-debugging-port=${PORT}`, "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--alc-e2e-audio=${wav}`], { stdio: "ignore" });
+spawn("open", ["-n", ...openEnv, app, "--args", ...demoArg, `--remote-debugging-port=${PORT}`, "--alc-lang=zh", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--alc-e2e-audio=${wav}`], { stdio: "ignore" });
 const checks = [];
 const check = (name, ok, detail = "") => { checks.push({ name, ok, detail }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`); };
 let s;
