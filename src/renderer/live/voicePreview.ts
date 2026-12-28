@@ -1,6 +1,7 @@
 // 试听: a short audio-only GPT-Live session in the chosen voice that greets once, then closes.
 // Separate from the main call; the microphone carries silence (input audio drives the timeline).
 import type { RendererApi } from "../../shared/types";
+import { tr } from "../../shared/i18n";
 
 export interface PreviewResult {
   ok: boolean;
@@ -105,7 +106,7 @@ export async function previewVoice(api: RendererApi, voice: string, opts: { maxM
     const r = await api.createPreviewSession({ sdp: pc.localDescription?.sdp ?? offer.sdp ?? "", voice });
     if (!r.ok || !r.answerSdp) {
       await cleanup();
-      return { ok: false, error: r.error ?? "创建会话失败" };
+      return { ok: false, error: r.error ?? tr("创建会话失败", "Could not create the session") };
     }
     await pc.setRemoteDescription({ type: "answer", sdp: r.answerSdp });
     if (opts.closeAfterStart) {

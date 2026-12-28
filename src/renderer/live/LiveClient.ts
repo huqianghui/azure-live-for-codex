@@ -2,6 +2,7 @@
 // main process (which holds the key). Every data-channel event is forwarded to the main process.
 import type { RendererApi, ShareKind } from "../../shared/types";
 import { VideoMixer } from "./VideoMixer";
+import { tr } from "../../shared/i18n";
 
 export interface LiveClientEvents {
   onStatus(status: "connecting" | "connected" | "closed" | "error", detail?: string): void;
@@ -65,7 +66,7 @@ export class LiveClient {
     this.withVideo = withVideo;
     this.ev.onStatus("connecting");
     if (!(await this.api.requestMediaAccess("microphone"))) {
-      const msg = "麦克风权限被拒绝。请在“系统设置 → 隐私与安全性 → 麦克风”里允许 Azure Live for Codex。";
+      const msg = tr("麦克风权限被拒绝。请在“系统设置 → 隐私与安全性 → 麦克风”里允许 Azure Live for Codex。", "Microphone access was denied. Allow Azure Live for Codex in System Settings → Privacy & Security → Microphone.");
       this.ev.onStatus("error", msg);
       return { ok: false, error: msg };
     }
@@ -75,7 +76,7 @@ export class LiveClient {
       this.audioEl.muted = Boolean(e2e);
       this.mic = e2e ? await wavAsMicrophone(e2e) : await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (e) {
-      const msg = `无法打开麦克风：${(e as Error).message}`;
+      const msg = tr(`无法打开麦克风：${(e as Error).message}`, `Could not open the microphone: ${(e as Error).message}`);
       this.ev.onStatus("error", msg);
       return { ok: false, error: msg };
     }
@@ -170,15 +171,15 @@ export class LiveClient {
   async shareCamera(): Promise<void> {
     if (!this.requireVideo()) return;
     if (!(await this.api.requestMediaAccess("camera"))) {
-      this.ev.onError("摄像头权限被拒绝。请在“系统设置 → 隐私与安全性 → 摄像头”里允许本应用。可以继续语音对话。");
+      this.ev.onError(tr("摄像头权限被拒绝。请在“系统设置 → 隐私与安全性 → 摄像头”里允许本应用。可以继续语音对话。", "Camera access was denied. Allow this app in System Settings → Privacy & Security → Camera. The voice conversation can go on."));
       return;
     }
     try {
       const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15 } }, audio: false });
       const track = s.getVideoTracks()[0]!;
-      await this.useVideo(track, "camera", track.label || "摄像头");
+      await this.useVideo(track, "camera", track.label || tr("摄像头", "Camera"));
     } catch (e) {
-      this.ev.onError(`无法打开摄像头：${(e as Error).message}`);
+      this.ev.onError(tr(`无法打开摄像头：${(e as Error).message}`, `Could not open the camera: ${(e as Error).message}`));
     }
   }
 
@@ -192,10 +193,10 @@ export class LiveClient {
       // With the system picker the user may pick a window or a display; report what was chosen.
       const surface = (track.getSettings() as { displaySurface?: string }).displaySurface;
       const actualKind = surface === "monitor" ? "screen" : surface === "window" ? "window" : kind;
-      const actualLabel = sourceId === "system" ? (track.label && !/^(screen|window):/.test(track.label) ? track.label : actualKind === "window" ? "所选窗口" : "整个桌面") : label;
+      const actualLabel = sourceId === "system" ? (track.label && !/^(screen|window):/.test(track.label) ? track.label : actualKind === "window" ? tr("所选窗口", "Selected window") : tr("整个桌面", "Whole desktop")) : label;
       await this.useVideo(track, actualKind, actualLabel);
     } catch (e) {
-      this.ev.onError(`无法共享${kind === "window" ? "窗口" : "桌面"}：${(e as Error).message}。如果是首次使用，请在“系统设置 → 隐私与安全性 → 屏幕与系统录音”里允许本应用并重启。`);
+      this.ev.onError(tr(`无法共享${kind === "window" ? "窗口" : "桌面"}：${(e as Error).message}。如果是首次使用，请在“系统设置 → 隐私与安全性 → 屏幕与系统录音”里允许本应用并重启。`, `Could not share the ${kind === "window" ? "window" : "desktop"}: ${(e as Error).message}. On first use, allow this app in System Settings → Privacy & Security → Screen & System Audio Recording and restart it.`));
     }
   }
 
@@ -212,11 +213,11 @@ export class LiveClient {
   private requireVideo(): boolean {
     // A sender can take a track as soon as the session exists; the data channel may still be opening.
     if (!this.pc || !this.sessionId) {
-      this.ev.onError("请先开始通话，再共享画面。");
+      this.ev.onError(tr("请先开始通话，再共享画面。", "Start a call before sharing the screen."));
       return false;
     }
     if (!this.videoSender) {
-      this.ev.onError("当前是纯语音会话，不能共享画面。结束后用支持视频的模型重新开始。");
+      this.ev.onError(tr("当前是纯语音会话，不能共享画面。结束后用支持视频的模型重新开始。", "This is a voice-only session and can't share the screen. End it and start again with a model that supports video."));
       return false;
     }
     return true;
@@ -229,10 +230,10 @@ export class LiveClient {
       this.mixer = new VideoMixer();
       this.mixer.onBlackChange = (black) => {
         if (black) {
-          this.ev.onError("共享的画面是黑的：系统没有给出这个窗口的内容。请确认所选窗口在屏幕上可见（开着台前调度时要把它放到当前舞台），或改为共享整个桌面。");
-          this.sendLocal({ type: "session.instructions.append", delegation_id: null, content: "当前共享的画面是全黑的，你看不到任何内容。用户问到画面时，如实说画面是黑的、看不到，不要猜测。不要播报这个变化。" });
+          this.ev.onError(tr("共享的画面是黑的：系统没有给出这个窗口的内容。请确认所选窗口在屏幕上可见（开着台前调度时要把它放到当前舞台），或改为共享整个桌面。", "The shared picture is black: the system gave no content for this window. Make sure the window is visible on screen (with Stage Manager, put it on the current stage), or share the whole desktop."));
+          this.sendLocal({ type: "session.instructions.append", delegation_id: null, content: tr("当前共享的画面是全黑的，你看不到任何内容。用户问到画面时，如实说画面是黑的、看不到，不要猜测。不要播报这个变化。", "The shared picture is completely black; you can't see anything. If the user asks about the screen, say plainly that it is black and you can't see it; don't guess. Don't announce this change.") });
         } else {
-          this.sendLocal({ type: "session.instructions.append", delegation_id: null, content: "共享画面已恢复，可以根据新画面回答。不要播报这个变化。" });
+          this.sendLocal({ type: "session.instructions.append", delegation_id: null, content: tr("共享画面已恢复，可以根据新画面回答。不要播报这个变化。", "The shared picture is back; you can answer from it again. Don't announce this change.") });
         }
       };
     }
@@ -326,7 +327,7 @@ export class LiveClient {
 
   /** Stop the assistant's current speech without touching background work. */
   interruptSpeech(): void {
-    this.sendLocal({ type: "session.instructions.append", delegation_id: null, content: "用户刚刚打断了你。立即停止当前的播报，不要重复刚才的话，安静等待用户继续。后台任务不受影响。" });
+    this.sendLocal({ type: "session.instructions.append", delegation_id: null, content: tr("用户刚刚打断了你。立即停止当前的播报，不要重复刚才的话，安静等待用户继续。后台任务不受影响。", "The user just interrupted you. Stop speaking now, don't repeat what you said, and wait quietly for the user. Background tasks are not affected.") });
     const wasMuted = this.audioEl.muted;
     this.audioEl.muted = true;
     setTimeout(() => (this.audioEl.muted = wasMuted), 1200);
