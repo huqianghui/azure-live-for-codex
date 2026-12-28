@@ -77,6 +77,37 @@ describe("DelegationBridge", () => {
     expect(h.turns).toHaveLength(1);
   });
 
+  it("words GPT-Live already answered are not part of a later request (2026-12-28: small talk went to Codex)", async () => {
+    const h = harness();
+    const live = (text: string) => h.ev("s1", { type: "session.output_transcript.delta", delta: text, start_ms: 0, end_ms: 0 });
+    h.ev("s1", started("s1"));
+    h.user("s1", "Can you hear me");
+    live("Yep, I can hear you.");
+    h.user("s1", "Sorry, I cannot hear you now");
+    live("Okay, trying again.");
+    h.user("s1", "What's progress");
+    h.ev("s1", delegation("d1"));
+    await h.flush();
+    expect(h.turns).toHaveLength(1);
+    expect(h.turns[0]!.text).toContain("> What's progress");
+    expect(h.turns[0]!.text).not.toContain("> Can you hear me");
+  });
+
+  it("GPT-Live replying first and then delegating still hands over the turn it replied to", async () => {
+    const h = harness();
+    const live = (text: string) => h.ev("s1", { type: "session.output_transcript.delta", delta: text, start_ms: 0, end_ms: 0 });
+    h.ev("s1", started("s1"));
+    h.user("s1", "你好");
+    live("你好！");
+    h.user("s1", "帮我看看项目里的报错");
+    live("好的，我查一下。");
+    h.ev("s1", delegation("d1"));
+    await h.flush();
+    expect(h.turns).toHaveLength(1);
+    expect(h.turns[0]!.text).toContain("> 帮我看看项目里的报错");
+    expect(h.turns[0]!.text).not.toContain("> 你好");
+  });
+
   it("does not create a task for a delegation with no new user text while a task runs", async () => {
     const h = harness();
     h.ev("s1", started("s1"));

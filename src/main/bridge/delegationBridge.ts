@@ -103,6 +103,11 @@ export class DelegationBridge {
   /** Raw user transcript deltas; `consumed` marks how many have been turned into requests. */
   private userDeltas: string[] = [];
   private consumed = 0;
+  /** userDeltas[answeredFrom, answeredUpTo) is the last user turn GPT-Live answered by speaking. Words GPT-Live already
+   *  answered are not part of a later request: the whole small talk of a call ("Can you hear me … I cannot hear you …
+   *  What's progress") once went to Codex as one request, and Codex answered the small talk (2026-12-28). */
+  private answeredFrom = 0;
+  private answeredUpTo = 0;
   private lastUserDeltaAt = 0;
   private lastLiveDeltaAt = 0;
   private seenDelegations = new Set<string>();
@@ -135,6 +140,8 @@ export class DelegationBridge {
     this.sessionId = sessionId;
     this.userDeltas = [];
     this.consumed = 0;
+    this.answeredFrom = 0;
+    this.answeredUpTo = 0;
     this.seenDelegations.clear();
     this.addSystem(tr("Live 会话已连接", "Live session connected"));
     if (this.share.kind !== "none") this.sendShareContext();
@@ -193,6 +200,7 @@ export class DelegationBridge {
         break;
       case "session.output_transcript.delta":
         this.lastLiveDeltaAt = this.deps.now();
+        this.markAnswered();
         this.appendTranscript("assistant", String(ev.delta ?? ""), ev.start_ms ?? 0, ev.end_ms ?? 0);
         this.deps.onChange();
         break;
@@ -265,6 +273,26 @@ export class DelegationBridge {
       if (hasNew && now - this.lastUserDeltaAt >= this.opts.settleQuietMs) return;
       await this.deps.sleep(100);
     }
+  }
+
+  /** GPT-Live is speaking: the user's words before this were answered by it (unless a delegation is still reading them;
+   *  its spoken acknowledgement is not an answer). */
+  private markAnswered(): void {
+    if (this.delegationsPending > 0) return;
+    const from = Math.max(this.consumed, this.answeredUpTo);
+    if (this.userDeltas.length <= from) return;
+    this.answeredFrom = from;
+    this.answeredUpTo = this.userDeltas.length;
+  }
+
+  /** A delegation's request: the user's words GPT-Live has not answered yet. If there are none, GPT-Live replied first
+   *  and then delegated ("I'll check that"), so the request is the turn it just replied to. */
+  private takeDelegatedText(): string {
+    const start = Math.max(this.consumed, this.answeredUpTo);
+    let text = this.userDeltas.slice(start).join("").trim();
+    if (!text && this.answeredUpTo > this.consumed) text = this.userDeltas.slice(Math.max(this.consumed, this.answeredFrom), this.answeredUpTo).join("").trim();
+    this.consumed = this.userDeltas.length;
+    return text;
   }
 
   private takeNewUserText(): string {
@@ -362,7 +390,8 @@ export class DelegationBridge {
       this.delegationsPending--;
     }
     if (sessionId !== this.sessionId) return;
-    const text = this.takeNewUserText();
+    // Skydive keeps its own routing of answered words (intercept / reclaimAnswered); it reads every new word.
+    const text = this.deps.autoRoute?.() ? this.takeNewUserText() : this.takeDelegatedText();
     const active = this.task && this.isActive(this.task) ? this.task : null;
 
     if (!text) {
