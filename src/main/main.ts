@@ -32,7 +32,7 @@ import { skillFor } from "./skydive/appSkills";
 import { fitInside, initialBounds, minSizeFor, sameRect } from "../shared/fit";
 import { formatNotes, notesFor, notesLine, parseNotes } from "../shared/notes";
 import { maskFractions, PASSWORD_APP_BUNDLES, PASSWORD_PROCESS_NAMES, sameMasks, type MaskRect } from "../shared/masks";
-import { resolveLang, setLang } from "../shared/i18n";
+import { getLang, resolveLang, setLang, tr } from "../shared/i18n";
 import { IPC, type UiCommand, type AppState, type OverlayMark, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
 
 const DEFAULT_SETTINGS: Settings = {
@@ -185,7 +185,7 @@ const bridge = new DelegationBridge({
   startTurn: async ({ threadId, text, imagePaths, model, effort, readOnly }) => {
     if (threadId.startsWith("claude:")) {
       const bin = claudeBin();
-      if (!bin) throw new Error("没有找到 claude 命令（Claude Code）");
+      if (!bin) throw new Error(tr("没有找到 claude 命令（Claude Code）", "The claude command (Claude Code) was not found"));
       claude?.stop();
       claude = new ClaudeBackend({ bin, cwd: state.codex.threadCwd ?? state.settings.workspace ?? os.homedir(), env: childEnv, canWrite: !readOnly, log }, (m, p) => bridge.handleCodexNotification(m, p));
       const prompt = imagePaths.length ? `${text}\n（共享画面的截图：${imagePaths.join("、")}，需要时用 Read 打开看）` : text;
@@ -328,7 +328,7 @@ function reclaimAnswered(): string | null {
   if (!recent.length) return null;
   const text = recent.map((a) => a.text).join("");
   log("skydive.route.reclaimed", { text });
-  skydive.acting("Live 判断需要后台：交给后台处理");
+  skydive.acting(tr("Live 判断需要后台：交给后台处理", "Live decided it needs the background: handed over"));
   return text;
 }
 
@@ -462,17 +462,17 @@ const DIR_ZH: Record<string, string> = { up: "上", down: "下", left: "左", ri
 function describeSteps(steps: Step[]): string {
   return steps
     .map((s) =>
-      "press" in s ? `按下「${s.press}」`
-      : "type" in s ? (s.replace ? `改成“${s.type}”` : `输入“${s.type}”`)
-      : "scroll" in s ? `向${DIR_ZH[s.scroll] ?? s.scroll}滚动`
-      : "pick" in s ? `在搜索结果里选「${s.pick}」`
-      : "expect" in s ? `核对打开的是「${s.expect}」`
-      : "menu" in s ? `执行菜单「${s.menu}」`
-      : "goto" in s ? `跳到 ${s.goto}`
-      : "choose" in s ? `在「${s.in}」里选「${s.choose}」`
-      : [...(s.mods ?? []), KEY_ZH[s.key] ?? s.key].join("+"),
+      "press" in s ? tr(`按下「${s.press}」`, `press "${s.press}"`)
+      : "type" in s ? (s.replace ? tr(`改成“${s.type}”`, `change it to "${s.type}"`) : tr(`输入“${s.type}”`, `type "${s.type}"`))
+      : "scroll" in s ? tr(`向${DIR_ZH[s.scroll] ?? s.scroll}滚动`, `scroll ${s.scroll}`)
+      : "pick" in s ? tr(`在搜索结果里选「${s.pick}」`, `pick "${s.pick}" in the results`)
+      : "expect" in s ? tr(`核对打开的是「${s.expect}」`, `check that "${s.expect}" is open`)
+      : "menu" in s ? tr(`执行菜单「${s.menu}」`, `run the menu command "${s.menu}"`)
+      : "goto" in s ? tr(`跳到 ${s.goto}`, `go to ${s.goto}`)
+      : "choose" in s ? tr(`在「${s.in}」里选「${s.choose}」`, `choose "${s.choose}" in "${s.in}"`)
+      : [...(s.mods ?? []), getLang() === "en" ? s.key : (KEY_ZH[s.key] ?? s.key)].join("+"),
     )
-    .join("、");
+    .join(tr("、", ", "));
 }
 
 // ---- S4: steps that cannot be undone wait for the user's yes ------------------------------------
@@ -490,15 +490,15 @@ type Pending =
   | { kind: "planner"; text: string; timer: NodeJS.Timeout; resolve: (yes: boolean) => void };
 let pendingConfirm: Pending | null = null;
 
-const SOURCE_ZH: Record<string, string> = { capsule: "胶囊按钮", voice: "语音", text: "文字", countdown: "倒计时结束" };
+const sourceText = (k: string): string => ({ capsule: tr("胶囊按钮", "capsule button"), voice: tr("语音", "voice"), text: tr("文字", "typed"), countdown: tr("倒计时结束", "countdown ended") } as Record<string, string>)[k] ?? k;
 /** How a confirmation ended, as one line for the conversation. */
 function confirmOutcome(why: string, what: string): string {
   const m = /^(yes|no) \((.+)\)$/.exec(why);
-  if (m) return `${m[1] === "yes" ? "已确认" : "已取消"}（${SOURCE_ZH[m[2]!] ?? m[2]}）：${what}`;
-  if (why === "timeout") return `没等到确认，30 秒后自动取消：${what}`;
-  if (why === "new request" || why === "replaced") return `被新的请求替换，没有执行：${what}`;
-  if (why === "emergency stop") return `已紧急停止，没有执行：${what}`;
-  return `已结束（${why}）：${what}`;
+  if (m) return tr(`${m[1] === "yes" ? "已确认" : "已取消"}（${sourceText(m[2]!)}）：${what}`, `${m[1] === "yes" ? "Confirmed" : "Cancelled"} (${sourceText(m[2]!)}): ${what}`);
+  if (why === "timeout") return tr(`没等到确认，30 秒后自动取消：${what}`, `No confirmation; cancelled after 30 s: ${what}`);
+  if (why === "new request" || why === "replaced") return tr(`被新的请求替换，没有执行：${what}`, `Replaced by a new request, not run: ${what}`);
+  if (why === "emergency stop") return tr(`已紧急停止，没有执行：${what}`, `Emergency stop, not run: ${what}`);
+  return tr(`已结束（${why}）：${what}`, `Ended (${why}): ${what}`);
 }
 
 /** The confirmation that ended last (cancelled, timed out, replaced), for a yes / no that comes after it. */
@@ -519,21 +519,21 @@ function clearConfirm(why?: string): void {
 
 function askConfirm(steps: Step[], list: AxList, text: string, reasons: string[]): void {
   clearConfirm("replaced");
-  const desc = `在「${list.app}」里${describeSteps(steps)}`;
+  const desc = tr(`在「${list.app}」里${describeSteps(steps)}`, `in "${list.app}": ${describeSteps(steps)}`);
   // Sending only: run after 3 s unless the user says 取消. Everything else waits for a yes (30 s → cancelled).
   const auto = countdownOnly(reasons);
   const ms = auto ? SEND_COUNTDOWN_MS : CONFIRM_MS;
   const timer = setTimeout(() => {
     if (auto) { void answerConfirm(true, "countdown"); return; }
     clearConfirm("timeout");
-    skydive.acting("没有等到确认，已取消");
+    skydive.acting(tr("没有等到确认，已取消", "No confirmation; cancelled"));
     skydive.settle();
   }, ms);
   pendingConfirm = { kind: "steps", steps, list, text, timer };
   axBusy = true; // keep the list the steps refer to
   log("skydive.confirm.ask", { reasons, steps: redactSteps(steps), app: list.app, auto });
   skydive.setConfirm({ text: desc, expiresAt: Date.now() + ms, auto });
-  skydive.acting(auto ? `3 秒后执行：${desc}（说“取消”就停）` : `等你确认：${desc}`);
+  skydive.acting(auto ? tr(`3 秒后执行：${desc}（说“取消”就停）`, `Running in 3 s: ${desc} (say "cancel" to stop)`) : tr(`等你确认：${desc}`, `Waiting for you to confirm: ${desc}`));
   bridge.instruct(auto
     ? `应用将在 3 秒后执行：${desc}。用一句很短的话告诉用户马上要做，说“取消”可以停下。不要播报这条说明。`
     : `这一步做了就撤不回：${desc}。用一句话问用户要不要执行（说“确认”就执行，说“取消”就放弃），用户确认前不要说已经完成。不要播报这条说明。`);
@@ -546,18 +546,18 @@ async function answerConfirm(yes: boolean, source: string): Promise<boolean | st
   clearConfirm(yes ? `yes (${source})` : `no (${source})`);
   if (p.kind === "planner") {
     p.resolve(yes);
-    if (yes) skydive.acting("已确认，接着做");
-    else { skydive.acting("已取消，没有执行"); skydive.settle(); }
+    if (yes) skydive.acting(tr("已确认，接着做", "Confirmed, carrying on"));
+    else { skydive.acting(tr("已取消，没有执行", "Cancelled, nothing done")); skydive.settle(); }
     return true;
   }
   if (!yes) {
-    skydive.acting("已取消");
+    skydive.acting(tr("已取消", "Cancelled"));
     skydive.settle();
     bridge.instruct("用户取消了这一步，没有执行。用一句很短的话确认已取消。不要播报这条说明。");
     return true;
   }
   if (p.kind === "codex") {
-    skydive.acting("已确认，交给后台执行");
+    skydive.acting(tr("已确认，交给后台执行", "Confirmed, handed to the background"));
     const text = confirmedRequest(p.request);
     // Capsule button: start the task here. Spoken: hand the text back to the bridge (it starts the task).
     if (source === "capsule") { void bridge.runTask(text); return true; }
@@ -571,11 +571,11 @@ async function answerConfirm(yes: boolean, source: string): Promise<boolean | st
 /** Ask once before Codex does something that cannot be undone, or when Codex itself stopped to ask. */
 function askConfirmCodex(request: string, shown: string, reasons: string[]): void {
   clearConfirm("replaced");
-  const timer = setTimeout(() => { clearConfirm("timeout"); skydive.acting("没有等到确认，已取消"); skydive.settle(); }, CONFIRM_MS);
+  const timer = setTimeout(() => { clearConfirm("timeout"); skydive.acting(tr("没有等到确认，已取消", "No confirmation; cancelled")); skydive.settle(); }, CONFIRM_MS);
   pendingConfirm = { kind: "codex", request, text: shown, timer };
   log("skydive.confirm.ask", { reasons, codex: true });
   skydive.setConfirm({ text: shown, expiresAt: Date.now() + CONFIRM_MS });
-  skydive.acting(`等你确认：${shown}`);
+  skydive.acting(tr(`等你确认：${shown}`, `Waiting for you to confirm: ${shown}`));
   bridge.instruct(`这一步做了就撤不回：${shown}。用一句话问用户要不要执行（说“确认”就执行，说“取消”就放弃），用户确认前不要说已经完成。不要播报这条说明。`);
 }
 
@@ -589,7 +589,7 @@ function handToCodex(text: string): boolean {
   if (text.includes(CONFIRMED_NOTE) || !modeRules(actMode()).acts) return false;
   const risk = assessRisk(text, []);
   if (risk.level !== "confirm") return false;
-  askConfirmCodex(text, `交给后台：${text.slice(0, 60)}`, risk.reasons);
+  askConfirmCodex(text, tr(`交给后台：${text.slice(0, 60)}`, `Hand to the background: ${text.slice(0, 60)}`), risk.reasons);
   return true;
 }
 
@@ -609,7 +609,7 @@ async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boole
   log("skydive.instant", { kind: inst.kind, label: inst.label, mode });
   if (inst.kind === "open") {
     if (!rules.acts) {
-      skydive.acting(`${rules.label}：会${inst.label}`);
+      skydive.acting(tr(`${rules.label}：会${inst.label}`, `${rules.label}: would ${inst.label}`));
       bridge.instruct(`${rules.label}模式：应用没有执行。用一句很短的话告诉用户，如果执行会${inst.label}。不要播报这条说明。`);
       return true;
     }
@@ -623,7 +623,7 @@ async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boole
     log("skydive.instant.open", { ok: r.ok, app: r.app, error: r.error, front: activate, ms: Date.now() - t0 });
     if (!r.ok) return null; // no app by that name ("打开蓝牙设置", "打开帮助中心"): silent acting / Codex as usual
     if (!activate) bgTarget = { pid: Number(r.pid), app: String(r.app), frontWas };
-    skydive.acting(`已打开「${r.app}」${activate ? "" : "（在后台）"}`);
+    skydive.acting(tr(`已打开「${r.app}」${activate ? "" : "（在后台）"}`, `Opened "${r.app}"${activate ? "" : " (in the background)"}`));
     bridge.instruct(`应用已经打开了「${r.app}」${activate ? "" : "，放在后台，没有切到前台；接下来的操作都在它里面做，直到用户切换应用"}。只用一句很短的话确认。不要播报这条说明。`);
     void refreshAxList(true);
     return true;
@@ -637,17 +637,17 @@ async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boole
 /** The helper's error, in the words a person would use. */
 function plainError(e: string | undefined): string {
   const s = String(e ?? "");
-  if (/element changed/.test(s)) return "界面在操作前变了";
-  if (/unknown element|no menu command/.test(s)) return "要按的东西在界面上找不到";
-  if (/no focused element/.test(s)) return "没找到可以输入的地方";
-  if (/did not come to the front/.test(s)) return "应用没能切到前台";
-  if (/not on screen/.test(s)) return "要点的东西不在屏幕上";
-  if (/covers it/.test(s)) return "要点的地方被别的窗口挡住了";
-  if (/no suggestion/.test(s)) return "搜索结果里没有这个人";
-  if (/opened something else/.test(s)) return "打开的不是你要的那个";
-  if (/disabled/.test(s)) return "这个菜单命令现在不能用";
-  if (/box does not show/.test(s)) return "字没有输进去";
-  return "这一步没做成";
+  if (/element changed/.test(s)) return tr("界面在操作前变了", "The screen changed before the action");
+  if (/unknown element|no menu command/.test(s)) return tr("要按的东西在界面上找不到", "What it should press is not on the screen");
+  if (/no focused element/.test(s)) return tr("没找到可以输入的地方", "Found nowhere to type");
+  if (/did not come to the front/.test(s)) return tr("应用没能切到前台", "The app did not come to the front");
+  if (/not on screen/.test(s)) return tr("要点的东西不在屏幕上", "What it should click is not on screen");
+  if (/covers it/.test(s)) return tr("要点的地方被别的窗口挡住了", "Another window covers the spot");
+  if (/no suggestion/.test(s)) return tr("搜索结果里没有这个人", "That person is not in the results");
+  if (/opened something else/.test(s)) return tr("打开的不是你要的那个", "Something else opened");
+  if (/disabled/.test(s)) return tr("这个菜单命令现在不能用", "That menu command is unavailable now");
+  if (/box does not show/.test(s)) return tr("字没有输进去", "The text did not go in");
+  return tr("这一步没做成", "This step did not work");
 }
 
 /** Do (or, in dry run / guide, only show) checked steps. true = handled here, false = hand to Codex.
@@ -660,10 +660,10 @@ async function performSteps(steps: Step[], list: AxList, t0: number, opts: { req
     log("skydive.act.preview", { mode, steps: redactSteps(steps), app: list.app });
     if (mode === "guide") {
       showGuide(steps, list);
-      skydive.acting(`引导：${desc}`);
+      skydive.acting(tr(`引导：${desc}`, `Guide: ${desc}`));
       bridge.instruct(`引导模式：应用不会替用户操作。用一两句话告诉用户在「${list.app}」里怎么做：${desc}；屏幕上已经标出了要点的位置。不要播报这条说明。`);
     } else {
-      skydive.acting(`演练：会${desc}`);
+      skydive.acting(tr(`演练：会${desc}`, `Rehearsal: would ${desc}`));
       bridge.instruct(`演练模式：应用没有执行任何操作。用一句很短的话告诉用户，如果执行，会在「${list.app}」里${desc}。不要播报这条说明。`);
     }
     return true;
@@ -674,49 +674,49 @@ async function performSteps(steps: Step[], list: AxList, t0: number, opts: { req
   log("skydive.timing", { path: opts.path ?? "click", mode, routeMs: tAct - t0, actMs: x.actMs ?? null, verifyMs: x.verifyMs ?? null, totalMs: Date.now() - t0, sinceLastWordMs: Date.now() - lastWordAt, ok: Boolean(x.ok) });
   log("skydive.act", { mode, steps: redactSteps(steps), ok: x.ok, done: x.done, changed: x.changed, error: x.error, refused: x.refused, totalMs: Date.now() - t0, sinceLastWordMs: Date.now() - lastWordAt });
   if (x.refused === "secure") {
-    skydive.acting("不往密码框里输入");
+    skydive.acting(tr("不往密码框里输入", "Not typing into a password field"));
     bridge.instruct("焦点在密码框里。应用不替用户输入密码，请用户自己输入。用一句话告诉用户。不要播报这条说明。");
     return true;
   }
   if (x.refused === "stopped" || x.refused === "user") {
-    const why = x.refused === "user" ? "你动了鼠标或键盘，已停下" : "已停止";
-    skydive.acting(`${why}（做完 ${x.done ?? 0} 步）`);
+    const why = x.refused === "user" ? tr("你动了鼠标或键盘，已停下", "You moved the mouse or keyboard; stopped") : tr("已停止", "Stopped");
+    skydive.acting(tr(`${why}（做完 ${x.done ?? 0} 步）`, `${why} (${x.done ?? 0} step(s) done)`));
     bridge.instruct(`${why}，应用只做完了前 ${x.done ?? 0} 步，剩下的没有执行。用一句很短的话告诉用户。不要播报这条说明。`);
     return true;
   }
   if (x.refused === "wrong-target") {
     // A chat / contact row opened something else: nothing was typed or sent (Teams 2026-12-24 opened another chat).
-    skydive.acting("打开的不是你要的那个，已停下，什么都没输入或发送");
+    skydive.acting(tr("打开的不是你要的那个，已停下，什么都没输入或发送", "Something else opened; stopped, nothing typed or sent"));
     bridge.instruct(`应用点了你要的联系人或聊天，但打开的不是它，所以停下了，没有输入也没有发送任何东西。如实告诉用户，请用户确认要找的是谁。不要播报这条说明。`);
     return true;
   }
   if (x.refused === "front") {
-    skydive.acting(`「${list.app}」没能切到前台，没有输入`);
+    skydive.acting(tr(`「${list.app}」没能切到前台，没有输入`, `"${list.app}" did not come to the front; nothing typed`));
     bridge.instruct(`「${list.app}」这类应用要在前台才能输入，但应用没能把它切到前台，所以没有输入也没有发送。如实告诉用户，请用户点一下「${list.app}」再说一遍。不要播报这条说明。`);
     return true;
   }
   if (x.refused === "changed") {
-    skydive.acting("界面在操作前变了，没有执行");
+    skydive.acting(tr("界面在操作前变了，没有执行", "The screen changed before the action; not run"));
     bridge.instruct("界面在操作前变了，应用没有执行。用一句话请用户再说一遍。不要播报这条说明。");
     return true;
   }
   if (!x.ok) {
-    skydive.acting(`${plainError(x.error)}，交给后台处理`);
+    skydive.acting(tr(`${plainError(x.error)}，交给后台处理`, `${plainError(x.error)}; handed to the background`));
     return false;
   }
   if (x.changed === false && opts.requireChange !== false && opts.path === "confirmed") {
     // The user confirmed this exact action and it had no effect: say so, do not quietly retry it through Codex
     // (Teams 2026-12-24: Send "succeeded" without sending, then Codex tried again on its own).
-    skydive.acting(`执行了，但「${list.app}」没有反应：${desc}没有生效`);
+    skydive.acting(tr(`执行了，但「${list.app}」没有反应：${desc}没有生效`, `Done, but "${list.app}" did not react: ${desc} had no effect`));
     bridge.instruct(`应用按你确认的步骤做了，但「${list.app}」界面没有任何变化，所以这一步很可能没有生效（比如消息没有发出去）。如实告诉用户没有成功，问用户要不要换一种方式再试。不要说已经完成。不要播报这条说明。`);
     return true;
   }
   if (x.changed === false && opts.requireChange !== false) {
     // Every step "succeeded" but the window looks exactly the same: do not claim it was done.
-    skydive.acting("操作执行了，但界面没有变化，交给后台处理");
+    skydive.acting(tr("操作执行了，但界面没有变化，交给后台处理", "Done, but the screen did not change; handed to the background"));
     return false;
   }
-  skydive.acting(`静默操作：${desc}`);
+  skydive.acting(tr(`静默操作：${desc}`, `Silently: ${desc}`));
   bridge.instruct(`应用已经替用户完成了：${desc}（在「${list.app}」里）。只用一句很短的话确认，不要复述步骤，不要说坐标。不要播报这条说明。`);
   return true;
 }
@@ -814,7 +814,7 @@ const plannerStream = () => azureStream(codexCfg!.baseUrl!, apiKey!, () => state
 function plannerConfirm(what: string, why: string): Promise<boolean> {
   return new Promise((resolve) => {
     clearConfirm("replaced");
-    const timer = setTimeout(() => { clearConfirm("timeout"); skydive.acting("没有等到确认，已取消"); }, CONFIRM_MS);
+    const timer = setTimeout(() => { clearConfirm("timeout"); skydive.acting(tr("没有等到确认，已取消", "No confirmation; cancelled")); }, CONFIRM_MS);
     pendingConfirm = { kind: "planner", text: what, timer, resolve };
     log("skydive.confirm.ask", { reasons: [why], planner: true });
     skydive.setConfirm({ text: what, expiresAt: Date.now() + CONFIRM_MS });
@@ -935,7 +935,7 @@ function plannerDeps(): PlannerDeps {
 async function plannerAct(text: string): Promise<boolean | string> {
   plannerStop = false;
   plannerRunning = true;
-  skydive.acting(`在做：${text.slice(0, 40)}`);
+  skydive.acting(tr(`在做：${text.slice(0, 40)}`, `Working: ${text.slice(0, 40)}`));
   try {
     // An overall cap on top of the planner's own limits: nothing may keep a request (and those after it) waiting.
     let capTimer: NodeJS.Timeout | null = null;
@@ -943,20 +943,20 @@ async function plannerAct(text: string): Promise<boolean | string> {
     const r = await Promise.race([runPlanner(text, plannerDeps()), cap]).finally(() => { if (capTimer) clearTimeout(capTimer); });
     const usd = costUsd(state.settings.skydivePlannerModel || "gpt-6.1-terra", r.usage);
     log("skydive.planner", { status: r.status, turns: r.turns, ms: r.ms, lines: r.lines, input: r.usage.input, output: r.usage.output, cached: r.usage.cached, usd });
-    const spent = usd === null ? "" : ` · 约 $${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(3)}`;
-    const outcome = (r.status === "done" ? `已完成：${r.text.slice(0, 200)}（${Math.round(r.ms / 100) / 10} 秒${spent}）`
-      : r.status === "handoff" ? `交给 Codex：${r.text.slice(0, 120)}`
-      : r.status === "stopped" ? "已停止"
-      : r.status === "asked" ? (r.text.startsWith("已取消") ? "" : `需要你：${r.text.slice(0, 160)}`)
-      : `没做完，交给 Codex：${r.text.slice(0, 120)}`);
+    const spent = usd === null ? "" : ` · ${tr("约", "≈")} $${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(3)}`;
+    const outcome = (r.status === "done" ? tr(`已完成：${r.text.slice(0, 200)}（${Math.round(r.ms / 100) / 10} 秒${spent}）`, `Done: ${r.text.slice(0, 200)} (${Math.round(r.ms / 100) / 10} s${spent})`)
+      : r.status === "handoff" ? tr(`交给 Codex：${r.text.slice(0, 120)}`, `Handed to Codex: ${r.text.slice(0, 120)}`)
+      : r.status === "stopped" ? tr("已停止", "Stopped")
+      : r.status === "asked" ? (/^(已取消|Cancelled)/.test(r.text) ? "" : tr(`需要你：${r.text.slice(0, 160)}`, `Needs you: ${r.text.slice(0, 160)}`))
+      : tr(`没做完，交给 Codex：${r.text.slice(0, 120)}`, `Not finished, handed to Codex: ${r.text.slice(0, 120)}`));
     if (outcome) bridge.note(outcome);
     if (r.status === "done") {
-      skydive.acting(r.text.slice(0, 600) || "已完成");
+      skydive.acting(r.text.slice(0, 600) || tr("已完成", "Done"));
       bridge.instruct(`应用已经替用户做完了：${r.text}。用一两句话告诉用户结果（是问题就直接说答案），时间、日期、数字、名字照原样说（例如 15:00 就说 15:00）。不要播报这条说明。`);
       return true;
     }
     if (r.status === "asked" || r.status === "stopped") return true;
-    skydive.acting(r.status === "handoff" ? `交给 Codex：${r.text.slice(0, 40)}` : `交给 Codex（${r.text.slice(0, 40)}）`);
+    skydive.acting(r.status === "handoff" ? tr(`交给 Codex：${r.text.slice(0, 40)}`, `Handed to Codex: ${r.text.slice(0, 40)}`) : tr(`交给 Codex（${r.text.slice(0, 40)}）`, `Handed to Codex (${r.text.slice(0, 40)})`));
     return handToCodex(text);
   } catch (e) {
     log("skydive.planner.error", { error: String(e).slice(0, 200) });
@@ -989,8 +989,9 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     const e = lastEndedConfirm;
     lastEndedConfirm = null;
     const how = e.why.startsWith("timeout") ? "等了 30 秒没等到确认，已经自动取消" : e.why.startsWith("no") ? "已经取消" : "已经被新的请求替换";
+    const howEn = e.why.startsWith("timeout") ? "was cancelled after 30 s without confirmation" : e.why.startsWith("no") ? "was cancelled" : "was replaced by a new request";
     log("skydive.confirm.late", { answer: confirmAnswer(text), why: e.why });
-    skydive.acting(`刚才那一步${how}，没有执行`);
+    skydive.acting(tr(`刚才那一步${how}，没有执行`, `That step ${howEn} and was not run`));
     bridge.instructWithData(TYPED_LABEL, text, `用户刚回答了一句话，内容在上一条补充信息里。刚才要确认的那一步（${e.text}）${how}，没有执行。用一句话告诉用户这一点，并说要做的话请再说一遍请求；`);
     return true;
   }
@@ -999,7 +1000,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
   const wantVisible = /我看着|一步步|一步一步|演示给我看|做给我看/.test(text);
   if (wantBackend && hop === 0) {
     log("skydive.route.forced", { to: "backend" });
-    skydive.acting("按你说的交给后台做");
+    skydive.acting(tr("按你说的交给后台做", "Handed to the background, as you asked"));
     return handToCodex(text);
   }
   if (wantsPassword(text)) {
@@ -1008,8 +1009,8 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     // user types the password and presses Log in themselves.
     log("skydive.act.refused", { risk: ["密码"], before: "routing" });
     const canAsk = skydive.state.active && state.settings.skydivePlanner && modeRules(actMode()).acts;
-    if (!canAsk || !(await plannerConfirm("登录要用到密码：我只填用户名，密码请你自己输入", "credentials"))) {
-      skydive.acting("没有登录：应用不替你输入密码");
+    if (!canAsk || !(await plannerConfirm(tr("登录要用到密码：我只填用户名，密码请你自己输入", "Logging in needs a password: I fill in only the user name; please type the password yourself"), "credentials"))) {
+      skydive.acting(tr("没有登录：应用不替你输入密码", "Not logged in: the app never types your password"));
       bridge.instruct("用户要应用用密码登录。应用从不替用户输入密码或凭据，这次没有登录。用一句话告诉用户，请用户自己输入密码。不要播报这条说明。");
       return true;
     }
@@ -1022,7 +1023,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
   }
   if (input === "text") {
     // Feedback at once (freefall's first clock): the request is being worked on, before anything is read.
-    if (hop === 0 && skydive.state.active) skydive.acting(`在做：${text.slice(0, 40)}`);
+    if (hop === 0 && skydive.state.active) skydive.acting(tr(`在做：${text.slice(0, 40)}`, `Working: ${text.slice(0, 40)}`));
     // A typed request: nothing was prepared while speaking; read the list now so it is current.
     lastWordAt = Date.now(); // the log's "since" then counts from the request
     prepared?.session.close();
@@ -1051,12 +1052,12 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
       if (confirmAnswer(text) === "no" || /^(停|停下|停止|别做了|stop)/i.test(text.trim())) {
         plannerStop = true; plannerQueue.length = 0;
         executor.post({ op: "stopnow" });
-        bridge.note("已停止，排队的请求也已取消");
+        bridge.note(tr("已停止，排队的请求也已取消", "Stopped; queued requests cancelled too"));
         return true;
       }
       plannerQueue.push(text);
       log("skydive.planner.queued", { waiting: plannerQueue.length });
-      bridge.note(`排队中（第 ${plannerQueue.length} 个）：${text.slice(0, 80)}`);
+      bridge.note(tr(`排队中（第 ${plannerQueue.length} 个）：${text.slice(0, 80)}`, `Queued (#${plannerQueue.length}): ${text.slice(0, 80)}`));
       bridge.instruct("用户又提了一个请求，已经排在当前任务后面，做完当前这个就接着做。用一句很短的话告诉用户。不要播报这条说明。");
       return true;
     }
@@ -1080,7 +1081,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     log("skydive.route", { text, input, app: list.app, elements: list.elements.length, allowed: rt.allowed, decision: d.kind, decideMs: r.ms, sinceLastWordMs: Date.now() - lastWordAt, error: r.error });
     if (d.kind === "answer" && hop > 0) {
       // Asked "anything left?" after a page / dialog / menu: nothing left — the request is done.
-      skydive.acting("已完成");
+      skydive.acting(tr("已完成", "Done"));
       bridge.instruct("应用已经替用户做完了这件事。只用一句很短的话确认。不要播报这条说明。");
       return true;
     }
@@ -1105,18 +1106,18 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
       liveCoordsArmed = true;
       clickedThisTurn = false;
       liveSaid = "";
-      skydive.acting(`请 Live 在画面上指出：${d.what}`);
+      skydive.acting(tr(`请 Live 在画面上指出：${d.what}`, `Asking Live to point it out on screen: ${d.what}`));
       bridge.instruct(`用户要点的是“${d.what}”，它不在应用拿到的元素名单里。看共享画面，用“点击 x, y”的格式说出它的位置；看不到就直说。不要播报这条说明。`);
       return true;
     }
     if (d.kind !== "click") {
       if (wantVisible && d.kind === "codex") {
-        skydive.acting("这件事没法在界面上一步步做");
+        skydive.acting(tr("这件事没法在界面上一步步做", "This can't be done step by step on screen"));
         bridge.instruct("用户想看着一步步操作，但这件事在当前界面上找不到对应的按钮或菜单。用一句话告诉用户，并问要不要交给后台去做。不要播报这条说明。");
         return true;
       }
       if (handToCodex(text)) return true;
-      skydive.acting(d.kind === "codex" ? "交给后台处理" : `交给后台处理（${d.why}）`);
+      skydive.acting(d.kind === "codex" ? tr("交给后台处理", "Handed to the background") : tr(`交给后台处理（${d.why}）`, `Handed to the background (${d.why})`));
       return false;
     }
     // Asked again after a menu command: that command has run. Many are switches (Data > AutoFilter) or add
@@ -1125,7 +1126,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
       const rest = d.steps.filter((x) => !("menu" in x && ranMenus.includes(x.menu)));
       if (rest.length < d.steps.length) log("skydive.act.dedupe", { dropped: d.steps.length - rest.length });
       if (!rest.length) {
-        skydive.acting("已完成");
+        skydive.acting(tr("已完成", "Done"));
         bridge.instruct("应用已经替用户做完了这件事。只用一句很短的话确认。不要播报这条说明。");
         return true;
       }
@@ -1158,12 +1159,12 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
       // never fall through and run them again — Data > AutoFilter ran twice and switched the filter back off, Insert
       // Sheet added two sheets, and then the request still went to Codex (2026-12-26). Ask the model about the rest.
       if (!x.ok && Number(x.done ?? 0) > 0) {
-        skydive.acting(`做了 ${x.done} 步后停下：${String(x.error ?? "")}`.slice(0, 120));
+        skydive.acting(tr(`做了 ${x.done} 步后停下：${String(x.error ?? "")}`, `Stopped after ${x.done} step(s): ${String(x.error ?? "")}`).slice(0, 120));
         bridge.instruct(`应用做完了「${describeSteps(prefix.slice(0, Number(x.done)))}」，后面一步没成功（${String(x.error ?? "原因不明")}），没有重复执行，也没有交给后台。用一句话如实告诉用户。不要播报这条说明。`);
         return true;
       }
       if (x.ok) {
-        skydive.acting(`已切到新页面：${describeSteps(prefix)}，接着做`);
+        skydive.acting(tr(`已切到新页面：${describeSteps(prefix)}，接着做`, `On a new page after ${describeSteps(prefix)}; carrying on`));
         await new Promise((r) => setTimeout(r, 700));
         await refreshAxList(true);
         return actSilently(`${text}（已经${describeSteps(prefix)}，现在界面变了；只做还没做完的步骤，比如输入内容、填写、确认；如果已经全部做完，用 not_an_action）`, "text", hop + 1, [...ranMenus, ...prefix.flatMap((x) => ("menu" in x ? [x.menu] : []))]);
@@ -1171,13 +1172,13 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     }
     if (!chk.ok) {
       log("skydive.act.refused", { unknown: chk.unknown });
-      skydive.acting(`名单里没有“${chk.unknown.join("、")}”，交给后台处理`);
+      skydive.acting(tr(`名单里没有“${chk.unknown.join("、")}”，交给后台处理`, `"${chk.unknown.join(", ")}" is not in the list; handed to the background`));
       return false;
     }
     const risk = assessRisk(text, d.steps);
     if (risk.level === "refuse") {
       log("skydive.act.refused", { risk: risk.reasons });
-      skydive.acting("应用不替你输入密码");
+      skydive.acting(tr("应用不替你输入密码", "The app never types your password"));
       bridge.instruct("用户要应用输入密码。应用从不替用户输入密码或凭据，请用户自己输入。用一句话告诉用户。不要播报这条说明。");
       return true;
     }
@@ -1215,7 +1216,7 @@ async function onLiveSpeech(delta: string): Promise<void> {
     // Dry run / guide: show the point, never click it.
     log("skydive.direct.preview", { mode: actMode(), frame: p, screen: target });
     if (actMode() === "guide") showGuidePoint(target.x, target.y, said);
-    skydive.acting(actMode() === "guide" ? `引导：在（${target.x}, ${target.y}）` : `演练：会点击（${target.x}, ${target.y}）`);
+    skydive.acting(actMode() === "guide" ? tr(`引导：在（${target.x}, ${target.y}）`, `Guide: at (${target.x}, ${target.y})`) : tr(`演练：会点击（${target.x}, ${target.y}）`, `Rehearsal: would click (${target.x}, ${target.y})`));
     bridge.instruct(`${modeRules(actMode()).label}模式：应用没有点击。不要重复坐标，用一句话告诉用户要点的位置在哪里。不要播报这条说明。`);
     return;
   }
@@ -1224,14 +1225,14 @@ async function onLiveSpeech(delta: string): Promise<void> {
   // user works in (a point on a desktop widget once opened Calendar and Photos).
   const r = await executor.send({ op: "click", x: target.x, y: target.y, avoidPid: process.pid, onlyTarget: true });
   if (r.refused) {
-    const where = r.refused === "own" ? "Azure Live 自己的窗口" : "别的应用或桌面";
+    const where = r.refused === "own" ? tr("Azure Live 自己的窗口", "Azure Live's own window") : tr("别的应用或桌面", "another app or the desktop");
     log("skydive.direct.refused", { reason: r.refused, frame: p, screen: target, said, error: r.error });
-    skydive.acting(`那个位置在${where}上，没有点击`);
+    skydive.acting(tr(`那个位置在${where}上，没有点击`, `That spot is on ${where}; not clicked`));
     bridge.instruct(`你说的位置（${p.x}, ${p.y}）落在${where}上，不在用户正在用的应用里，应用没有点击。告诉用户没找到目标，请用户说得更具体，或交给后台处理。不要播报这条说明。`);
     return;
   }
   log("skydive.direct.click", { said, frame: p, screen: target, ok: r.ok, error: r.error, ms: Date.now() - t0 });
-  skydive.acting(r.ok ? `已点击（${target.x}, ${target.y}）` : `点击失败：${r.error}`);
+  skydive.acting(r.ok ? tr(`已点击（${target.x}, ${target.y}）`, `Clicked (${target.x}, ${target.y})`) : tr(`点击失败：${r.error}`, `Click failed: ${r.error}`));
   bridge.instruct(r.ok ? `已经在屏幕上点击了你说的位置（${p.x}, ${p.y}）。不要重复坐标，等用户下一句。不要播报这条说明。` : `刚才的点击没有执行：${r.error}。告诉用户，并建议交给后台处理。`);
 }
 let skydiveWarmText = "";
@@ -1270,7 +1271,7 @@ setInterval(() => {
   const secs = Math.round((Date.now() - t.startedAt) / 1000);
   const who = String(t.threadId ?? "").startsWith("claude:") ? "Claude" : "Codex";
   const step = [...t.steps].reverse().find((x) => x.kind !== "info")?.text ?? "";
-  skydive.acting(`${who} 在做 · ${secs} 秒${step ? ` · ${step.slice(0, 40)}` : ""}`);
+  skydive.acting(tr(`${who} 在做 · ${secs} 秒`, `${who} working · ${secs} s`) + (step ? ` · ${step.slice(0, 40)}` : ""));
   if (secs >= 60 && lastNoticeTask !== t.id) {
     lastNoticeTask = t.id;
     log("skydive.backend.slow", { who, secs, request: t.request.slice(0, 60) });
@@ -1417,7 +1418,7 @@ function startTakeoverWatch(): void {
       log("skydive.takeover", { from: origin, to: p });
       origin = p;
       void bridge.cancelTask();
-      skydive.acting("你移动了鼠标，已暂停当前操作。说“继续”或给新的指令。");
+      skydive.acting(tr("你移动了鼠标，已暂停当前操作。说“继续”或给新的指令。", "You moved the mouse; the current action is paused. Say \"continue\" or give a new instruction."));
     }
   }, 150);
 }
@@ -1443,17 +1444,17 @@ function updateTray(): void {
   const sky = skydive.state;
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: sky.active ? `Skydive：${sky.message ?? sky.phase}` : "Skydive 未开启", enabled: false },
-      sky.active ? { label: `停止 Skydive（${state.settings.skydiveShortcut}）`, click: () => void stopSkydive("tray") } : { label: `开始 Skydive（${state.settings.skydiveShortcut}）`, click: () => void startSkydive() },
+      { label: sky.active ? `Skydive${tr("：", ": ")}${sky.message ?? sky.phase}` : tr("Skydive 未开启", "Skydive is off"), enabled: false },
+      sky.active ? { label: tr(`停止 Skydive（${state.settings.skydiveShortcut}）`, `Stop Skydive (${state.settings.skydiveShortcut})`), click: () => void stopSkydive("tray") } : { label: tr(`开始 Skydive（${state.settings.skydiveShortcut}）`, `Start Skydive (${state.settings.skydiveShortcut})`), click: () => void startSkydive() },
       { type: "separator" },
-      { label: "打开 Azure Live for Codex", click: () => { if (!win) createWindow(); win!.show(); win!.focus(); } },
-      { label: "退出", role: "quit" },
+      { label: tr("打开 Azure Live for Codex", "Open Azure Live for Codex"), click: () => { if (!win) createWindow(); win!.show(); win!.focus(); } },
+      { label: tr("退出", "Quit"), role: "quit" },
     ]),
   );
 }
 
 function requireCodex(): CodexAppServer {
-  if (!codex) throw new Error(state.env.problems[0] ?? "没有找到 codex 命令");
+  if (!codex) throw new Error(state.env.problems[0] ?? tr("没有找到 codex 命令", "The codex command was not found"));
   return codex;
 }
 
@@ -1506,11 +1507,11 @@ function onServerRequest(req: ServerRequest): void {
   const p: any = req.params ?? {};
   let view: ApprovalView | null = null;
   if (req.method === "item/commandExecution/requestApproval") {
-    view = { requestId: req.id, kind: "command", title: `执行命令：${shortCommand(p.command ?? "")}`, detail: [p.reason, p.cwd ? `目录：${p.cwd}` : ""].filter(Boolean).join("\n"), canAllowSession: true, risk: null, groupKey: null };
+    view = { requestId: req.id, kind: "command", title: tr(`执行命令：${shortCommand(p.command ?? "")}`, `Run a command: ${shortCommand(p.command ?? "")}`), detail: [p.reason, p.cwd ? tr(`目录：${p.cwd}`, `Folder: ${p.cwd}`) : ""].filter(Boolean).join("\n"), canAllowSession: true, risk: null, groupKey: null };
   } else if (req.method === "item/fileChange/requestApproval") {
-    view = { requestId: req.id, kind: "fileChange", title: "修改文件", detail: [p.reason, p.grantRoot ? `写入范围：${p.grantRoot}` : ""].filter(Boolean).join("\n"), canAllowSession: true, risk: null, groupKey: "fileChange" };
+    view = { requestId: req.id, kind: "fileChange", title: tr("修改文件", "Change files"), detail: [p.reason, p.grantRoot ? tr(`写入范围：${p.grantRoot}`, `Write scope: ${p.grantRoot}`) : ""].filter(Boolean).join("\n"), canAllowSession: true, risk: null, groupKey: "fileChange" };
   } else if (req.method === "item/permissions/requestApproval") {
-    view = { requestId: req.id, kind: "permissions", title: "申请额外权限", detail: [p.reason, JSON.stringify(p.permissions ?? {}).slice(0, 400)].filter(Boolean).join("\n"), canAllowSession: false, risk: null, groupKey: null };
+    view = { requestId: req.id, kind: "permissions", title: tr("申请额外权限", "Request extra permissions"), detail: [p.reason, JSON.stringify(p.permissions ?? {}).slice(0, 400)].filter(Boolean).join("\n"), canAllowSession: false, risk: null, groupKey: null };
   } else if (req.method === "mcpServer/elicitation/request") {
     const mode = String(p.mode ?? "");
     const meta = p._meta ?? {};
@@ -1519,7 +1520,7 @@ function onServerRequest(req: ServerRequest): void {
       const isComputerUse = /computer/i.test(String(meta.connector_id ?? meta.connector_name ?? ""));
       if (isComputerUse && !state.settings.allowComputerUse) {
         codex?.respond(req.id, { action: "decline" });
-        bridge.noteStep("Codex 想操作电脑上的应用，但设置里没有允许 computer use，已拒绝。");
+        bridge.noteStep(tr("Codex 想操作电脑上的应用，但设置里没有允许 computer use，已拒绝。", "Codex wanted to operate an app on this Mac, but computer use is not allowed in Settings; declined."));
         return;
       }
       const groupKey = `mcp:${meta.connector_id ?? p.serverName ?? "?"}`;
@@ -1539,8 +1540,8 @@ function onServerRequest(req: ServerRequest): void {
       view = {
         requestId: req.id,
         kind: "mcp",
-        title: `${isComputerUse ? "操作电脑" : connector}：${meta.tool_title ?? meta.tool_name ?? "工具调用"}`,
-        detail: [String(p.message ?? "").slice(0, 600), meta.tool_name ? `工具：${connector} / ${meta.tool_name}` : ""].filter(Boolean).join("\n"),
+        title: `${isComputerUse ? tr("操作电脑", "Operate the computer") : connector}${tr("：", ": ")}${meta.tool_title ?? meta.tool_name ?? tr("工具调用", "tool call")}`,
+        detail: [String(p.message ?? "").slice(0, 600), meta.tool_name ? tr(`工具：${connector} / ${meta.tool_name}`, `Tool: ${connector} / ${meta.tool_name}`) : ""].filter(Boolean).join("\n"),
         canAllowSession: persist.includes("session"),
         risk: typeof meta.riskLevel === "string" ? meta.riskLevel : null,
         groupKey,
@@ -1548,7 +1549,7 @@ function onServerRequest(req: ServerRequest): void {
     } else {
       // URL / device-verification flows must be completed elsewhere; decline so Codex can carry on.
       codex?.respond(req.id, { action: "decline" });
-      bridge.noteStep(`MCP 请求需要在浏览器或其他设备上完成授权（${mode}），本应用已拒绝；可在 ChatGPT 桌面版或终端里完成后重试。`);
+      bridge.noteStep(tr(`MCP 请求需要在浏览器或其他设备上完成授权（${mode}），本应用已拒绝；可在 ChatGPT 桌面版或终端里完成后重试。`, `The MCP request needs authorization in a browser or on another device (${mode}); this app declined. Complete it in the ChatGPT desktop app or a terminal, then try again.`));
       return;
     }
   }
@@ -1644,7 +1645,7 @@ async function startCodex(): Promise<void> {
         skydive.turnCompleted(params.turn?.status === "completed", (said || undefined)?.slice(0, 120));
         // Codex stopped to ask ("已输入，尚未发送"): the same confirmation bar; the yes goes back to Codex.
         if (params.turn?.status === "completed" && asksForConfirmation(said)) {
-          askConfirmCodex("用户确认：执行你刚才停下来等确认的那一步。", `后台在等你确认：${said.replace(/\s+/g, " ").slice(0, 60)}`, ["codex-asked"]);
+          askConfirmCodex("用户确认：执行你刚才停下来等确认的那一步。", tr(`后台在等你确认：${said.replace(/\s+/g, " ").slice(0, 60)}`, `The background is waiting for you to confirm: ${said.replace(/\s+/g, " ").slice(0, 60)}`), ["codex-asked"]);
         }
       }
       else {
@@ -1654,13 +1655,13 @@ async function startCodex(): Promise<void> {
         // The warm-up ends while the planner already works on the first request: its "ready" must not replace
         // "在做…" on the capsule (it did, 2026-12-27); only a failure is worth saying then.
         if (plannerRunning && ok) { /* the planner's own status stands */ }
-        else if (!ok && skydiveRoute("voice").chooser === "realtime") skydive.degraded("Codex 的电脑操作工具没有就绪；界面上的简单操作仍可直接完成");
-        else skydive.turnCompleted(ok, ok ? undefined : `电脑操作工具没有就绪：${skydiveWarmText.slice(0, 80) || params.turn?.status}`);
+        else if (!ok && skydiveRoute("voice").chooser === "realtime") skydive.degraded(tr("Codex 的电脑操作工具没有就绪；界面上的简单操作仍可直接完成", "Codex's computer-use tools are not ready; simple actions on screen still work directly"));
+        else skydive.turnCompleted(ok, ok ? undefined : tr(`电脑操作工具没有就绪：${skydiveWarmText.slice(0, 80) || params.turn?.status}`, `Computer-use tools not ready: ${skydiveWarmText.slice(0, 80) || params.turn?.status}`));
         skydiveWarmText = "";
       }
     } else if (method === "item/started" && params.item?.type === "mcpToolCall") {
       skydiveToolsInFlight++;
-      skydive.acting("正在操作…");
+      skydive.acting(tr("正在操作…", "Working…"));
       startTakeoverWatch();
     }
     if (method === "item/completed" && params.item?.type === "mcpToolCall") skydiveToolsInFlight = Math.max(0, skydiveToolsInFlight - 1);
@@ -1699,10 +1700,10 @@ async function discoverEnvironment(): Promise<void> {
     codexProvider: codexCfg?.provider ?? null,
     problems,
   };
-  if (!codexPath) problems.push("没有找到 codex 命令。请安装 Codex CLI（例如 brew install --cask codex），或在设置里填写 codex 的完整路径。");
-  if (!codexCfg) problems.push("没有找到 ~/.codex/config.toml。请先在终端运行一次 codex 并配置 Azure provider。");
-  else if (!codexCfg.baseUrl) problems.push(`Codex 配置里的 provider “${codexCfg.provider ?? "（未设置）"}” 没有 base_url，无法确定 Azure endpoint。`);
-  if (!apiKey) problems.push(`没有读到环境变量 ${keyEnv}。请在 ~/.zshrc 或 ~/.zprofile 里 export 它，然后重启本应用。`);
+  if (!codexPath) problems.push(tr("没有找到 codex 命令。请安装 Codex CLI（例如 brew install --cask codex），或在设置里填写 codex 的完整路径。", "The codex command was not found. Install the Codex CLI (e.g. brew install --cask codex), or enter the full path of codex in Settings."));
+  if (!codexCfg) problems.push(tr("没有找到 ~/.codex/config.toml。请先在终端运行一次 codex 并配置 Azure provider。", "~/.codex/config.toml was not found. Run codex once in a terminal and configure an Azure provider."));
+  else if (!codexCfg.baseUrl) problems.push(tr(`Codex 配置里的 provider “${codexCfg.provider ?? "（未设置）"}” 没有 base_url，无法确定 Azure endpoint。`, `The provider "${codexCfg.provider ?? "(not set)"}" in the Codex configuration has no base_url, so the Azure endpoint is unknown.`));
+  if (!apiKey) problems.push(tr(`没有读到环境变量 ${keyEnv}。请在 ~/.zshrc 或 ~/.zprofile 里 export 它，然后重启本应用。`, `The environment variable ${keyEnv} was not found. Export it in ~/.zshrc or ~/.zprofile, then restart this app.`));
   pushState();
 }
 
@@ -1825,7 +1826,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.pickWorkspace, async (e) => {
     if (!fromWin(e) || !win) return null;
-    const r = await dialog.showOpenDialog(win, { title: "选择 Codex 工作目录", properties: ["openDirectory"], defaultPath: state.settings.workspace ?? os.homedir() });
+    const r = await dialog.showOpenDialog(win, { title: tr("选择 Codex 工作目录", "Choose the Codex working folder"), properties: ["openDirectory"], defaultPath: state.settings.workspace ?? os.homedir() });
     if (r.canceled || !r.filePaths[0]) return null;
     state.settings.workspace = r.filePaths[0];
     state.codex.threadId = null;
@@ -1836,7 +1837,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.createSession, async (e, req: { sdp: string; model: string; withVideo: boolean }) => {
     if (!fromWin(e)) return { ok: false, error: "forbidden" };
-    if (!codexCfg?.baseUrl || !apiKey) return { ok: false, error: state.env.problems.join("\n") || "缺少 Azure endpoint 或密钥" };
+    if (!codexCfg?.baseUrl || !apiKey) return { ok: false, error: state.env.problems.join("\n") || tr("缺少 Azure endpoint 或密钥", "The Azure endpoint or key is missing") };
     state.live = { ...state.live, status: "connecting", error: null, model: req.model, withVideo: req.withVideo };
     pushState();
     const r = await createLiveSession({
@@ -1851,7 +1852,7 @@ function registerIpc(): void {
       state.live = { ...state.live, status: "connected", sessionId: r.sessionId, usageSeconds: 0 };
       bridge.sessionStarted(r.sessionId);
     } else {
-      state.live = { ...state.live, status: "error", error: r.error ?? "创建会话失败" };
+      state.live = { ...state.live, status: "error", error: r.error ?? tr("创建会话失败", "Could not create the session") };
     }
     pushState();
     return r;
@@ -1859,7 +1860,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.previewSession, async (e, req: { sdp: string; voice: string }) => {
     if (!fromWin(e)) return { ok: false, error: "forbidden" };
-    if (!codexCfg?.baseUrl || !apiKey) return { ok: false, error: state.env.problems.join("\n") || "缺少 Azure endpoint 或密钥" };
+    if (!codexCfg?.baseUrl || !apiKey) return { ok: false, error: state.env.problems.join("\n") || tr("缺少 Azure endpoint 或密钥", "The Azure endpoint or key is missing") };
     const r = await createLiveSession({ url: liveSessionsUrl(codexCfg.baseUrl), apiKey, sdp: req.sdp, session: buildPreviewConfig(state.settings.liveModel, String(req.voice)) as any, withVideo: false });
     log("voice.preview", { voice: req.voice, ok: r.ok, status: r.status, error: r.error });
     return r;
@@ -1899,12 +1900,12 @@ function registerIpc(): void {
     const sources = await desktopCapturer.getSources({ types: [kind], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: false });
     if (systemPreferences.getMediaAccessStatus("screen") !== "granted") {
       void shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
-      throw new Error("需要“屏幕与系统录音”权限：已为你打开系统设置，请打开 Azure Live for Codex 的开关，然后重启本应用。");
+      throw new Error(tr("需要“屏幕与系统录音”权限：已为你打开系统设置，请打开 Azure Live for Codex 的开关，然后重启本应用。", "Screen & System Audio Recording permission is needed: System Settings is open; turn on Azure Live for Codex, then restart this app."));
     }
     const own = win?.getMediaSourceId();
     return sources
       .filter((s) => s.id !== own && !(kind === "window" && /^Azure Live for Codex$/.test(s.name)))
-      .map((s) => ({ id: s.id, name: s.name || (kind === "screen" ? "整个桌面" : "未命名窗口"), kind, thumbnail: s.thumbnail.toDataURL() }));
+      .map((s) => ({ id: s.id, name: s.name || (kind === "screen" ? tr("整个桌面", "Whole desktop") : tr("未命名窗口", "Untitled window")), kind, thumbnail: s.thumbnail.toDataURL() }));
   });
 
   ipcMain.handle(IPC.selectCaptureSource, (e, id: string) => {
@@ -1964,15 +1965,15 @@ function registerIpc(): void {
   });
 
   ipcMain.handle(IPC.resumeThread, async (e, id: string) => {
-    if (!fromWin(e) || !codex) return { ok: false, error: "Codex 未就绪" };
-    if (bridge.task && (bridge.task.status === "running" || bridge.task.status === "preparing")) return { ok: false, error: "当前有后台任务在运行，请先取消或等它完成" };
+    if (!fromWin(e) || !codex) return { ok: false, error: tr("Codex 未就绪", "Codex is not ready") };
+    if (bridge.task && (bridge.task.status === "running" || bridge.task.status === "preparing")) return { ok: false, error: tr("当前有后台任务在运行，请先取消或等它完成", "A background task is running; cancel it or wait for it to finish") };
     try {
       const read = await codex.request<any>("thread/read", { threadId: id });
       const t = read?.thread ?? {};
       if (codexCfg?.provider && t.modelProvider && t.modelProvider !== codexCfg.provider) {
-        return { ok: false, error: `这个线程使用的 provider 是 ${t.modelProvider}，与当前配置 ${codexCfg.provider} 不一致，不能恢复。` };
+        return { ok: false, error: tr(`这个线程使用的 provider 是 ${t.modelProvider}，与当前配置 ${codexCfg.provider} 不一致，不能恢复。`, `This thread uses the provider ${t.modelProvider}, not the configured ${codexCfg.provider}; it can't be resumed.`) };
       }
-      if (t.status?.type === "active") return { ok: false, error: "这个线程正在别处执行任务（例如 ChatGPT 桌面版），为避免两个客户端同时控制，暂不恢复。" };
+      if (t.status?.type === "active") return { ok: false, error: tr("这个线程正在别处执行任务（例如 ChatGPT 桌面版），为避免两个客户端同时控制，暂不恢复。", "This thread is running a task elsewhere (e.g. the ChatGPT desktop app); not resumed, so two clients don't control it at once.") };
       const res = await codex.request<any>("thread/resume", { threadId: id, sandbox: state.settings.sandbox === "readOnly" ? "read-only" : "workspace-write", approvalPolicy: "on-request", excludeTurns: true });
       state.codex.threadId = String(res.thread?.id ?? id);
       state.codex.threadCwd = String(res.cwd ?? t.cwd ?? "");
@@ -1985,9 +1986,9 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.checkRealtime, async (e, model: string) => {
     if (!fromWin(e)) return { ok: false, error: "forbidden" };
-    if (!codexCfg?.baseUrl || !apiKey) return { ok: false, error: "缺少 Azure endpoint 或密钥" };
+    if (!codexCfg?.baseUrl || !apiKey) return { ok: false, error: tr("缺少 Azure endpoint 或密钥", "The Azure endpoint or key is missing") };
     const name = String(model ?? "").trim();
-    if (!name) return { ok: false, error: "请先填写部署名" };
+    if (!name) return { ok: false, error: tr("请先填写部署名", "Enter a deployment name first") };
     const r = await checkDeployment(nodeWs(realtimeUrl(codexCfg.baseUrl, name), apiKey));
     log("skydive.realtime.check", { model: name, ...r });
     return r;
