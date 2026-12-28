@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AppState } from "../shared/types";
 import { Icon } from "./components/Icon";
+import { setLang, tr } from "../shared/i18n";
 
 const api = window.azureLive;
 
@@ -39,8 +40,9 @@ function ConfirmBar({ text, expiresAt, auto }: { text: string; expiresAt: number
 export function Capsule() {
   const [s, setS] = useState<AppState | null>(null);
   useEffect(() => {
-    void api.getState().then(setS);
-    return api.onState(setS);
+    const take = (st: AppState | null) => { if (st?.lang) setLang(st.lang); setS(st); };
+    void api.getState().then(take);
+    return api.onState(take);
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

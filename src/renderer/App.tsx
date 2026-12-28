@@ -8,6 +8,7 @@ import { Icon } from "./components/Icon";
 import { InlineMarkdown } from "./components/InlineMarkdown";
 import { previewVoice } from "./live/voicePreview";
 import { SettingsPage } from "./Settings";
+import { setLang, tr } from "../shared/i18n";
 
 const api = window.azureLive;
 
@@ -69,9 +70,11 @@ export function App() {
     (window as unknown as { __alcFramePixel: (fx: number, fy: number) => unknown }).__alcFramePixel = (fx, fy) => client.framePixel(fx, fy);
     (window as unknown as { __alcMaskCount: () => number }).__alcMaskCount = () => client.maskCount;
     (window as unknown as { __alcPreviewVoice: (v: string, o?: object) => unknown }).__alcPreviewVoice = (v, o) => previewVoice(api, v, o);
-    void api.getState().then(setS);
+    // The language in effect comes with every state; set it before React renders that state.
+    const take = (st: AppState | null) => { if (st?.lang) setLang(st.lang); setS(st); };
+    void api.getState().then(take);
     const offs = [
-      api.onState(setS),
+      api.onState(take),
       api.onLiveSend((ev) => client.send(ev)),
       api.onKeyframeRequest(async (reqId) => api.keyframeResult(reqId, await client.keyframe())),
     ];

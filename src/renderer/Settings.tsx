@@ -6,33 +6,33 @@ import { formatNotes, parseNotes } from "../shared/notes";
 import { shortcutSymbols } from "../shared/shortcut";
 import { REALTIME_MODEL_CANDIDATES, VOICE_CANDIDATES, type AppState, type ModelOption, type Settings } from "../shared/types";
 import { Icon } from "./components/Icon";
+import { tr } from "../shared/i18n";
 import { previewVoice } from "./live/voicePreview";
 
 const api = window.azureLive;
 
 type PageId = "general" | "voice" | "codex" | "skydive" | "safety" | "privacy";
-const PAGES: { group: string; items: { id: PageId; label: string; icon: string; subtitle: string }[] }[] = [
+const pagesNav = (): { group: string; items: { id: PageId; label: string; icon: string; subtitle: string }[] }[] => [
   {
-    group: "应用",
+    group: tr("应用", "App"),
     items: [
-      { id: "general", label: "通用", icon: "sliders", subtitle: "连接、诊断和 Codex 程序" },
-      { id: "voice", label: "语音", icon: "waveform", subtitle: "实时对话用的 Azure GPT-Live 部署和音色" },
-      { id: "codex", label: "后台", icon: "edit", subtitle: "交给 Codex 或 Claude 的任务：交给谁、用哪个模型、能做什么" },
+      { id: "general", label: tr("通用", "General"), icon: "sliders", subtitle: tr("语言、连接、诊断和 Codex 程序", "Language, connection, diagnostics and the Codex program") },
+      { id: "voice", label: tr("语音", "Voice"), icon: "waveform", subtitle: tr("实时对话用的 Azure GPT-Live 部署和音色", "The Azure GPT-Live deployment and voice for live conversation") },
+      { id: "codex", label: tr("后台", "Background"), icon: "edit", subtitle: tr("交给 Codex 或 Claude 的任务：交给谁、用哪个模型、能做什么", "Tasks handed to Codex or Claude: who gets them, which model, what it may do") },
     ],
   },
   {
     group: "Skydive",
     items: [
-      { id: "skydive", label: "Skydive", icon: "cursor", subtitle: "用语音直接操作电脑：快捷键、操作方式和模型" },
-      { id: "safety", label: "安全与备注", icon: "hand", subtitle: "撤不回的操作、急停和每个应用的备注" },
+      { id: "skydive", label: "Skydive", icon: "cursor", subtitle: tr("用语音直接操作电脑：快捷键、操作方式和模型", "Operate your Mac by voice: shortcut, act mode and models") },
+      { id: "safety", label: tr("安全与备注", "Safety & notes"), icon: "hand", subtitle: tr("撤不回的操作、急停和每个应用的备注", "Actions that can't be undone, emergency stop and per-app notes") },
     ],
   },
   {
-    group: "数据与隐私",
-    items: [{ id: "privacy", label: "数据与隐私", icon: "monitor", subtitle: "哪些内容会发给 Azure，哪些留在本机" }],
+    group: tr("数据与隐私", "Data & privacy"),
+    items: [{ id: "privacy", label: tr("数据与隐私", "Data & privacy"), icon: "monitor", subtitle: tr("哪些内容会发给 Azure，哪些留在本机", "What is sent to Azure and what stays on your Mac") }],
   },
 ];
-const ALL = PAGES.flatMap((g) => g.items);
 
 const Query = createContext("");
 
@@ -75,21 +75,21 @@ interface Props {
   onToast: (t: string) => void;
 }
 
-const MODE_DESC: Record<Settings["skydiveActMode"], string> = {
-  background: "在你说的应用里操作，不把它切到前台，不动你的鼠标。Live 看画面点坐标在这个模式下不可用。",
-  drive: "把应用切到前台，可以用真实的鼠标和键盘；你一动鼠标或键盘，正在执行的步骤就停下。",
-  dryRun: "只显示会做哪些步骤，什么都不执行，也不交给 Codex。",
-  guide: "只在屏幕上标出要点的位置并讲解，从不替你点击或输入。",
-};
-const ROUTE_DESC: Record<Settings["skydiveRoute"], string> = {
-  auto: "有辅助功能名单时静默操作，没有时 Live 看画面指点，复杂的交给 Codex。",
-  live: "总是由 Live 看画面说出坐标，由应用点击。",
-  codex: "总是交给 Codex 用它自己的电脑操作工具完成，每步约 5 秒以上。",
-};
-const SHORTCUTS: { id: string; note: string }[] = [
-  { id: "Control+Space", note: "与 Codex 相同；也是 macOS 切换输入法的快捷键" },
-  { id: "Control+Option+Command+Space", note: "不和系统默认快捷键冲突；左右修饰键都会触发" },
-  { id: "Command+Option+Space", note: "会占用访达搜索窗口的快捷键" },
+const modeDesc = (m: Settings["skydiveActMode"]): string => ({
+  background: tr("在你说的应用里操作，不把它切到前台，不动你的鼠标。Live 看画面点坐标在这个模式下不可用。", "Works in the app you name without bringing it to the front or moving your mouse. Live pointing at the screen is not available in this mode."),
+  drive: tr("把应用切到前台，可以用真实的鼠标和键盘；你一动鼠标或键盘，正在执行的步骤就停下。", "Brings the app to the front and may use the real mouse and keyboard; when you touch the mouse or keyboard, the running step stops."),
+  dryRun: tr("只显示会做哪些步骤，什么都不执行，也不交给 Codex。", "Only shows the steps it would take; runs nothing and hands nothing to Codex."),
+  guide: tr("只在屏幕上标出要点的位置并讲解，从不替你点击或输入。", "Only marks on screen where to click and explains; never clicks or types for you."),
+})[m];
+const routeDesc = (r: Settings["skydiveRoute"]): string => ({
+  auto: tr("有辅助功能名单时静默操作，没有时 Live 看画面指点，复杂的交给 Codex。", "Acts silently when the accessibility list is available, otherwise Live points from the screen; complex work goes to Codex."),
+  live: tr("总是由 Live 看画面说出坐标，由应用点击。", "Live always reads the screen and says where to click; the app clicks."),
+  codex: tr("总是交给 Codex 用它自己的电脑操作工具完成，每步约 5 秒以上。", "Always handed to Codex and its own computer-use tools, 5 s or more per step."),
+})[r];
+const shortcuts = (): { id: string; note: string }[] => [
+  { id: "Control+Space", note: tr("与 Codex 相同；也是 macOS 切换输入法的快捷键", "Same as Codex; also macOS's input-source switch") },
+  { id: "Control+Option+Command+Space", note: tr("不和系统默认快捷键冲突；左右修饰键都会触发", "Clear of the system's default shortcuts; left and right modifier keys both work") },
+  { id: "Command+Option+Space", note: tr("会占用访达搜索窗口的快捷键", "Takes over Finder's search window shortcut") },
   { id: "Control+Option+Space", note: "" },
   { id: "Command+Shift+Space", note: "" },
 ];
@@ -109,49 +109,61 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
   }, [onClose]);
 
   const st = s.settings;
+  const PAGES = pagesNav();
+  const ALL = PAGES.flatMap((g) => g.items);
+  const SHORTCUTS = shortcuts();
   const pages: Record<PageId, React.ReactNode> = {
     general: (
       <>
-        <Section title="连接">
-          <Row title="Azure 端点" desc="来自 ~/.codex/config.toml 的 model_provider"><span className="sval">{s.env.azureHost ?? "未配置"}</span></Row>
-          <Row title="密钥" desc="从登录 shell 的环境变量读取，不保存在应用里"><span className="sval">{s.env.hasAzureKey ? `已从 ${s.env.azureKeyEnv} 读取` : `缺少 ${s.env.azureKeyEnv}`}</span></Row>
+        <Section title={tr("语言", "Language")}>
+          <Row title={tr("应用语言", "App language")} desc={tr("界面、对话里的消息和语音回答用的语言；“跟随系统”按 macOS 的首选语言。语音指令（如“停”“确认”）中英文都能听懂。", "The language of the interface, the messages in the conversation and spoken answers; \"System\" follows macOS's preferred language. Voice commands (such as \"stop\", \"confirm\") are understood in both languages.")}>
+            <select className="sselect" value={st.language ?? "system"} onChange={(e) => save({ language: e.target.value as Settings["language"] })}>
+              <option value="system">{tr("跟随系统", "System")}</option>
+              <option value="zh">中文</option>
+              <option value="en">English</option>
+            </select>
+          </Row>
         </Section>
-        <Section title="Codex 程序">
-          <Row title="codex 路径" desc="留空时自动查找">
+        <Section title={tr("连接", "Connection")}>
+          <Row title={tr("Azure 端点", "Azure endpoint")} desc={tr("来自 ~/.codex/config.toml 的 model_provider", "The model_provider in ~/.codex/config.toml")}><span className="sval">{s.env.azureHost ?? tr("未配置", "Not configured")}</span></Row>
+          <Row title={tr("密钥", "Key")} desc={tr("从登录 shell 的环境变量读取，不保存在应用里", "Read from your login shell's environment; never stored in the app")}><span className="sval">{s.env.hasAzureKey ? tr(`已从 ${s.env.azureKeyEnv} 读取`, `Read from ${s.env.azureKeyEnv}`) : tr(`缺少 ${s.env.azureKeyEnv}`, `${s.env.azureKeyEnv} is missing`)}</span></Row>
+        </Section>
+        <Section title={tr("Codex 程序", "Codex program")}>
+          <Row title={tr("codex 路径", "codex path")} desc={tr("留空时自动查找", "Leave empty to find it automatically")}>
             <input className="sinput" value={st.codexPath} placeholder={s.env.codexPath ?? ""} onChange={(e) => save({ codexPath: e.target.value })} />
           </Row>
-          <Row title="版本" desc="当前使用的 codex app-server"><span className="sval">{s.env.codexVersion ?? "—"}</span></Row>
-          <Row title="重启 Codex" desc="后台卡住或改了 Codex 配置之后使用">
-            <button className="btn" onClick={() => void api.restartCodex()}>重启</button>
+          <Row title={tr("版本", "Version")} desc={tr("当前使用的 codex app-server", "The codex app-server in use")}><span className="sval">{s.env.codexVersion ?? "—"}</span></Row>
+          <Row title={tr("重启 Codex", "Restart Codex")} desc={tr("后台卡住或改了 Codex 配置之后使用", "Use when the background is stuck or after changing the Codex configuration")}>
+            <button className="btn" onClick={() => void api.restartCodex()}>{tr("重启", "Restart")}</button>
           </Row>
         </Section>
-        <Section title="诊断">
-          <Row title="日志" desc="~/Library/Logs/Azure Live for Codex/main.log；不含密钥，也不记录输入的文字" />
+        <Section title={tr("诊断", "Diagnostics")}>
+          <Row title={tr("日志", "Log")} desc={tr("~/Library/Logs/Azure Live for Codex/main.log；不含密钥，也不记录输入的文字", "~/Library/Logs/Azure Live for Codex/main.log; no keys, and typed text is never logged")} />
         </Section>
       </>
     ),
     voice: (
       <>
-        <Section title="部署">
-          <Row title="Live 部署" desc="看、听、说用的 Azure 部署；通话中不能更换">
+        <Section title={tr("部署", "Deployments")}>
+          <Row title={tr("Live 部署", "Live deployment")} desc={tr("看、听、说用的 Azure 部署；通话中不能更换", "The Azure deployment that sees, listens and talks; can't change during a call")}>
             <input className="sinput" value={st.liveModel} disabled={inCall} onChange={(e) => save({ liveModel: e.target.value })} />
           </Row>
-          <Row title="纯语音备用部署" desc="视频会话建立不了时，可以改用这个部署只说话">
+          <Row title={tr("纯语音备用部署", "Voice-only fallback")} desc={tr("视频会话建立不了时，可以改用这个部署只说话", "When a video session can't be set up, use this deployment for voice only")}>
             <input className="sinput" value={st.fallbackLiveModel} disabled={inCall} onChange={(e) => save({ fallbackLiveModel: e.target.value })} />
           </Row>
         </Section>
-        <Section title="音色">
-          <Row title="音色" desc={`共 ${VOICE_CANDIDATES.length} 个，都在你的 Azure 部署上验证过能出声；说中文各有口音，试听后选择。通话中不能更换。`}>
+        <Section title={tr("音色", "Voice")}>
+          <Row title={tr("音色", "Voice")} desc={tr(`共 ${VOICE_CANDIDATES.length} 个，都在你的 Azure 部署上验证过能出声；说中文各有口音，试听后选择。通话中不能更换。`, `${VOICE_CANDIDATES.length} voices, each verified to speak on your Azure deployment; accents differ, so listen before choosing. Can't change during a call.`)}>
             <div className="row nowrap">
               <select className="sselect" value={st.voice} disabled={inCall} onChange={(e) => save({ voice: e.target.value })}>
                 {VOICE_CANDIDATES.map((v) => <option key={v.id} value={v.id}>{v.label}{v.note ? ` — ${v.note}` : ""}</option>)}
               </select>
-              <button className="btn" disabled={inCall || previewing} title="用这个音色说一句中文" onClick={async () => {
+              <button className="btn" disabled={inCall || previewing} title={tr("用这个音色说一句中文", "Say one sentence in this voice")} onClick={async () => {
                 setPreviewing(true);
                 const r = await previewVoice(api, st.voice);
                 setPreviewing(false);
-                if (!r.ok) onToast(`试听失败：${r.error}`);
-              }}>{previewing ? "播放中…" : "试听"}</button>
+                if (!r.ok) onToast(tr(`试听失败：${r.error}`, `Preview failed: ${r.error}`));
+              }}>{previewing ? tr("播放中…", "Playing…") : tr("试听", "Preview")}</button>
             </div>
           </Row>
         </Section>
@@ -159,106 +171,106 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
     ),
     codex: (
       <>
-        <Section title="交给谁">
-          <Row title="后台" desc={st.backend === "claude" ? "都交给 Claude（Claude Code）" : st.backend === "codex" ? "都交给 Codex" : "自动：做 PPT、Excel、Word、报告这类文档交给 Claude，代码和项目交给 Codex；说“让 Claude / 用 Codex”时按你说的"}>
+        <Section title={tr("交给谁", "Who does it")}>
+          <Row title={tr("后台", "Background")} desc={st.backend === "claude" ? tr("都交给 Claude（Claude Code）", "Everything goes to Claude (Claude Code)") : st.backend === "codex" ? tr("都交给 Codex", "Everything goes to Codex") : tr("自动：做 PPT、Excel、Word、报告这类文档交给 Claude，代码和项目交给 Codex；说“让 Claude / 用 Codex”时按你说的", "Auto: documents such as PowerPoint, Excel, Word and reports go to Claude, code and projects to Codex; saying \"use Claude / use Codex\" overrides it")}>
             <select className="sselect" value={st.backend ?? "auto"} onChange={(e) => save({ backend: e.target.value as Settings["backend"] })}>
-              <option value="auto">自动（推荐）</option>
-              <option value="codex">总是 Codex</option>
-              <option value="claude">总是 Claude</option>
+              <option value="auto">{tr("自动（推荐）", "Auto (recommended)")}</option>
+              <option value="codex">{tr("总是 Codex", "Always Codex")}</option>
+              <option value="claude">{tr("总是 Claude", "Always Claude")}</option>
             </select>
           </Row>
         </Section>
-        <Section title="模型">
-          <Row title="推理模型" desc="后台任务用的模型，和实时对话的模型分开选">
+        <Section title={tr("模型", "Models")}>
+          <Row title={tr("推理模型", "Reasoning model")} desc={tr("后台任务用的模型，和实时对话的模型分开选", "The model for background tasks, chosen separately from the live conversation model")}>
             <select className="sselect" value={st.codexModel} onChange={(e) => save({ codexModel: e.target.value, effort: "auto" })}>
-              <option value="">Codex 默认{s.codex.models.find((m) => m.isDefault) ? `（${s.codex.models.find((m) => m.isDefault)!.displayName}）` : ""}</option>
+              <option value="">{tr("Codex 默认", "Codex default")}{s.codex.models.find((m) => m.isDefault) ? tr(`（${s.codex.models.find((m) => m.isDefault)!.displayName}）`, ` (${s.codex.models.find((m) => m.isDefault)!.displayName})`) : ""}</option>
               {s.codex.models.map((m) => <option key={m.id} value={m.model}>{m.displayName}</option>)}
             </select>
           </Row>
-          <Row title="推理强度" desc="Auto 按任务选择这个模型支持的强度">
+          <Row title={tr("推理强度", "Reasoning effort")} desc={tr("Auto 按任务选择这个模型支持的强度", "Auto picks, per task, an effort this model supports")}>
             <select className="sselect" value={st.effort} onChange={(e) => save({ effort: e.target.value })}>
               <option value="auto">Auto</option>
               {(model?.efforts ?? []).map((e) => <option key={e} value={e}>{e}</option>)}
             </select>
           </Row>
         </Section>
-        <Section title="权限">
-          <Row title="文件权限" desc={st.sandbox === "readOnly" ? "只读检查，不改文件" : "可以修改工作目录里的文件"}>
+        <Section title={tr("权限", "Permissions")}>
+          <Row title={tr("文件权限", "File access")} desc={st.sandbox === "readOnly" ? tr("只读检查，不改文件", "Read-only checks; files are not changed") : tr("可以修改工作目录里的文件", "May change files in the working folder")}>
             <select className="sselect" value={st.sandbox} onChange={(e) => save({ sandbox: e.target.value as Settings["sandbox"] })}>
-              <option value="readOnly">只读</option>
-              <option value="workspaceWrite">可修改工作目录</option>
+              <option value="readOnly">{tr("只读", "Read-only")}</option>
+              <option value="workspaceWrite">{tr("可修改工作目录", "Can change the working folder")}</option>
             </select>
           </Row>
-          <Row title="附上画面截图" desc="委派任务时附上当前共享画面的一张截图"><Switch label="附上画面截图" checked={st.sendKeyframes} onChange={(v) => save({ sendKeyframes: v })} /></Row>
-          <Row title="允许 Codex 操作电脑上的应用" desc="使用 Codex 自带的电脑操作工具；每类操作都需要你确认"><Switch label="允许 Codex 操作电脑" checked={st.allowComputerUse} onChange={(v) => save({ allowComputerUse: v })} /></Row>
+          <Row title={tr("附上画面截图", "Attach a screenshot")} desc={tr("委派任务时附上当前共享画面的一张截图", "Attach one screenshot of what is being shared when handing off a task")}><Switch label={tr("附上画面截图", "Attach a screenshot")} checked={st.sendKeyframes} onChange={(v) => save({ sendKeyframes: v })} /></Row>
+          <Row title={tr("允许 Codex 操作电脑上的应用", "Let Codex operate apps on this Mac")} desc={tr("使用 Codex 自带的电脑操作工具；每类操作都需要你确认", "Uses Codex's own computer-use tools; each kind of action needs your approval")}><Switch label={tr("允许 Codex 操作电脑", "Let Codex operate the computer")} checked={st.allowComputerUse} onChange={(v) => save({ allowComputerUse: v })} /></Row>
         </Section>
       </>
     ),
     skydive: (
       <>
-        <Section title="开始和停止">
-          <Row title="快捷键" desc={`${st.skydiveShortcut}${SHORTCUTS.find((x) => x.id === st.skydiveShortcut)?.note ? "：" + SHORTCUTS.find((x) => x.id === st.skydiveShortcut)!.note : ""}。开始或停止 Skydive；胶囊上的停止键也可以`}>
+        <Section title={tr("开始和停止", "Start and stop")}>
+          <Row title={tr("快捷键", "Shortcut")} desc={`${st.skydiveShortcut}${SHORTCUTS.find((x) => x.id === st.skydiveShortcut)?.note ? tr("：", ": ") + SHORTCUTS.find((x) => x.id === st.skydiveShortcut)!.note : ""}${tr("。开始或停止 Skydive；胶囊上的停止键也可以", ". Starts or stops Skydive; the stop button on the capsule works too")}`}>
             <select className="sselect" value={st.skydiveShortcut} onChange={(e) => save({ skydiveShortcut: e.target.value })}>
               {SHORTCUTS.map((x) => <option key={x.id} value={x.id}>{shortcutSymbols(x.id)}</option>)}
             </select>
           </Row>
         </Section>
-        <Section title="操作方式">
-          <Row title="操作方式" desc={MODE_DESC[st.skydiveActMode ?? "background"]}>
+        <Section title={tr("操作方式", "Act mode")}>
+          <Row title={tr("操作方式", "Act mode")} desc={modeDesc(st.skydiveActMode ?? "background")}>
             <select className="sselect" value={st.skydiveActMode ?? "background"} onChange={(e) => save({ skydiveActMode: e.target.value as Settings["skydiveActMode"] })}>
-              <option value="background">后台（默认）</option>
-              <option value="drive">前台</option>
-              <option value="dryRun">演练</option>
-              <option value="guide">引导</option>
+              <option value="background">{tr("后台（默认）", "Background (default)")}</option>
+              <option value="drive">{tr("前台", "Foreground")}</option>
+              <option value="dryRun">{tr("演练", "Rehearse")}</option>
+              <option value="guide">{tr("引导", "Guide")}</option>
             </select>
           </Row>
-          <Row title="走哪条路" desc={ROUTE_DESC[st.skydiveRoute]}>
+          <Row title={tr("走哪条路", "Route")} desc={routeDesc(st.skydiveRoute)}>
             <select className="sselect" value={st.skydiveRoute} onChange={(e) => save({ skydiveRoute: e.target.value as Settings["skydiveRoute"] })}>
-              <option value="auto">自动（推荐）</option>
-              <option value="live">总是 Live 看画面</option>
-              <option value="codex">总是交给 Codex</option>
+              <option value="auto">{tr("自动（推荐）", "Auto (recommended)")}</option>
+              <option value="live">{tr("总是 Live 看画面", "Always Live pointing")}</option>
+              <option value="codex">{tr("总是交给 Codex", "Always Codex")}</option>
             </select>
           </Row>
-          <Row title="快速操作" desc="需要“辅助功能”权限：应用直接点击和输入，不经过 Codex"><Switch label="快速操作" checked={st.skydiveDirectClick} onChange={(v) => save({ skydiveDirectClick: v })} /></Row>
-          <Row title="移动鼠标时暂停 Codex 的操作" desc="实验性：分不清是你还是 Codex 的工具在移动指针，可能误停"><Switch label="移动鼠标时暂停" checked={st.skydiveMouseTakeover} onChange={(v) => save({ skydiveMouseTakeover: v })} /></Row>
+          <Row title={tr("快速操作", "Fast actions")} desc={tr("需要“辅助功能”权限：应用直接点击和输入，不经过 Codex", "Needs the Accessibility permission: the app clicks and types directly, without Codex")}><Switch label={tr("快速操作", "Fast actions")} checked={st.skydiveDirectClick} onChange={(v) => save({ skydiveDirectClick: v })} /></Row>
+          <Row title={tr("移动鼠标时暂停 Codex 的操作", "Pause Codex when you move the mouse")} desc={tr("实验性：分不清是你还是 Codex 的工具在移动指针，可能误停", "Experimental: it can't tell whether you or Codex's tools moved the pointer, so it may stop by mistake")}><Switch label={tr("移动鼠标时暂停", "Pause on mouse move")} checked={st.skydiveMouseTakeover} onChange={(v) => save({ skydiveMouseTakeover: v })} /></Row>
         </Section>
-        <Section title="静默操作">
+        <Section title={tr("静默操作", "Silent acting")}>
           {(() => {
             const cur = st.skydiveRealtimeModel;
             const known = REALTIME_MODEL_CANDIDATES.some((c) => c.id === cur);
             const sel = !cur ? "" : known && !rtCustom ? cur : "__custom__";
             return (
               <>
-                <Row title="静默操作模型" desc="读当前应用的辅助功能名单，直接给出要按的元素和要输入的文字（Azure 上的 gpt-realtime 部署）">
+                <Row title={tr("静默操作模型", "Silent acting model")} desc={tr("读当前应用的辅助功能名单，直接给出要按的元素和要输入的文字（Azure 上的 gpt-realtime 部署）", "Reads the accessibility list of the app in use and gives the elements to press and the text to type (a gpt-realtime deployment on Azure)")}>
                   <select className="sselect" value={sel} onChange={(e) => { setRtCheck(null); const v = e.target.value; if (v === "__custom__") setRtCustom(true); else { setRtCustom(false); save({ skydiveRealtimeModel: v }); } }}>
                     {REALTIME_MODEL_CANDIDATES.map((c) => <option key={c.id} value={c.id}>{c.id}</option>)}
-                    <option value="__custom__">自定义部署名…</option>
-                    <option value="">关闭</option>
+                    <option value="__custom__">{tr("自定义部署名…", "Custom deployment name…")}</option>
+                    <option value="">{tr("关闭", "Off")}</option>
                   </select>
                 </Row>
                 {sel === "__custom__" && (
-                  <Row title="部署名" desc="你在 Azure 上给 gpt-realtime 起的部署名">
-                    <input className="sinput" value={cur} placeholder="例如 my-realtime" onChange={(e) => { setRtCheck(null); save({ skydiveRealtimeModel: e.target.value.trim() }); }} />
+                  <Row title={tr("部署名", "Deployment name")} desc={tr("你在 Azure 上给 gpt-realtime 起的部署名", "The name you gave your gpt-realtime deployment on Azure")}>
+                    <input className="sinput" value={cur} placeholder={tr("例如 my-realtime", "e.g. my-realtime")} onChange={(e) => { setRtCheck(null); save({ skydiveRealtimeModel: e.target.value.trim() }); }} />
                   </Row>
                 )}
                 {cur && (
-                  <Row title="测试连接" desc={rtCheck ?? "建立一次会话，看部署是否可用"}>
-                    <button className="btn" onClick={async () => { setRtCheck("正在连接…"); const r = await api.checkRealtime(cur); setRtCheck(r.ok ? `可用（${r.ms} ms 建立会话）` : `不可用：${r.error}`); }}>测试</button>
+                  <Row title={tr("测试连接", "Test connection")} desc={rtCheck ?? tr("建立一次会话，看部署是否可用", "Opens one session to see whether the deployment works")}>
+                    <button className="btn" onClick={async () => { setRtCheck(tr("正在连接…", "Connecting…")); const r = await api.checkRealtime(cur); setRtCheck(r.ok ? tr(`可用（${r.ms} ms 建立会话）`, `Works (session set up in ${r.ms} ms)`) : tr(`不可用：${r.error}`, `Not available: ${r.error}`)); }}>{tr("测试", "Test")}</button>
                   </Row>
                 )}
               </>
             );
           })()}
         </Section>
-        <Section title="Codex 执行">
-          <Row title="执行模型" desc={st.skydiveModel && s.codex.models.length > 0 && !skyModel ? `当前 Codex 没有 ${st.skydiveModel}，会改用后台推理模型（${model?.displayName ?? "Codex 默认"}）` : "复杂的操作交给预热好的 Codex 线程"}>
+        <Section title={tr("Codex 执行", "Codex execution")}>
+          <Row title={tr("执行模型", "Execution model")} desc={st.skydiveModel && s.codex.models.length > 0 && !skyModel ? tr(`当前 Codex 没有 ${st.skydiveModel}，会改用后台推理模型（${model?.displayName ?? "Codex 默认"}）`, `This Codex has no ${st.skydiveModel}; the background reasoning model (${model?.displayName ?? "Codex default"}) is used instead`) : tr("复杂的操作交给预热好的 Codex 线程", "Complex actions go to a warmed-up Codex thread")}>
             <select className="sselect" value={skyModel?.model ?? model?.model ?? ""} onChange={(e) => save({ skydiveModel: e.target.value })}>
               {s.codex.models.map((m) => <option key={m.id} value={m.model}>{m.displayName}</option>)}
             </select>
           </Row>
-          <Row title="执行推理强度" desc="默认 low：每步更快">
+          <Row title={tr("执行推理强度", "Execution effort")} desc={tr("默认 low：每步更快", "Default low: faster steps")}>
             <select className="sselect" value={st.skydiveEffort} onChange={(e) => save({ skydiveEffort: e.target.value })}>
-              {((skyModel ?? model)?.efforts?.length ? (skyModel ?? model)!.efforts : ["low"]).map((e) => <option key={e} value={e}>{e}{e === "low" ? "（默认）" : ""}</option>)}
+              {((skyModel ?? model)?.efforts?.length ? (skyModel ?? model)!.efforts : ["low"]).map((e) => <option key={e} value={e}>{e}{e === "low" ? tr("（默认）", " (default)") : ""}</option>)}
             </select>
           </Row>
         </Section>
@@ -266,30 +278,30 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
     ),
     safety: (
       <>
-        <Section title="由应用把关">
-          <Row title="撤不回的操作先确认" desc="发送、删除、付款、提交、退出、关闭等，执行前在胶囊上等你点“执行”或说“确认”；30 秒不确认就取消，从不自动执行" />
-          <Row title="密码" desc="从不替你输入密码；密码框不读取内容，也不往里输入" />
-          <Row title="急停" desc="一秒内连按两次 Esc：停下正在做的步骤、待确认的操作、Live 的语音和后台任务；Skydive 保持开启" />
+        <Section title={tr("由应用把关", "Guarded by the app")}>
+          <Row title={tr("撤不回的操作先确认", "Confirm actions that can't be undone")} desc={tr("发送、删除、付款、提交、退出、关闭等，执行前在胶囊上等你点“执行”或说“确认”；30 秒不确认就取消，从不自动执行", "Send, delete, pay, submit, quit, close and the like wait on the capsule for you to click \"Run\" or say \"confirm\"; with no confirmation in 30 s they are cancelled, never run automatically")} />
+          <Row title={tr("密码", "Passwords")} desc={tr("从不替你输入密码；密码框不读取内容，也不往里输入", "Never types a password for you; password fields are never read or typed into")} />
+          <Row title={tr("急停", "Emergency stop")} desc={tr("一秒内连按两次 Esc：停下正在做的步骤、待确认的操作、Live 的语音和后台任务；Skydive 保持开启", "Press Esc twice within a second: stops the running step, any pending confirmation, Live's speech and background tasks; Skydive stays on")} />
         </Section>
-        <Section title="应用备注">
-          <Row wide title="每个应用的备注" desc="每行一条，写成“应用名：备注”；只在操作这个应用时发给模型，不能取消确认。每个应用最多 5 条。">
-            <textarea className="stextarea" rows={4} defaultValue={formatNotes(st.skydiveAppNotes ?? {})} placeholder={"微信：回复要简短\nCalculator：用科学模式"} onBlur={(e) => save({ skydiveAppNotes: parseNotes(e.target.value) })} />
+        <Section title={tr("应用备注", "App notes")}>
+          <Row wide title={tr("每个应用的备注", "Notes per app")} desc={tr("每行一条，写成“应用名：备注”；只在操作这个应用时发给模型，不能取消确认。每个应用最多 5 条。", "One per line, as \"App: note\"; sent to the model only while operating that app, and can't turn off confirmations. Up to 5 per app.")}>
+            <textarea className="stextarea" rows={4} defaultValue={formatNotes(st.skydiveAppNotes ?? {})} placeholder={tr("微信：回复要简短\nCalculator：用科学模式", "Mail: keep replies short\nCalculator: use scientific mode")} onBlur={(e) => save({ skydiveAppNotes: parseNotes(e.target.value) })} />
           </Row>
         </Section>
       </>
     ),
     privacy: (
       <>
-        <Section title="发给 Azure 的内容">
-          <Row title="GPT-Live" desc="通话时的麦克风声音；共享时的画面（整个桌面、一个窗口或摄像头），共享期间一直在发" />
-          <Row title="gpt-realtime（静默操作）" desc="你的请求文字、当前应用的按钮和输入框名字（不含密码框内容）、该应用的备注" />
-          <Row title="Codex" desc="交给后台的请求、开了截图时的一张画面截图，以及 Codex 自己读取的文件和界面" />
+        <Section title={tr("发给 Azure 的内容", "Sent to Azure")}>
+          <Row title="GPT-Live" desc={tr("通话时的麦克风声音；共享时的画面（整个桌面、一个窗口或摄像头），共享期间一直在发", "Your microphone during a call; while sharing, the picture (whole desktop, one window or the camera), sent the whole time")} />
+          <Row title={tr("gpt-realtime（静默操作）", "gpt-realtime (silent acting)")} desc={tr("你的请求文字、当前应用的按钮和输入框名字（不含密码框内容）、该应用的备注", "The text of your request, the names of the buttons and fields of the app in use (never password field contents), that app's notes")} />
+          <Row title="Codex" desc={tr("交给后台的请求、开了截图时的一张画面截图，以及 Codex 自己读取的文件和界面", "Requests handed to the background, one screenshot when that is on, and the files and screens Codex reads itself")} />
         </Section>
-        <Section title="留在本机">
-          <Row title="涂黑密码管理器" desc="共享整个桌面时，把 1Password、Bitwarden、KeePassXC、钥匙串访问、“密码”等窗口和系统的密码对话框涂黑，不发给 Live 和 Codex">
-            <Switch label="涂黑密码管理器" checked={st.maskPasswordApps ?? true} onChange={(v) => save({ maskPasswordApps: v })} />
+        <Section title={tr("留在本机", "Stays on your Mac")}>
+          <Row title={tr("涂黑密码管理器", "Black out password managers")} desc={tr("共享整个桌面时，把 1Password、Bitwarden、KeePassXC、钥匙串访问、“密码”等窗口和系统的密码对话框涂黑，不发给 Live 和 Codex", "When sharing the whole desktop, windows of 1Password, Bitwarden, KeePassXC, Keychain Access, Passwords and the system's password dialogs are blacked out and never sent to Live or Codex")}>
+            <Switch label={tr("涂黑密码管理器", "Black out password managers")} checked={st.maskPasswordApps ?? true} onChange={(v) => save({ maskPasswordApps: v })} />
           </Row>
-          <Row title="日志" desc="不记录输入的文字，只记长度；不含密钥" />
+          <Row title={tr("日志", "Log")} desc={tr("不记录输入的文字，只记长度；不含密钥", "Typed text is never logged, only its length; no keys")} />
         </Section>
       </>
     ),
@@ -299,10 +311,10 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
   return (
     <div className="settings">
       <nav className="settings-nav">
-        <button className="nav-item back" onClick={onClose}><Icon name="back" />返回应用</button>
+        <button className="nav-item back" onClick={onClose}><Icon name="back" />{tr("返回应用", "Back to app")}</button>
         <label className="settings-search">
           <Icon name="search" size={16} />
-          <input value={q} placeholder="搜索" onChange={(e) => setQ(e.target.value)} />
+          <input value={q} placeholder={tr("搜索", "Search")} onChange={(e) => setQ(e.target.value)} />
         </label>
         {PAGES.map((g) => (
           <div key={g.group} className="settings-group">
@@ -320,14 +332,14 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           <div className="settings-content">
             {q ? (
               <>
-                <h1>搜索“{q}”</h1>
+                <h1>{tr(`搜索“${q}”`, `Search "${q}"`)}</h1>
                 {ALL.map((p) => (
                   <div key={p.id} className="settings-page">
                     <div className="settings-page-name">{p.label}</div>
                     {pages[p.id]}
                   </div>
                 ))}
-                <p className="srow-desc settings-none">没有匹配的设置。</p>
+                <p className="srow-desc settings-none">{tr("没有匹配的设置。", "No matching settings.")}</p>
               </>
             ) : (
               <>

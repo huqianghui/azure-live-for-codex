@@ -1,5 +1,6 @@
 // Text helpers for the Live <-> Codex bridge. Pure functions, unit-tested.
 import { CLEANUP_RULE } from "../skydive/cleanup";
+import { t, type MessageKey } from "../../shared/i18n";
 
 /** Rough token estimate: CJK characters ~1 token each, other text ~4 characters per token. */
 export function estimateTokens(text: string): number {
@@ -17,14 +18,14 @@ export function estimateTokens(text: string): number {
  * append event, so code blocks are replaced by a pointer to the UI and the text is truncated.
  */
 export function toSpoken(text: string, maxTokens = 420): string {
-  let s = text.replace(/```[\s\S]*?```/g, "（代码片段见应用界面）");
+  let s = text.replace(/```[\s\S]*?```/g, t("spoken.codeBlock"));
   s = s.replace(/`([^`]+)`/g, "$1");
   s = s.replace(/^\s{0,3}#{1,6}\s+/gm, "");
   s = s.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/^\s*[-*]\s+/gm, "· ");
   s = s.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
   s = s.replace(/\n{3,}/g, "\n\n").trim();
   if (estimateTokens(s) <= maxTokens) return s;
-  const suffix = "……（完整内容见应用界面）";
+  const suffix = t("spoken.truncated");
   const budget = maxTokens - estimateTokens(suffix);
   let out = "";
   for (const ch of s) {
@@ -105,18 +106,7 @@ export function autoEffort(request: string, supported: string[]): string | null 
 }
 
 /** The transcript line when a Live session ends: plain words for the reasons people see, the code otherwise. */
-const END_REASONS: Record<string, string> = {
-  close_requested: "通话已结束",
-  user: "通话已结束",
-  app_quit: "应用退出，通话已结束",
-  restart: "通话已重新开始",
-  expired: "通话到时间了，已自动结束（一段时间没有声音，或到了单次通话的上限）",
-  closed: "通话已结束",
-  connection_lost: "网络断开，通话已结束",
-  create_failed: "通话没能建立",
-  content: "Azure 的内容审核拦下了这段对话，服务端结束了通话；可以重新开始通话",
-  remote_hangup: "服务端挂断了通话",
-};
+const END_REASONS = new Set(["close_requested", "user", "app_quit", "restart", "expired", "closed", "connection_lost", "create_failed", "content", "remote_hangup"]);
 export function sessionEndText(reason: string): string {
-  return END_REASONS[reason] ?? `通话已结束（原因：${reason}）`;
+  return END_REASONS.has(reason) ? t(`end.${reason}` as MessageKey) : t("end.other", { reason });
 }

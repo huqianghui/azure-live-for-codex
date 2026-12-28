@@ -32,9 +32,11 @@ import { skillFor } from "./skydive/appSkills";
 import { fitInside, initialBounds, minSizeFor, sameRect } from "../shared/fit";
 import { formatNotes, notesFor, notesLine, parseNotes } from "../shared/notes";
 import { maskFractions, PASSWORD_APP_BUNDLES, PASSWORD_PROCESS_NAMES, sameMasks, type MaskRect } from "../shared/masks";
+import { resolveLang, setLang } from "../shared/i18n";
 import { IPC, type UiCommand, type AppState, type OverlayMark, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
 
 const DEFAULT_SETTINGS: Settings = {
+  language: "system",
   liveModel: "gpt-live-1.2",
   fallbackLiveModel: "gpt-live-1",
   voice: "marin",
@@ -81,6 +83,7 @@ const keyframeDir = path.join(os.tmpdir(), "azure-live-for-codex", "keyframes");
 const state: AppState = {
   env: { codexPath: null, codexVersion: null, azureHost: null, azureKeyEnv: "AZURE_OPENAI_API_KEY", hasAzureKey: false, codexProvider: null, problems: [] },
   settings: { ...DEFAULT_SETTINGS },
+  lang: "zh",
   codex: { status: "stopped", error: null, models: [], threadId: null, threadCwd: null },
   live: { status: "idle", sessionId: null, model: null, withVideo: false, error: null, usageSeconds: 0 },
   share: { kind: "none", label: null },
@@ -115,6 +118,12 @@ function loadSettings(): Settings {
     /* fall back to defaults */
   }
   return { ...DEFAULT_SETTINGS };
+}
+
+/** Resolve settings.language against macOS's preferred languages and make it the language of t(). */
+function applyLanguage(): void {
+  state.lang = resolveLang(state.settings.language, app.getPreferredSystemLanguages());
+  setLang(state.lang);
 }
 
 function saveSettings(): void {
@@ -1794,14 +1803,16 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];
     // Notes come from the page: keep only well-formed ones, within the limits.
     if ("skydiveAppNotes" in patch) next.skydiveAppNotes = parseNotes(formatNotes(typeof patch.skydiveAppNotes === "object" && patch.skydiveAppNotes ? Object.fromEntries(Object.entries(patch.skydiveAppNotes).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [String(k), (v as unknown[]).map(String)])) : {}));
+    if (next.language !== "system" && next.language !== "zh" && next.language !== "en") next.language = prev.language;
     state.settings = next;
     saveSettings();
+    if (next.language !== prev.language) applyLanguage();
     if (next.sandbox !== prev.sandbox || next.workspace !== prev.workspace) state.codex.threadId = null; // chosen at thread start
     if (next.skydiveShortcut !== prev.skydiveShortcut) registerSkydiveShortcut();
     if (next.codexPath !== prev.codexPath) {
@@ -2023,6 +2034,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     state.settings = loadSettings();
+    applyLanguage();
     registerIpc();
     installMediaHandlers();
     createWindow();

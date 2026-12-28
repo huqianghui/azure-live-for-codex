@@ -1,3 +1,4 @@
+import type { Lang, LangSetting } from "./i18n";
 // Types shared by the main process, preload and renderer.
 // The renderer never sees credentials: nothing in here carries the Azure key.
 
@@ -52,6 +53,8 @@ export interface Settings {
   /** Which backend works on delegated tasks: auto (documents → Claude, code → Codex), or always one of them.
    *  "让 Claude / 用 Codex" in the request always wins. */
   backend: "auto" | "codex" | "claude";
+  /** App language: interface, conversation messages, what GPT-Live is asked to say. "system" follows macOS. */
+  language: LangSetting;
 }
 
 export type SkydiveActMode = "background" | "drive" | "dryRun" | "guide";
@@ -234,6 +237,8 @@ export interface SkydiveState {
 export interface AppState {
   env: EnvironmentInfo;
   settings: Settings;
+  /** The language in effect (settings.language resolved against the system's preferred languages). */
+  lang: Lang;
   codex: {
     status: CodexStatus;
     error: string | null;
