@@ -35,7 +35,7 @@
 | 任务进行中插话 | `turn/steer`（带 `expectedTurnId`），不新建任务；没有新内容的重复委托直接合并 | 同上 |
 | 取消 | `turn/interrupt`，并说明“已执行的操作不会回滚” | 同上 |
 | 共享时委派 | 附上共享画面的高清截图（实时视频会被压缩，小字和数字以截图为准）；密码管理器的区域涂黑 | `captureKeyframe`（`src/main/main.ts`） |
-| 审批 | 命令 / 改文件 / 权限 / MCP 表单确认进审批框；“本次会话都允许”对 MCP 用 `_meta.persist=session` | `onServerRequest`（`src/main/main.ts`） |
+| 审批 | 命令 / 改文件 / 权限 / MCP 表单确认进审批框；“本次会话都允许”对 MCP 用 `_meta.persist=session`。Codex 的电脑操作（设置里允许时）：读屏幕永远不问，标成高风险的只在请求本身是发送 / 删除 / 付款 / 登录时才问（`computerUseAutoAccept`），每次都记进日志 `codex.elicitation`。文件权限设成“完全访问”时，Codex 用 danger-full-access 沙盒，跑命令、改文件不再审批 | `onServerRequest`（`src/main/main.ts`）、`src/main/skydive/gate.ts` |
 | Skydive：整句是即时指令 | 不经过模型，直接执行 | `src/main/skydive/instant.ts` |
 | Skydive：其余请求（后台、前台模式） | 规划循环：每一轮截图 + 编号元素交给 `gpt-6.1-terra`，写一行执行一行，过安全关，界面稳定后看结果 | `src/main/planner/loop.ts`、`prompt.ts`、`gate.ts` |
 | Skydive：规划模型写了 done | 完成检查：决策模型 `jev-latest` 先判断（p ≥ 0.65 算做完，< 0.35 算没做完）；中间或没回答时由 `gpt-6.1-terra` 判断；没做完就带着“缺了什么”回去补，最多两次，第三次标“检查没能确认” | `src/main/planner/checker.ts` |

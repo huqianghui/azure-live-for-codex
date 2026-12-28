@@ -27,7 +27,7 @@ ZH = dict(
     cx="Codex：本机的重活", cx_t="1–3 分钟",
     cx1="读代码、跑命令、跨多个应用；沿用你的 ~/.codex 配置、MCP 和线程",
     cx2="模型用 Codex 自己的配置；Skydive 做不完时自动交接，附上截图和当前打开的文件",
-    foot="发送、删除、付款、购买、登录、关闭窗口：先问你（点“执行”，或说“确认”）；说“取消”或 30 秒不回答就不做。密码从不代填。",
+    foot="发送、删除、付款、购买、登录：先问你（点“执行”，或说“确认”）；说“取消”或 30 秒不回答就不做。读屏幕、点击、关窗口不再问。密码从不代填。",
 )
 EN = dict(
     font="Segoe UI, Helvetica, Arial, PingFang SC, sans-serif",
@@ -47,7 +47,7 @@ EN = dict(
     cx="Codex: heavy work on your Mac", cx_t="1–3 min",
     cx1="Reads code, runs commands, works across apps; your ~/.codex config, MCP, threads",
     cx2="Codex's own models; takes over when Skydive can't finish, with a screenshot",
-    foot="Send, delete, pay, buy, log in, close a window: it asks first (click \"Run\", or say \"confirm\"); \"cancel\" or 30 s with no answer does nothing. Passwords are never typed.",
+    foot="Send, delete, pay, buy, log in: it asks first (click \"Run\", or say \"confirm\"); \"cancel\" or 30 s with no answer does nothing. Reading, clicking, closing a window: no question. Passwords are never typed.",
 )
 
 

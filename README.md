@@ -69,7 +69,7 @@ More things to ask: share an editor window and say "Look at this error, don't ch
 |---|---|
 | ![Confirming a purchase](docs/images/skydive-confirm-buy.png) | ![Conversation record](docs/images/conversation-outcomes.png) |
 
-It only acts after you click "Run" or say / type "confirm"; say "cancel" or give no answer for 30 seconds, and nothing happens. Passwords are never typed for you: when it has to log in, it fills in only the user name and leaves the password to you.
+It only acts after you click "Run" or say / type "confirm"; say "cancel" or give no answer for 30 seconds, and nothing happens. Passwords are never typed for you: when it has to log in, it fills in only the user name and leaves the password to you. Everything else runs without a question: reading the screen, clicking, typing, closing a window (the app itself asks before unsaved work is lost); quitting an app asks unless quitting is what you asked for. With Settings → Codex → File access set to Full access, Codex's own commands and file changes stop asking too.
 
 > Screenshots and recordings come from real runs (real Azure, test data), with demo mode `--alc-demo` hiding resource names and the project list; the recording script is `scripts/readme-demos.mjs`.
 

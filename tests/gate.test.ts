@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asksForConfirmation, assessRisk, confirmAnswer, modeRules, redactSteps, redactText, wantsPassword } from "../src/main/skydive/gate";
+import { asksForConfirmation, assessRisk, computerUseAutoAccept, confirmAnswer, modeRules, redactSteps, redactText, wantsPassword } from "../src/main/skydive/gate";
 import { decide, route, type RouteInput } from "../src/main/skydive/route";
 import { DelegationBridge, type BridgeDeps } from "../src/main/bridge/delegationBridge";
 
@@ -243,5 +243,17 @@ describe("sending runs after a 3 s countdown; the rest waits for a yes", () => {
     expect(countdownOnly(assessRisk("删除这封邮件", [{ press: "Delete" }]).reasons)).toBe(false);
     expect(countdownOnly(assessRisk("发送并删除草稿", [{ press: "Send" }]).reasons)).toBe(false);
     expect(countdownOnly(assessRisk("帮我付款", [{ press: "Pay" }]).reasons)).toBe(false);
+  });
+});
+
+describe("computerUseAutoAccept (round 5: 11 questions for computer use in a browser)", () => {
+  it("reading the screen never asks, whatever the mark", () => {
+    expect(computerUseAutoAccept("get_app_state", "high", true)).toBe(true);
+    expect(computerUseAutoAccept("list_apps", "critical", true)).toBe(true);
+  });
+  it("a high mark asks only for a risky request", () => {
+    expect(computerUseAutoAccept("click", "high", false)).toBe(true); // "Search the test site for pancakes"
+    expect(computerUseAutoAccept("click", "high", true)).toBe(false); // "Buy the blue mug"
+    expect(computerUseAutoAccept("type_text", "medium", true)).toBe(true);
   });
 });

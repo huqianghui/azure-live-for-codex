@@ -140,3 +140,14 @@ export function asksForConfirmation(codexText: string, request?: string): boolea
 
 /** The words that tell Codex the app already asked: it must not stop to ask again. */
 export const CONFIRMED_NOTE = "（用户已经确认执行这一步，直接执行，不要再停下来确认。）";
+
+/**
+ * Whether one of Codex's computer-use tool calls runs without asking (Settings: computer use allowed). Codex marks every
+ * call in a browser high risk, so a high mark alone asked 11 times in 3 cases of round 5 (2026-12-28): reading the
+ * screen never asks; a high or critical mark asks only when the request itself is a send / delete / pay / log-in, which
+ * the app already asked about once before the request reached Codex.
+ */
+export function computerUseAutoAccept(tool: string, riskLevel: string, requestRisky: boolean): boolean {
+  if (/^(get_app_state|list_apps|screenshot|get_screenshot|read_|get_)/i.test(tool)) return true;
+  return !/high|critical/i.test(riskLevel) || !requestRisky;
+}

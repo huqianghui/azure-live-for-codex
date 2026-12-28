@@ -208,7 +208,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
             </select>
           </Row>
           <Row title={tr("附上画面截图", "Attach a screenshot")} desc={tr("委派任务时附上当前共享画面的一张截图", "Attach one screenshot of what is being shared when handing off a task")}><Switch label={tr("附上画面截图", "Attach a screenshot")} checked={st.sendKeyframes} onChange={(v) => save({ sendKeyframes: v })} /></Row>
-          <Row title={tr("允许 Codex 操作电脑上的应用", "Let Codex operate apps on this Mac")} desc={tr("使用 Codex 自带的电脑操作工具；每类操作都需要你确认", "Uses Codex's own computer-use tools; each kind of action needs your approval")}><Switch label={tr("允许 Codex 操作电脑", "Let Codex operate the computer")} checked={st.allowComputerUse} onChange={(v) => save({ allowComputerUse: v })} /></Row>
+          <Row title={tr("允许 Codex 操作电脑上的应用", "Let Codex operate apps on this Mac")} desc={tr("使用 Codex 自带的电脑操作工具；读屏幕、点击、输入不再问你，只有你要求发送、删除、付款、登录时才问", "Uses Codex's own computer-use tools; reading the screen, clicks and typing run without asking; only a send, delete, payment or log-in you asked for is asked")}><Switch label={tr("允许 Codex 操作电脑", "Let Codex operate the computer")} checked={st.allowComputerUse} onChange={(v) => save({ allowComputerUse: v })} /></Row>
         </Section>
       </>
     ),
@@ -317,7 +317,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
     safety: (
       <>
         <Section title={tr("由应用把关", "Guarded by the app")}>
-          <Row title={tr("撤不回的操作先确认", "Confirm actions that can't be undone")} desc={tr("发送、删除、付款、提交、退出、关闭等，执行前在胶囊上等你点“执行”或说“确认”；30 秒不确认就取消，从不自动执行", "Send, delete, pay, submit, quit, close and the like wait on the capsule for you to click \"Run\" or say \"confirm\"; with no confirmation in 30 s they are cancelled, never run automatically")} />
+          <Row title={tr("撤不回的操作先确认", "Confirm actions that can't be undone")} desc={tr("发送、删除、付款、提交、登录，以及不是你要求的退出应用，执行前在胶囊上等你点“执行”或说“确认”；30 秒不确认就取消，从不自动执行。关窗口不再问（应用自己会提醒保存）", "Send, delete, pay, submit, log in, and quitting an app you did not ask to quit wait on the capsule for you to click \"Run\" or say \"confirm\"; with no confirmation in 30 s they are cancelled, never run automatically. Closing a window no longer asks (the app itself offers to save)")} />
           <Row title={tr("密码", "Passwords")} desc={tr("从不替你输入密码；密码框不读取内容，也不往里输入", "Never types a password for you; password fields are never read or typed into")} />
           <Row title={tr("急停", "Emergency stop")} desc={tr("一秒内连按两次 Esc：停下正在做的步骤、待确认的操作、Live 的语音和后台任务；Skydive 保持开启", "Press Esc twice within a second: stops the running step, any pending confirmation, Live's speech and background tasks; Skydive stays on")} />
         </Section>

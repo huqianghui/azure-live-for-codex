@@ -27,7 +27,7 @@ import { azureStream } from "./planner/model";
 import { costUsd } from "./planner/prices";
 import { ActSession, checkDeployment, nodeWs, realtimeUrl, type AxList } from "./skydive/realtimeAct";
 import { AppLedger, type RunningApp } from "./skydive/cleanup";
-import { asksForConfirmation, assessRisk, CONFIRMED_NOTE, confirmAnswer, countdownOnly, modeRules, redactSteps, SEND_COUNTDOWN_MS, wantsPassword } from "./skydive/gate";
+import { asksForConfirmation, assessRisk, computerUseAutoAccept, CONFIRMED_NOTE, confirmAnswer, countdownOnly, modeRules, redactSteps, SEND_COUNTDOWN_MS, wantsPassword } from "./skydive/gate";
 import { parseInstant, type Instant, type LastScroll } from "./skydive/instant";
 import { guideMarks, guidePoint } from "./skydive/guide";
 import { skillFor } from "./skydive/appSkills";
@@ -1574,14 +1574,11 @@ function onServerRequest(req: ServerRequest): void {
       // Computer use is allowed in Settings: each of its tool calls (read the app, click, press a key) no longer asks.
       // Duplicating one file asked 19 times (2026-12-26, freefall's suite); what cannot be undone already asked once
       // for the whole request before it reached Codex (send, delete, buy …), the way freefall's gate asks only then.
-      const highRisk = /high|critical/i.test(String(meta.riskLevel ?? ""));
       // Codex marks computer-use calls in a browser high (safari-008 asked for get_app_state, click, press_key and
       // type_text, 11 questions in 3 cases, round 5): reading the screen never asks, and a high mark asks only when the
       // request itself is a send / delete / pay / log-in — which the app already asked about once before Codex got it.
       const tool = String(meta.tool_name ?? "");
-      const readOnlyTool = /^(get_app_state|list_apps|screenshot|get_screenshot|read_|get_)/i.test(tool);
-      const requestRisky = taskIsRisky(bridge.task?.request ?? "");
-      const autoOk = isComputerUse && state.settings.allowComputerUse && (readOnlyTool || !highRisk || !requestRisky);
+      const autoOk = isComputerUse && state.settings.allowComputerUse && computerUseAutoAccept(tool, String(meta.riskLevel ?? ""), taskIsRisky(bridge.task?.request ?? ""));
       log("codex.elicitation", { connector, tool, risk: String(meta.riskLevel ?? ""), auto: autoOk });
       if (autoOk) {
         codex?.respond(req.id, { action: "accept", content: formDefaults(p), ...(persist.includes("session") ? { _meta: { persist: "session" } } : {}) });
