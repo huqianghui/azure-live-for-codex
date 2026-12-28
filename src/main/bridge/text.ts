@@ -1,6 +1,6 @@
 // Text helpers for the Live <-> Codex bridge. Pure functions, unit-tested.
 import { CLEANUP_RULE } from "../skydive/cleanup";
-import { t, type MessageKey } from "../../shared/i18n";
+import { getLang, t, type MessageKey } from "../../shared/i18n";
 
 /** Rough token estimate: CJK characters ~1 token each, other text ~4 characters per token. */
 export function estimateTokens(text: string): number {
@@ -74,7 +74,7 @@ export function buildTaskPrompt(i: TaskPromptInput): string {
     i.computerUse
       ? "如果用户要你操作电脑上的应用（打开、点击、输入、滚动、读取界面），使用你自带的电脑操作（computer use）工具完成，只操作与任务相关的应用；发送消息、付款、删除等不可撤销的操作先停下来说明。" + CLEANUP_RULE
       : "不要操作桌面上的应用（不使用 computer use 工具）；需要时说明原因。",
-    "完成后，用 3 到 6 行简体中文给出结论。这段结论会被朗读给用户，请避免长代码块和表格；细节可以在结论之后另起段落列出。",
+    getLang() === "en" ? "When done, give the conclusion in 3 to 6 lines of English. It is read aloud to the user, so avoid long code blocks and tables; details can follow in a separate paragraph." : "完成后，用 3 到 6 行简体中文给出结论。这段结论会被朗读给用户，请避免长代码块和表格；细节可以在结论之后另起段落列出。",
   );
   return lines.join("\n");
 }
@@ -96,12 +96,12 @@ export function clampEffort(desired: string, supported: string[]): string | null
 export function autoEffort(request: string, supported: string[]): string | null {
   const t = request;
   let desired = "medium";
-  if (/最高(的)?(推理)?强度|最强推理|ultra/i.test(t)) desired = "ultra";
-  else if (/低强度|快速看|简单看/.test(t)) desired = "low";
-  else if (/架构|设计方案|论文|研究|系统设计/.test(t)) desired = "ultra";
-  else if (/重构|实现|开发|迁移|改造|写一个|新增功能/.test(t)) desired = "high";
-  else if (/分析|排查|为什么|原因|报错|错误|失败|检查/.test(t)) desired = "medium";
-  else if (/看看|查一下|列出|版本|是什么|在哪/.test(t)) desired = "low";
+  if (/最高(的)?(推理)?强度|最强推理|ultra|maximum effort|think hard/i.test(t)) desired = "ultra";
+  else if (/低强度|快速看|简单看|quick look|low effort/i.test(t)) desired = "low";
+  else if (/架构|设计方案|论文|研究|系统设计|architecture|system design|research/i.test(t)) desired = "ultra";
+  else if (/重构|实现|开发|迁移|改造|写一个|新增功能|refactor|implement|migrate|build a|write a|new feature/i.test(t)) desired = "high";
+  else if (/分析|排查|为什么|原因|报错|错误|失败|检查|analy[sz]e|debug|why|error|fail|check/i.test(t)) desired = "medium";
+  else if (/看看|查一下|列出|版本|是什么|在哪|look at|list|version|what is|where is/i.test(t)) desired = "low";
   return clampEffort(desired, supported);
 }
 

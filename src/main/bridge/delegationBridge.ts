@@ -10,6 +10,7 @@
 import type { ShareState, TaskStep, TaskView, TranscriptEntry } from "../../shared/types";
 import { sessionEndText } from "./text";
 import { buildTaskPrompt, estimateTokens, shortCommand, toSpoken } from "./text";
+import { tr } from "../../shared/i18n";
 
 /** instructWithData's closing guard for text the user typed. Moderation is wording-sensitive (S8c, 2026-12-28): a
  *  stricter guard, or this guard after a "tell them the answer read off the screen" rule, ended the session on an
@@ -135,7 +136,7 @@ export class DelegationBridge {
     this.userDeltas = [];
     this.consumed = 0;
     this.seenDelegations.clear();
-    this.addSystem("Live 会话已连接");
+    this.addSystem(tr("Live 会话已连接", "Live session connected"));
     if (this.share.kind !== "none") this.sendShareContext();
     // A task that outlived the previous session keeps running; tell the new session about it quietly.
     if (this.task && this.isActive(this.task)) {
@@ -155,7 +156,7 @@ export class DelegationBridge {
     const changed = share.kind !== this.share.kind || share.label !== this.share.label;
     this.share = share;
     if (changed && this.sessionId) this.sendShareContext();
-    if (changed) this.addSystem(share.kind === "none" ? "已停止共享画面" : `正在共享：${share.label ?? share.kind}`);
+    if (changed) this.addSystem(share.kind === "none" ? tr("已停止共享画面", "Screen sharing stopped") : tr(`正在共享：${share.label ?? share.kind}`, `Sharing: ${share.label ?? share.kind}`));
     this.deps.onChange();
   }
 
@@ -202,7 +203,7 @@ export class DelegationBridge {
         // A client event sent while the session closes (the user hung up, Skydive stopped) is refused by Azure:
         // nothing failed, so it is logged, not shown as an error in the conversation.
         if (/session is closing/i.test(String(ev.error?.message ?? ""))) break;
-        this.addSystem(`Live 错误：${ev.error?.code ?? ""} ${ev.error?.message ?? ""}`.trim());
+        this.addSystem(`${tr("Live 错误：", "Live error: ")}${ev.error?.code ?? ""} ${ev.error?.message ?? ""}`.trim());
         this.deps.onChange();
         break;
       default:
@@ -396,7 +397,7 @@ export class DelegationBridge {
   async submitText(text: string): Promise<void> {
     const t = text.trim();
     if (!t) return;
-    this.transcript.push({ id: ++this.entrySeq, role: "user", text: `（文字）${t}`, startMs: 0, endMs: 0 });
+    this.transcript.push({ id: ++this.entrySeq, role: "user", text: `${tr("（文字）", "(typed) ")}${t}`, startMs: 0, endMs: 0 });
     const active = this.task && this.isActive(this.task) ? this.task : null;
     if (active) await this.steer(active, t, null);
     // Skydive: a typed request gets the same first chance as a spoken one (no transcript wait needed).
@@ -438,8 +439,8 @@ export class DelegationBridge {
       turnId: null,
       request,
       status: "preparing",
-      model: model ?? "（Codex 默认）",
-      effort: effort ?? "（Codex 默认）",
+      model: model ?? tr("（Codex 默认）", "(Codex default)"),
+      effort: effort ?? tr("（Codex 默认）", "(Codex default)"),
       steps: [],
       finalText: "",
       spokenSummary: "",
@@ -456,7 +457,7 @@ export class DelegationBridge {
     this.task = task;
     const at = this.transcript[this.transcript.length - 1]?.endMs ?? 0;
     this.transcript.push({ id: ++this.entrySeq, role: "system", text: "", startMs: at, endMs: at, taskId: task.id });
-    this.step(task, "info", `收到任务：${request}`, true);
+    this.step(task, "info", tr(`收到任务：${request}`, `Task received: ${request}`), true);
     this.deps.onChange();
     try {
       task.threadId = await this.deps.ensureThread();
@@ -469,7 +470,7 @@ export class DelegationBridge {
         if (p) {
           imagePaths.push(p);
           task.keyframe = true;
-          this.step(task, "info", "已附上当前共享画面的截图", true);
+          this.step(task, "info", tr("已附上当前共享画面的截图", "Attached a screenshot of what is being shared"), true);
         }
       }
       const prompt = override ? override + (task.keyframe ? "\n附图是用户此刻的屏幕（共享画面的截图）。" : "") : buildTaskPrompt({
@@ -491,7 +492,7 @@ export class DelegationBridge {
       task.status = "failed";
       task.error = (e as Error).message;
       task.endedAt = this.deps.now();
-      this.step(task, "info", `启动失败：${task.error}`, true);
+      this.step(task, "info", tr(`启动失败：${task.error}`, `Could not start: ${task.error}`), true);
       this.speakResult(task, `后台任务没能启动：${task.error.slice(0, 160)}`);
     }
     this.deps.onChange();
@@ -499,7 +500,7 @@ export class DelegationBridge {
 
   private async steer(task: Task, text: string, delegationId: string | null): Promise<void> {
     task.steers.push(text);
-    this.step(task, "steer", `补充指令：${text}`, true);
+    this.step(task, "steer", tr(`补充指令：${text}`, `Added: ${text}`), true);
     this.deps.onChange();
     if (!task.turnId || !task.threadId) {
       // Turn not started yet: fold the instruction into the request once it starts.
@@ -512,7 +513,7 @@ export class DelegationBridge {
       if (this.sessionId) this.send({ type: "session.commentary.append", delegation_id: target, content: "好的，已把这条补充要求交给正在执行的后台任务。" });
     } catch (e) {
       // The turn finished in between: run the follow-up as its own task.
-      this.step(task, "info", `补充指令未能送达（${(e as Error).message}），改为新任务`, true);
+      this.step(task, "info", tr(`补充指令未能送达（${(e as Error).message}），改为新任务`, `The addition could not be delivered (${(e as Error).message}); started as a new task`), true);
       if (!this.isActive(task)) await this.startTask(text, delegationId);
     }
     this.deps.onChange();
@@ -522,7 +523,7 @@ export class DelegationBridge {
     const t = this.task;
     if (!t || !this.isActive(t)) return;
     t.cancelRequested = true;
-    this.step(t, "info", "用户请求取消后台任务", true);
+    this.step(t, "info", tr("用户请求取消后台任务", "You asked to cancel the background task"), true);
     this.deps.onChange();
     if (t.threadId && t.turnId) await this.deps.interruptTurn({ threadId: t.threadId, turnId: t.turnId });
   }
@@ -535,10 +536,10 @@ export class DelegationBridge {
     const item = params.item;
     switch (method) {
       case "item/started":
-        if (item?.type === "commandExecution") this.progress(t, this.step(t, "command", shortCommand(item.command)), `正在执行命令：${shortCommand(item.command)}`);
-        else if (item?.type === "fileChange") this.progress(t, this.step(t, "file", `修改文件：${(item.changes ?? []).map((c: any) => c.path).join(", ").slice(0, 120)}`), "正在修改文件");
-        else if (item?.type === "mcpToolCall") this.progress(t, this.step(t, "tool", `调用工具：${item.server}/${item.tool}`), `正在调用工具 ${item.tool}`);
-        else if (item?.type === "webSearch") this.progress(t, this.step(t, "tool", `搜索：${item.query ?? ""}`), "正在搜索资料");
+        if (item?.type === "commandExecution") this.progress(t, this.step(t, "command", shortCommand(item.command)), tr(`正在执行命令：${shortCommand(item.command)}`, `Running a command: ${shortCommand(item.command)}`));
+        else if (item?.type === "fileChange") this.progress(t, this.step(t, "file", `${tr("修改文件：", "Changing files: ")}${(item.changes ?? []).map((c: any) => c.path).join(", ").slice(0, 120)}`), tr("正在修改文件", "Changing files"));
+        else if (item?.type === "mcpToolCall") this.progress(t, this.step(t, "tool", `${tr("调用工具：", "Tool: ")}${item.server}/${item.tool}`), tr(`正在调用工具 ${item.tool}`, `Calling the tool ${item.tool}`));
+        else if (item?.type === "webSearch") this.progress(t, this.step(t, "tool", `${tr("搜索：", "Search: ")}${item.query ?? ""}`), tr("正在搜索资料", "Searching"));
         break;
       case "item/completed":
         if (item?.type === "agentMessage" && typeof item.text === "string") {
@@ -561,7 +562,7 @@ export class DelegationBridge {
   /** Called when the app shows an approval prompt for the current task. */
   approvalRequested(title: string): void {
     const t = this.task;
-    if (t) this.step(t, "approval", `等待你的确认：${title}`);
+    if (t) this.step(t, "approval", tr(`等待你的确认：${title}`, `Waiting for your approval: ${title}`));
     if (this.sessionId) this.send({ type: "session.commentary.append", delegation_id: t ? this.primaryDelegation(t) : null, content: `Codex 需要你确认一个操作：${title.slice(0, 120)}。请在应用界面上选择允许或拒绝。` });
     this.deps.onChange();
   }
@@ -622,19 +623,19 @@ export class DelegationBridge {
     t.finalText = (finals.length ? finals.join("\n\n") : (t.answerParts[t.answerParts.length - 1]?.text ?? "")).trim();
     if (status === "interrupted") {
       t.status = "interrupted";
-      this.step(t, "info", "后台任务已取消（已经执行的操作不会自动回滚）", true);
+      this.step(t, "info", tr("后台任务已取消（已经执行的操作不会自动回滚）", "Background task cancelled (steps already done are not rolled back)"), true);
       this.speakResult(t, "后台任务已经取消。注意：取消前已经执行的操作不会自动回滚。");
       return;
     }
     if (status === "failed") {
       t.status = "failed";
-      t.error = turn?.error?.message ?? "未知错误";
-      this.step(t, "info", `后台任务失败：${t.error}`, true);
+      t.error = turn?.error?.message ?? tr("未知错误", "unknown error");
+      this.step(t, "info", tr(`后台任务失败：${t.error}`, `Background task failed: ${t.error}`), true);
       this.speakResult(t, `后台任务失败了：${String(t.error).slice(0, 200)}`);
       return;
     }
     t.status = "completed";
-    this.step(t, "info", "后台任务完成", true);
+    this.step(t, "info", tr("后台任务完成", "Background task done"), true);
     this.speakResult(t, t.finalText ? `后台${String(t.threadId ?? "").startsWith("claude:") ? " Claude" : " Codex"} 的结论：${t.finalText}` : "后台任务完成了，但没有返回文字结论。");
   }
 
