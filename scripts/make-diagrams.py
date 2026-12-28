@@ -1,6 +1,9 @@
 """Generate the README diagrams as animated SVG:
   docs/images/architecture.svg  — who talks to whom, numbered ①–⑥, packets moving in order
-  docs/images/routing.svg       — four routes with example sentences; dots move at each route's real speed
+  docs/images/routing.svg       — five routes with example sentences; dots move at each route's real speed
+  docs/images/how-it-works.svg / .en.svg — the README's diagram, both languages (scripts/diagrams/how-it-works.py)
+
+Every model the app calls is drawn where it is used (owner, 2026-12-28: gpt-realtime and the decision model were missing).
 
 SVG animation (SMIL + CSS) plays inside GitHub's <img>; it stops for prefers-reduced-motion.
 White card background so the diagrams read in GitHub light and dark mode.
@@ -15,6 +18,8 @@ AZ, AZ2, AZS = "#0078d4", "#50e6ff", "#e8f3fc"
 CX, CX2, CXS = "#13804c", "#5fd39a", "#eaf8f0"
 SK, SK2, SKS = "#6d3fd6", "#b69cff", "#f2edff"
 OR, ORS = "#c26a00", "#fff4e2"
+TS, TSS = "#b0306a", "#fdebf3"
+GRS = "#f2f4f7"
 ICONS = {
     "mic": "M12 3.5a3 3 0 013 3v5a3 3 0 01-6 0v-5a3 3 0 013-3zM6 11a6 6 0 0012 0M12 17v3.5",
     "camera": "M3.5 8a2 2 0 012-2h7a2 2 0 012 2v8a2 2 0 01-2 2h-7a2 2 0 01-2-2zM14.5 10.5l6-3v9l-6-3",
@@ -53,11 +58,11 @@ class Svg:
             "</style>"
         )
         self.p.append("<defs>")
-        for name, (a, b) in {"gaz": (AZ, AZ2), "gcx": (CX, CX2), "gsk": (SK, SK2), "gor": (OR, "#ffb84d")}.items():
+        for name, (a, b) in {"gaz": (AZ, AZ2), "gcx": (CX, CX2), "gsk": (SK, SK2), "gor": (OR, "#ffb84d"), "gts": (TS, "#f08cb8"), "ggr": (MUTED, "#c3cad4")}.items():
             self.p.append(f'<linearGradient id="{name}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient>')
         self.p.append('<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f4f8fc"/></linearGradient>')
         self.p.append('<filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0b2545" flood-opacity="0.10"/></filter>')
-        for name, c in {"maz": AZ, "mcx": CX, "msk": SK, "mor": OR, "mgr": MUTED}.items():
+        for name, c in {"maz": AZ, "mcx": CX, "msk": SK, "mor": OR, "mgr": MUTED, "mts": TS}.items():
             self.p.append(f'<marker id="{name}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="{c}"/></marker>')
         self.p.append("</defs>")
         self.p.append(f'<rect width="{w}" height="{h}" rx="18" fill="url(#bg)"/>')
@@ -114,10 +119,10 @@ class Svg:
             "</circle>"
         )
 
-    def chip(self, x, y, s, color, soft, size: float = 13):
+    def chip(self, x, y, s, color, soft, size: float = 13, h: float = 34):
         w = width_of(s, size) + 26
-        self.p.append(f'<rect x="{x}" y="{y}" width="{w:.0f}" height="34" rx="17" fill="{soft}" stroke="{color}" stroke-opacity="0.5"/>')
-        self.text(x + 13, y + 22, s, size, INK, 600)
+        self.p.append(f'<rect x="{x}" y="{y}" width="{w:.0f}" height="{h}" rx="{h / 2}" fill="{soft}" stroke="{color}" stroke-opacity="0.5"/>')
+        self.text(x + 13, y + h / 2 + size * 0.38, s, size, INK, 600)
         return x + w
 
     def save(self, path):
@@ -128,144 +133,176 @@ class Svg:
 
 
 def architecture():
-    g = Svg(1200, 960, "Azure Live for Codex 架构", "你的声音和画面直连 Azure GPT-Live；需要本机能力时交给应用，应用转给本机 Codex 执行，结论再由 Live 说出；Skydive 快速点击由应用直接点。")
+    g = Svg(1200, 1110, "Azure Live for Codex 架构",
+            "声音和画面直连 Azure GPT-Live；Skydive 在应用里做事：即时指令不用模型，其余由规划模型 gpt-6.1-terra 看截图一行一行做，"
+            "做完先过完成检查（TypeSafe 的决策模型 jev-latest，拿不准再问 terra）；演练、引导模式用 gpt-realtime-2.1；重活交给本机 Codex。")
     g.text(40, 50, "Azure Live for Codex 是怎么工作的", 24, INK, 800)
-    g.text(40, 76, "声音和画面直连 Azure；要动你电脑的事交给本机 Codex；结果再由 Live 用语音告诉你", 14, SOFT)
+    g.text(40, 76, "声音和画面直连 Azure；在应用里做的事由规划模型一步一步做，做完先检查；重活交给本机 Codex；结果由 Live 用语音告诉你", 14, SOFT)
 
     # 你
-    g.card(30, 110, 210, 420, "你", "gor", "chat")
-    for i, (ic, a, b) in enumerate([("mic", "麦克风", "说话、随时打断"), ("camera", "摄像头", "拿东西给它看"), ("monitor", "窗口 / 整个桌面", "共享画面"), ("speaker", "扬声器", "听 Live 回答")]):
-        y = 172 + i * 86
-        g.icon(ic, 48, y, 26, OR, ORS)
-        g.text(92, y + 12, a, 15, INK, 700)
-        g.text(92, y + 32, b, 13, SOFT)
+    g.card(30, 110, 200, 690, "你", "gor", "chat")
+    for i, (ic, a, b) in enumerate([("mic", "麦克风", "说话、随时打断"), ("camera", "摄像头", "拿东西给它看"), ("monitor", "窗口 / 桌面", "共享画面"),
+                                    ("list", "打字", "安静地交代任务"), ("speaker", "扬声器", "听 Live 回答"), ("cursor", "你的应用", "Skydive 在里面做事")]):
+        y = 172 + i * 100
+        g.icon(ic, 46, y, 24, OR, ORS)
+        g.text(86, y + 11, a, 15, INK, 700)
+        g.text(86, y + 31, b, 12.5, SOFT)
 
-    # app
-    g.card(290, 110, 440, 620, "Azure Live for Codex（你 Mac 上的应用）", "gaz", "chip")
-    g.block(312, 168, 396, 118, "实时通话", ["麦克风 / 摄像头 / 屏幕 → WebRTC", "固定 1280×800 画面，切换来源不卡旧画面", "画面全黑时提醒你，也告诉 Live"], AZ, AZS, "mic")
-    g.block(312, 306, 396, 178, "调度中枢（主进程）", ["Azure 密钥只在这里，界面拿不到", "把 Live 的委托变成 Codex 任务", "插话并入同一任务，说停就取消", "审批弹窗：拒绝 / 允许一次 / 本次会话都允许", "结论压缩到 500 token，交回 Live"], AZ, AZS, "list")
-    g.block(312, 504, 188, 204, "Skydive 胶囊", ["Control+Space 开关", "屏幕顶部悬浮", "不会录进共享画面", "整个会话只登记一次", "桌面租约"], SK, SKS, "cursor")
-    g.block(520, 504, 188, 204, "快速点击执行器", ["alc-input（Swift）", "Live 说出坐标", "应用约 2 秒点下去", "需要辅助功能权限"], SK, SKS, "bolt")
+    # the app
+    g.card(260, 110, 460, 720, "Azure Live for Codex（你 Mac 上的应用）", "gaz", "chip")
+    g.block(282, 168, 416, 96, "实时通话（窗口进程）", ["麦克风 / 摄像头 / 屏幕 → WebRTC，固定 1280×800 画面", "Live 的声音从扬声器放出来"], AZ, AZS, "mic")
+    g.block(282, 280, 416, 116, "调度中枢（主进程）", ["Azure 密钥只在这里，界面拿不到", "把 Live 的委托变成任务；插话并入，说“停”就取消", "撤不回的操作先问你（胶囊上点“执行”或说“确认”）"], AZ, AZS, "list")
+    g.block(282, 412, 416, 236, "Skydive：在你的应用里做完", [], SK, SKS, "cursor")
+    g.text(298, 466, "① 即时指令（“打开 X”“下一页”）：不用模型，直接做", 12.5, SOFT)
+    g.text(298, 490, "② 规划循环（src/main/planner），每一轮：", 12.5, SOFT)
+    x = 312
+    for j, (lab, col, soft) in enumerate([("截图+元素", SK, "#e9e1ff"), ("写一行", SK, "#e9e1ff"), ("安全关", OR, ORS), ("执行", SK, "#e9e1ff"), ("看结果", SK, "#e9e1ff")]):
+        x = g.chip(x, 500, lab, col, soft, 12, 24)
+        if j < 4:
+            g.text(x + 3, 517, "→", 12, MUTED)
+            x += 17
+    g.text(298, 550, "③ 写 done 之前：完成检查（src/main/planner/checker.ts）", 12.5, SOFT)
+    x = g.chip(312, 560, "决策模型先判断", TS, TSS, 12, 24)
+    g.text(x + 4, 577, "→", 12, MUTED)
+    g.chip(x + 20, 560, "拿不准 / 缺什么：问规划模型", SK, "#e9e1ff", 12, 24)
+    g.text(298, 610, "④ 做不完、要读文件跑命令：交给 Codex，附截图和打开的文件", 12.5, SOFT)
+    g.text(298, 632, "演练、引导模式和关掉规划循环时：gpt-realtime-2.1 单步给出操作", 12.5, MUTED)
+    g.block(282, 664, 416, 112, "alc-input 执行器（Swift）", ["辅助功能：按元素点击、输入、读界面、截目标窗口", "审过的 AppleScript：日历、备忘录、邮件、访达、Excel", "只在主目录里操作，从不删除、从不发送"], SK, SKS, "bolt")
+    g.text(282, 806, "胶囊：Control+Space 开关 Skydive，显示正在做什么、等你确认什么", 12.5, SOFT)
 
     # Azure
-    g.card(790, 110, 380, 310, "Azure OpenAI（你的资源）", "gaz", "cloud")
-    g.block(812, 168, 336, 104, "gpt-live-1.2", ["边听、边说、边看（全双工）", "判断：自己回答，还是交给后台"], AZ, AZS, "chat")
-    g.block(812, 290, 336, 110, "gpt-6.3-astra · gpt-6.1-terra", ["推理与执行（Responses API）", "推理强度可选，Auto 按任务选"], AZ, AZS, "chip")
+    g.card(750, 110, 420, 430, "Azure OpenAI（你的资源）", "gaz", "cloud")
+    g.block(772, 168, 376, 84, "gpt-live-1.2 · 语音", ["边听、边说、边看（全双工，WebRTC）", "自己能答的直接答；要动手的委托给应用"], AZ, AZS, "chat")
+    g.block(772, 266, 376, 104, "gpt-6.1-terra · 规划", ["Skydive 的规划模型：每一轮看截图和元素写操作", "完成检查拿不准时再看一遍，说出缺了什么", "Responses API，带图片；设置里可换部署"], SK, SKS, "chip")
+    g.block(772, 384, 376, 84, "gpt-realtime-2.1 · 单步", ["演练、引导模式，以及关掉规划循环时：", "读辅助功能名单，单步给出要按的元素和要输入的字"], MUTED, GRS, "bolt")
+    g.text(772, 498, "Codex 的推理模型也在这个资源上（按 ~/.codex 的配置，", 12.5, SOFT)
+    g.text(772, 518, "如 gpt-6.3-astra），由 Codex 自己调用", 12.5, SOFT)
+
+    # TypeSafe
+    g.card(750, 560, 420, 134, "TypeSafe（可选）", "gts", "shield", "需要 TYPESAFE_API_KEY")
+    g.block(772, 618, 376, 62, "jev-latest · 决策模型", ["完成检查：只回答“做完了吗”的概率，约 0.3 秒；不发截图"], TS, TSS, "shield")
 
     # Codex
-    g.card(790, 460, 380, 270, "Codex（你本机已安装）", "gcx", "terminal")
-    g.block(812, 518, 336, 104, "codex app-server", ["应用自己启动的子进程 · JSON-RPC", "复用 ~/.codex 的配置、MCP、技能、线程"], CX, CXS, "terminal")
-    g.block(812, 636, 336, 76, "@oai/sky · Codex Computer Use", ["打开、点击、输入、读界面"], CX, CXS, "cursor")
+    g.card(750, 714, 420, 190, "Codex（你本机已安装）", "gcx", "terminal")
+    g.block(772, 772, 376, 112, "codex app-server · 重活", ["应用启动的子进程 · JSON-RPC", "沿用 ~/.codex 的配置、MCP、技能、线程", "Computer Use 操作应用；要权限时先弹窗问你"], CX, CXS, "terminal")
 
     # wires (and the same paths for the moving packets)
-    p1 = "M240,230 H312"
-    p1b = "M708,212 H812"
-    p2 = "M812,250 H760 V360 H708"
-    p3 = "M708,430 H760 V560 H812"
-    p4a = "M1148,560 H1170 V345 H1148"
-    p4b = "M980,622 V636"
-    p6a = "M610,484 V504"
-    p6b = "M614,708 V760 H135 V530"
+    p1 = "M230,216 H282"
+    p1b = "M698,210 H772"
+    p2 = "M772,236 H728 V338 H698"
+    pd = "M490,396 V412"
+    p3 = "M698,470 H742 V318 H772"
+    prt = "M698,440 H772"
+    p4 = "M698,572 H736 V649 H772"
+    p5 = "M698,620 H724 V828 H772"
+    pa = "M490,648 V664"
+    p6 = "M282,720 H230"
     g.wire(p1, OR, "mor", both=True)
     g.wire(p1b, AZ, "maz", both=True)
     g.wire(p2, AZ, "maz", both=True)
-    g.wire(p3, CX, "mcx", both=True, slow=True)
-    g.wire(p4a, CX, "mcx", both=True, slow=True)
-    g.wire(p4b, CX, "mcx")
-    g.wire(p6a, SK, "msk")
-    g.wire(p6b, SK, "msk")
-    g.badge(276, 230, "1", OR)
-    g.badge(760, 212, "1", AZ)
-    g.badge(760, 305, "2", AZ)
-    g.badge(760, 495, "3", CX)
-    g.badge(1170, 452, "4", CX)
-    g.badge(734, 360, "5", AZ)
-    g.badge(374, 760, "6", SK)
-    g.text(392, 787, "点到你的屏幕上", 12, SK, 600)
+    g.wire(pd, SK, "msk")
+    g.wire(p3, SK, "msk", both=True)
+    g.p.append(f'<path d="{prt}" fill="none" stroke="{MUTED}" stroke-width="1.6" stroke-dasharray="4 5" marker-end="url(#mgr)" marker-start="url(#mgr)"/>')
+    g.wire(p4, TS, "mts")
+    g.wire(p5, CX, "mcx", both=True, slow=True)
+    g.wire(pa, SK, "msk")
+    g.wire(p6, SK, "msk")
+    g.badge(256, 216, "1", OR)
+    g.badge(735, 196, "1", AZ)
+    g.badge(728, 290, "2", AZ)
+    g.badge(742, 394, "3", SK)
+    g.badge(256, 720, "3", SK)
+    g.badge(736, 610, "4", TS)
+    g.badge(724, 740, "5", CX)
 
-    # packets in order: ① → ② → ③ → ④ → ⑤ → ① back; ⑥ separately
-    C = 12
-    g.dot(p1, OR, C, 0.0, 0.6)
-    g.dot(p1b, AZ, C, 0.6, 1.3)
-    g.dot(p2, AZ, C, 1.6, 2.6)
-    g.dot(p3, CX, C, 2.8, 4.2)
-    g.dot(p4a, CX, C, 4.3, 5.8)
-    g.dot(p3, CX, C, 6.0, 7.2, reverse=True)
-    g.dot(p2, AZ, C, 7.3, 8.2, reverse=True)
-    g.dot(p1b, AZ, C, 8.3, 8.9, reverse=True)
-    g.dot(p1, OR, C, 8.9, 9.4, reverse=True)
-    g.dot(p6a, SK, C, 10.0, 10.3, r=5)
-    g.dot(p6b, SK, C, 10.3, 11.6, r=5)
+    # packets in order: ① → ② → ③ (planner ↔ terra, then the helper acts) → ④ → ② back → ① back; ⑤ separately
+    C = 14
+    g.dot(p1, OR, C, 0.0, 0.5)
+    g.dot(p1b, AZ, C, 0.5, 1.1)
+    g.dot(p2, AZ, C, 1.3, 2.2)
+    g.dot(pd, SK, C, 2.2, 2.5, r=5)
+    g.dot(p3, SK, C, 2.6, 3.6)
+    g.dot(p3, SK, C, 3.8, 4.8, reverse=True)
+    g.dot(pa, SK, C, 4.9, 5.2, r=5)
+    g.dot(p6, SK, C, 5.2, 5.7, r=5)
+    g.dot(p4, TS, C, 6.0, 6.6)
+    g.dot(p2, AZ, C, 7.0, 7.9, reverse=True)
+    g.dot(p1b, AZ, C, 8.0, 8.6, reverse=True)
+    g.dot(p1, OR, C, 8.6, 9.1, reverse=True)
+    g.dot(p5, CX, C, 10.0, 11.6)
+    g.dot(p5, CX, C, 12.0, 13.4, reverse=True)
 
-    # plain-language steps
     steps = [
-        ("1", OR, "你说话、共享画面：声音和画面直接连到 Azure 的 gpt-live-1.2，它边听边看，一秒内就能开口。"),
-        ("2", AZ, "要动你电脑的事（读代码、跑命令、操作应用），Live 交给应用；应用从对话转写里拼出完整的任务。"),
-        ("3", CX, "应用把任务交给本机 Codex：新建任务；你中途插话就并进同一个任务；说“停”就取消。"),
-        ("4", CX, "Codex 用 Azure 推理模型思考，用 @oai/sky 操作应用；需要权限时先弹窗问你。"),
-        ("5", AZ, "结论压缩后交回 Live，用语音告诉你；完整内容显示在任务卡片里。"),
-        ("6", SK, "Skydive 快速点击：画面里看得见的按钮，Live 直接说出坐标，应用约 2 秒点下去，不经过 Codex。"),
+        ("1", OR, "你说话、共享画面：声音和画面直接连到 Azure 的 gpt-live-1.2，它边听边看，一秒内就能开口；回答从扬声器放出来。"),
+        ("2", AZ, "要动手的事，Live 委托给应用；应用从对话转写里拼出完整任务，做完把结论交回 Live 用语音说出。"),
+        ("3", SK, "Skydive：规划模型 gpt-6.1-terra 每一轮看截图和元素写一行，过安全关后由 alc-input 在你的应用里执行，看结果再写下一行。"),
+        ("4", TS, "写 done 之前先检查：决策模型 jev-latest 先判断（约 0.3 秒）；拿不准，或判断没做完时，gpt-6.1-terra 说出缺了什么，回去补上。"),
+        ("5", CX, "做不完、要读代码跑命令、跨应用：交给本机 Codex（app-server），它用自己配置的模型和 Computer Use；完整内容在任务卡片里。"),
     ]
     for i, (n, c, s) in enumerate(steps):
-        y = 822 + i * 22
+        y = 948 + i * 26
         g.p.append(f'<circle cx="48" cy="{y - 5}" r="9" fill="{c}"/>')
         g.text(48, y - 1, n, 11, "#ffffff", 700, "middle")
         g.text(66, y, s, 13.5, INK)
+    g.text(40, 1086, "灰色虚线：gpt-realtime-2.1 只在演练、引导模式和关掉规划循环时使用。决策模型可在“设置 → Skydive → 规划与完成检查”里换掉或关掉。", 12.5, MUTED)
     g.save("docs/images/architecture.svg")
 
 
 def routing():
-    g = Svg(1200, 1000, "一句话进来之后走哪条路", "四条路线：Live 直接回答约 1 秒；Codex 任务约 30–60 秒；Skydive 快速点击约 2 秒；Skydive 多步操作每步约 6–15 秒。")
+    g = Svg(1200, 1190, "一句话进来之后走哪条路",
+            "五条路线：Live 直接回答约 1 秒；即时指令约 0.3 秒，不用模型；Skydive 规划循环中位 14 秒，做完先检查；交给 Codex 1–3 分钟；演练和引导用 gpt-realtime-2.1 约 2 秒。")
     g.text(40, 50, "你说一句话，应用走哪条路", 24, INK, 800)
-    g.text(40, 76, "每条路线下面的小光点按真实速度在跑：越快的路线跑得越快", 14, SOFT)
+    g.text(40, 76, "每条路线下面的小光点按真实速度在跑：越快的路线跑得越快；右上角写着这条路用的模型", 14, SOFT)
 
-    # entry
     x = 40
     x = g.chip(x, 100, "你说了一句话", OR, ORS) + 16
     g.wire(f"M{x - 14},117 H{x + 4}", MUTED, "mgr")
     x = g.chip(x + 10, 100, "gpt-live-1.2 实时转写，边听边看", AZ, AZS) + 16
     g.wire(f"M{x - 14},117 H{x + 4}", MUTED, "mgr")
-    g.chip(x + 10, 100, "按下面四种情况分流", AZ, AZS)
+    g.chip(x + 10, 100, "按下面五种情况分流", AZ, AZS)
 
     lanes = [
-        ("A", "Live 直接回答", "不经过 Codex", AZ, AZS, "gaz", "chat",
+        ("A", "Live 直接回答", "不经过应用的模型", AZ, AZS, "gaz", "chat", "gpt-live-1.2",
          "“画面里这个报错是什么意思？”",
          ["Live 听懂", "看共享画面", "直接用语音回答"], "约 1 秒", 1.2,
          "闲聊、解释概念、读画面上能看清的内容"),
-        ("B", "交给 Codex（Live Agent）", "普通模式", CX, CXS, "gcx", "terminal",
+        ("B", "即时指令", "整句是固定说法", OR, ORS, "gor", "bolt", "不用模型",
+         "“打开日历”“下一页”",
+         ["应用认出整句", "直接执行", "Live 一句话确认"], "约 0.3 秒", 0.5,
+         "打开应用、翻页、滚动、缩放、撤销等；在 Skydive 里、开了快速操作时"),
+        ("C", "Skydive 规划循环", "在当前应用里一步一步做", SK, SKS, "gsk", "cursor", "gpt-6.1-terra · jev-latest",
+         "“在 A1 输入客户，B1 输入金额……”",
+         ["截图+元素", "terra 写一行", "安全关 → 执行", "看结果", "完成检查"], "中位 14 秒", 5.0,
+         "完成检查：决策模型 jev-latest 先判断，拿不准再问 terra；没做完就回去补，最多两次"),
+        ("D", "交给 Codex", "读代码、跑命令、跨应用", CX, CXS, "gcx", "terminal", "Codex 自己配置的模型",
          "“帮我检查当前项目，先不要改代码”",
-         ["Live 委托", "应用拼出任务 + 截图", "Codex 只读执行", "Live 说出结论"], "约 30–60 秒", 7.0,
-         "中途说“等一下，先查 API 版本”→ 并入同一任务；说“停”→ 取消（已做的不回滚）"),
-        ("C", "Skydive 快速点击", "画面里看得见的单个目标", SK, SKS, "gsk", "bolt",
-         "“点一下保存按钮”",
-         ["Live 看画面定位", "说“点击 x, y”", "应用换算到屏幕", "alc-input 点下去"], "约 2 秒", 2.2,
-         "需要辅助功能权限；同一句话不会再交给 Codex"),
-        ("D", "Skydive 多步操作", "目标不在画面里或要好几步", OR, ORS, "gor", "cursor",
-         "“打开计算器，算一下十二乘以三十四”",
-         ["应用直接转交", "预热的执行线程", "Codex + @oai/sky 操作", "读结果，Live 说出"], "每步 6–15 秒", 5.0,
-         "每句话都由应用转交，不依赖 Live 是否委托；整个会话只登记一次桌面租约"),
+         ["Live 委托 / Skydive 交接", "应用拼出任务 + 截图", "Codex 执行", "Live 说出结论"], "1–3 分钟", 7.0,
+         "中途插话并入同一任务；说“停”就取消（已做的不回滚）"),
+        ("E", "演练 / 引导", "只说、只标出，不动手", MUTED, GRS, "ggr", "list", "gpt-realtime-2.1",
+         "“演练：把这个文件夹按类型排”",
+         ["读辅助功能名单", "给出一步操作", "说出来 / 在屏幕上标出"], "约 2 秒", 2.2,
+         "关掉规划循环时，单步静默操作也走这条路"),
     ]
+    marks = {AZ: "maz", CX: "mcx", SK: "msk", OR: "mor", TS: "mts", MUTED: "mgr"}
     top = 160
     lane_h = 168
     bus_x = 40
-    g.wire(f"M{bus_x + 20},134 V{top + 3 * lane_h + 70}", MUTED, "mgr")
-    for i, (key, name, tag, c, soft, grad, ic, example, steps, latency, secs, note) in enumerate(lanes):
+    g.wire(f"M{bus_x + 20},134 V{top + 4 * lane_h + 70}", MUTED, "mgr")
+    for i, (key, name, tag, c, soft, grad, ic, model, example, steps, latency, secs, note) in enumerate(lanes):
         y = top + i * lane_h
         g.p.append(f'<g filter="url(#sh)"><rect x="80" y="{y}" width="1090" height="{lane_h - 20}" rx="16" fill="#ffffff"/></g>')
         g.p.append(f'<rect x="80" y="{y}" width="10" height="{lane_h - 20}" rx="5" fill="url(#{grad})"/>')
-        g.wire(f"M{bus_x + 20},{y + 40} H80", c, {AZ: "maz", CX: "mcx", SK: "msk", OR: "mor"}[c])
+        g.wire(f"M{bus_x + 20},{y + 40} H80", c, marks[c])
         g.icon(ic, 106, y + 18, 26, c, soft)
         g.text(150, y + 30, f"{key}. {name}", 18, c, 800)
         g.text(150, y + 52, tag, 13, MUTED)
-        # example bubble
         bw = width_of(example, 14) + 30
-        g.p.append(f'<rect x="420" y="{y + 14}" width="{bw:.0f}" height="38" rx="19" fill="{soft}"/>')
-        g.text(435, y + 39, example, 14, INK, 600)
-        # latency badge
+        g.p.append(f'<rect x="430" y="{y + 14}" width="{bw:.0f}" height="38" rx="19" fill="{soft}"/>')
+        g.text(445, y + 39, example, 14, INK, 600)
         lw = width_of(latency, 15) + 30
         g.p.append(f'<rect x="{1150 - lw:.0f}" y="{y + 14}" width="{lw:.0f}" height="38" rx="19" fill="url(#{grad})"/>')
         g.text(1150 - lw / 2, y + 39, latency, 15, "#ffffff", 800, "middle")
-        # steps
+        g.text(1150, y + 76, f"模型：{model}", 12.5, c, 700, "end")
         sx = 106
         sy = y + 72
         xs = []
@@ -273,27 +310,25 @@ def routing():
             nx = g.chip(sx, sy, s, c, soft)
             xs.append((sx, nx))
             if j < len(steps) - 1:
-                g.wire(f"M{nx + 4},{sy + 17} H{nx + 28}", c, {AZ: "maz", CX: "mcx", SK: "msk", OR: "mor"}[c])
+                g.wire(f"M{nx + 4},{sy + 17} H{nx + 28}", c, marks[c])
             sx = nx + 34
-        # a dot that runs the steps at the route's speed
-        # a thin track under the steps; the dot runs it at the route's real speed
         ty = sy + 44
         path = f"M{xs[0][0] + 8},{ty} H{xs[-1][1] - 8}"
         g.p.append(f'<path d="{path}" stroke="{c}" stroke-opacity="0.18" stroke-width="4" stroke-linecap="round" fill="none"/>')
         g.dot(path, c, secs + 0.8, 0.0, secs, r=6)
         g.text(106, y + 136, note, 13, SOFT)
 
-    # guard rails
-    gy = top + 4 * lane_h + 4
+    gy = top + 5 * lane_h + 4
     g.p.append(f'<g filter="url(#sh)"><rect x="40" y="{gy}" width="1130" height="148" rx="16" fill="#ffffff"/></g>')
     g.icon("shield", 58, gy + 16, 24, AZ, AZS)
     g.text(96, gy + 34, "任何一条路都适用的保护", 17, INK, 800)
     rails = [
-        ("要执行命令、改文件、用工具", "先弹窗问你：拒绝 / 允许一次 / 本次会话都允许"),
+        ("撤不回的操作", "发送、删除、付款、提交、关闭：先问你，30 秒不确认就取消"),
         ("桌面正被别的代理占用", "Skydive 不开始，胶囊上写明是谁占着"),
         ("共享的画面是黑的", "提醒你，并告诉 Live 看不到，不许它猜"),
         ("Azure 限流（429）", "提示“请 N 秒后再试”"),
         ("想马上停下", "连按两次 Esc、点停止键，或再按 Control+Space"),
+        ("密码", "从不代填；密码框不读也不输入"),
     ]
     for i, (a, b) in enumerate(rails):
         col, row = i % 2, i // 2
@@ -307,3 +342,6 @@ def routing():
 
 architecture()
 routing()
+# The README's diagram, both languages (its own layout, no animation).
+import runpy  # noqa: E402
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "diagrams", "how-it-works.py"), run_name="__main__")

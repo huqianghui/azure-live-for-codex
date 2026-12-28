@@ -27,6 +27,7 @@ const api: RendererApi = {
   resumeThread: (id) => ipcRenderer.invoke(IPC.resumeThread, id),
   restartCodex: () => ipcRenderer.invoke(IPC.restartCodex),
   checkRealtime: (model) => ipcRenderer.invoke(IPC.checkRealtime, model),
+  checkDecider: () => ipcRenderer.invoke(IPC.checkDecider),
   onState: (cb) => on(IPC.state, cb),
   onLiveSend: (cb) => on(IPC.liveSend, cb),
   onKeyframeRequest: (cb) => on(IPC.keyframeRequest, cb),

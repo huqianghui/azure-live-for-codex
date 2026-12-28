@@ -104,6 +104,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
   const [previewing, setPreviewing] = useState(false);
   const [rtCheck, setRtCheck] = useState<string | null>(null);
   const [rtCustom, setRtCustom] = useState(false);
+  const [decCheck, setDecCheck] = useState<string | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) onClose();
@@ -238,6 +239,38 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           <Row title={tr("快速操作", "Fast actions")} desc={tr("需要“辅助功能”权限：应用直接点击和输入，不经过 Codex", "Needs the Accessibility permission: the app clicks and types directly, without Codex")}><Switch label={tr("快速操作", "Fast actions")} checked={st.skydiveDirectClick} onChange={(v) => save({ skydiveDirectClick: v })} /></Row>
           <Row title={tr("移动鼠标时暂停 Codex 的操作", "Pause Codex when you move the mouse")} desc={tr("实验性：分不清是你还是 Codex 的工具在移动指针，可能误停", "Experimental: it can't tell whether you or Codex's tools moved the pointer, so it may stop by mistake")}><Switch label={tr("移动鼠标时暂停", "Pause on mouse move")} checked={st.skydiveMouseTakeover} onChange={(v) => save({ skydiveMouseTakeover: v })} /></Row>
         </Section>
+        <Section title={tr("规划与完成检查", "Planner and done check")}>
+          <Row title={tr("规划模型", "Planner model")} desc={tr("每一轮看截图和界面元素、一行一行写出操作（Azure 上的部署名，要支持图片）", "Looks at the screenshot and the elements each turn and writes the steps line by line (an Azure deployment name; it must take images)")}>
+            <input className="sinput" value={st.skydivePlannerModel} placeholder="gpt-6.1-terra" onChange={(e) => save({ skydivePlannerModel: e.target.value.trim() })} />
+          </Row>
+          <Row title={tr("完成检查", "Done check")} desc={st.skydiveDoneCheck === "off"
+            ? tr("关闭：规划模型说做完了就算做完了", "Off: when the planner says done, it counts as done")
+            : st.skydiveDoneCheck === "decider" && !s.env.hasDeciderKey
+              ? tr("没有找到决策模型的密钥（环境变量 TYPESAFE_API_KEY），现在只用规划模型检查", "No decision model key found (the TYPESAFE_API_KEY environment variable): only the planner model checks for now")
+              : tr("说“做完了”之前，对照执行过的步骤、结果和屏幕再看一遍；缺了什么就回去补", "Before \"done\" is believed, the steps that ran, their results and the screen are checked again; anything missing is done next")}>
+            <select className="sselect" value={st.skydiveDoneCheck} onChange={(e) => save({ skydiveDoneCheck: e.target.value as Settings["skydiveDoneCheck"] })}>
+              <option value="decider">{tr("先用决策模型，拿不准再用规划模型（推荐）", "Decision model first, the planner model when unclear (recommended)")}</option>
+              <option value="model">{tr("只用规划模型", "The planner model only")}</option>
+              <option value="off">{tr("关闭", "Off")}</option>
+            </select>
+          </Row>
+          {st.skydiveDoneCheck === "decider" && (
+            <>
+              <Row title={tr("决策模型", "Decision model")} desc={tr("TypeSafe 的 System One 接口，只回答“是否做完”的概率，约 0.3 秒；默认 jev-latest", "TypeSafe's System One API: it only answers how likely the task is done, in about 0.3 s; default jev-latest")}>
+                <input className="sinput" value={st.skydiveDeciderModel} placeholder="jev-latest" onChange={(e) => { setDecCheck(null); save({ skydiveDeciderModel: e.target.value.trim() }); }} />
+              </Row>
+              <Row title={tr("接口地址", "API base")} desc={tr("默认 https://api.typesafe.ai/v1", "Default https://api.typesafe.ai/v1")}>
+                <input className="sinput" value={st.skydiveDeciderBaseUrl} placeholder="https://api.typesafe.ai/v1" onChange={(e) => { setDecCheck(null); save({ skydiveDeciderBaseUrl: e.target.value.trim() }); }} />
+              </Row>
+              <Row title={tr("密钥", "Key")} desc={s.env.hasDeciderKey
+                ? tr("已从环境变量 TYPESAFE_API_KEY 读到（应用不保存、不显示密钥）", "Read from the TYPESAFE_API_KEY environment variable (the app never stores or shows it)")
+                : tr("没有找到。在 ~/.zshrc 里 export TYPESAFE_API_KEY=…，然后重启应用", "Not found. export TYPESAFE_API_KEY=… in ~/.zshrc, then restart the app")} />
+              <Row title={tr("测试连接", "Test connection")} desc={decCheck ?? tr("用一段编造的内容问一次，看模型、地址和密钥是否可用", "Asks once with made-up content to see whether the model, the address and the key work")}>
+                <button className="btn" disabled={!s.env.hasDeciderKey} onClick={async () => { setDecCheck(tr("正在询问…", "Asking…")); const r = await api.checkDecider(); setDecCheck(r.ok ? tr(`可用（${r.ms} ms，p=${r.p?.toFixed(2)}）`, `Works (${r.ms} ms, p=${r.p?.toFixed(2)})`) : tr(`不可用：${r.error}`, `Not available: ${r.error}`)); }}>{tr("测试", "Test")}</button>
+              </Row>
+            </>
+          )}
+        </Section>
         <Section title={tr("静默操作", "Silent acting")}>
           {(() => {
             const cur = st.skydiveRealtimeModel;
@@ -299,7 +332,13 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
         <Section title={tr("发给 Azure 的内容", "Sent to Azure")}>
           <Row title="GPT-Live" desc={tr("通话时的麦克风声音；共享时的画面（整个桌面、一个窗口或摄像头），共享期间一直在发", "Your microphone during a call; while sharing, the picture (whole desktop, one window or the camera), sent the whole time")} />
           <Row title={tr("gpt-realtime（静默操作）", "gpt-realtime (silent acting)")} desc={tr("你的请求文字、当前应用的按钮和输入框名字（不含密码框内容）、该应用的备注", "The text of your request, the names of the buttons and fields of the app in use (never password field contents), that app's notes")} />
+          <Row title={tr("规划模型（Skydive）", "Planner model (Skydive)")} desc={tr("你的请求文字、正在操作的应用窗口的截图、它的界面元素和屏幕文字（不含密码框内容）、该应用的备注；开了完成检查时，这些和执行过的步骤会再发一次", "The text of your request, a screenshot of the window being operated, its elements and on-screen text (never password field contents), that app's notes; with the done check on, these and the steps that ran are sent once more")} />
           <Row title="Codex" desc={tr("交给后台的请求、开了截图时的一张画面截图，以及 Codex 自己读取的文件和界面", "Requests handed to the background, one screenshot when that is on, and the files and screens Codex reads itself")} />
+        </Section>
+        <Section title={tr("发给 TypeSafe 的内容", "Sent to TypeSafe")}>
+          <Row title={tr("决策模型（完成检查）", "Decision model (done check)")} desc={s.env.hasDeciderKey && st.skydiveDoneCheck === "decider"
+            ? tr("完成检查时：请求文字、执行过的步骤和结果、应用名和窗口名、屏幕上的文字（不发截图）", "At each done check: the request text, the steps that ran and their results, the app and window names, the on-screen text (no screenshot)")
+            : tr("现在不发：没有密钥，或者完成检查没有选决策模型", "Nothing for now: no key, or the done check is not set to the decision model")} />
         </Section>
         <Section title={tr("留在本机", "Stays on your Mac")}>
           <Row title={tr("涂黑密码管理器", "Black out password managers")} desc={tr("共享整个桌面时，把 1Password、Bitwarden、KeePassXC、钥匙串访问、“密码”等窗口和系统的密码对话框涂黑，不发给 Live 和 Codex", "When sharing the whole desktop, windows of 1Password, Bitwarden, KeePassXC, Keychain Access, Passwords and the system's password dialogs are blacked out and never sent to Live or Codex")}>

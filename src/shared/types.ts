@@ -43,6 +43,14 @@ export interface Settings {
   skydivePlanner: boolean;
   /** Azure deployment for the planner (Responses API with images). */
   skydivePlannerModel: string;
+  /** The check before the planner's done is believed (src/main/planner/checker.ts): "decider" asks the decision model
+   *  first and the planner model only when it is not clear (the planner model alone when no decider key is set);
+   *  "model" the planner model only; "off" no check. */
+  skydiveDoneCheck: "decider" | "model" | "off";
+  /** The decision model (TypeSafe System One, e.g. Jev) and its API base. The key is the TYPESAFE_API_KEY environment
+   *  variable, never stored by the app. */
+  skydiveDeciderModel: string;
+  skydiveDeciderBaseUrl: string;
   /** How Skydive acts: background (default: the app in use stays in front, the pointer is not used), drive (real
    *  pointer and keyboard, the app is brought to the front), dryRun (show the steps, do nothing), guide (point, never act). */
   skydiveActMode: SkydiveActMode;
@@ -142,6 +150,8 @@ export interface EnvironmentInfo {
   demo?: boolean;
   azureKeyEnv: string;
   hasAzureKey: boolean;
+  /** TYPESAFE_API_KEY is set (the decision model's key). */
+  hasDeciderKey?: boolean;
   codexProvider: string | null;
   problems: string[];
 }
@@ -304,6 +314,8 @@ export interface RendererApi {
   restartCodex(): Promise<void>;
   /** Open a short realtime session on the deployment to see whether it exists and answers. */
   checkRealtime(model: string): Promise<{ ok: boolean; ms?: number; error?: string }>;
+  /** One question to the decision model with made-up content, to see whether the model, base and key work. */
+  checkDecider(): Promise<{ ok: boolean; ms?: number; p?: number; error?: string }>;
   onState(cb: (s: AppState) => void): () => void;
   onLiveSend(cb: (event: Record<string, unknown>) => void): () => void;
   onKeyframeRequest(cb: (reqId: string) => void): () => void;
@@ -349,6 +361,7 @@ export const IPC = {
   resumeThread: "codex:resumeThread",
   restartCodex: "codex:restart",
   checkRealtime: "skydive:checkRealtime",
+  checkDecider: "skydive:checkDecider",
   state: "state:update",
   liveSend: "live:send",
   keyframeRequest: "live:keyframeRequest",

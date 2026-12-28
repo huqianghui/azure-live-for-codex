@@ -192,6 +192,12 @@ entry 3/3, a row of Excel cells left out 3/3, a photo not moved 3/3) and passed 
 typed in by hand where the text alone does not show which day is on screen (3/3 unsure); in the app the screenshot is
 attached. Not yet run on the screen.
 
+A decision model first (freefall's own design: its decider, here TypeSafe's `jev-latest` through the System One API),
+the same 10 cases × 3, text only (`.scratch/jev-probe2.mts`): a plain "is it done?" question **28/30** (the to-do entry
+passed twice, p 0.54 and 0.60); with the check's rules **30/30**, median **0.3 s** (terra 1–3 s). The closest call was the
+to-do entry at p 0.43, so the app takes p ≥ 0.65 as done and p < 0.35 as not done, and asks terra in between; terra also
+names what is missing when Jev says not done.
+
 Also from the logs: the Excel long request ("在 A1 输入客户，B1 输入金额 … B3 输入 120") took 11 planner turns through
 the Go To dialog once per cell; `excel.set` now fills the cells in one line (compiles; not run against Excel yet).
 

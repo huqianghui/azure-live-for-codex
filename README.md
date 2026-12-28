@@ -100,7 +100,7 @@ At the core of Skydive is a **planner loop** (`src/main/planner`):
 - **Look**: each turn, the planner model (default `gpt-6.1-terra`) gets a screenshot of the window, the numbered UI elements (`#3 button "New Note"`), the text on screen and the menu commands.
 - **Act as it writes**: the model writes one command per line, and each line runs as soon as it is written; once the UI settles it looks at the result, until the task is done. Before it says "done", it must see the evidence in a screenshot or a returned result.
 - **Shortcut actions**: common actions in Calendar, Notes, Mail, Finder and Excel (filling many cells at once) run in one step through vetted AppleScript, only inside your home folder, never deleting, never sending.
-- **Done check**: before a "done" is believed, a second model call compares the task with every line that ran, its result, the text on screen and a fresh screenshot; if something is missing (an event only put on the to-do list, a row of cells left out) the planner goes back and does it.
+- **Done check**: before a "done" is believed, it is checked against the task, every line that ran, its result and what is on screen. A **decision model** answers first (TypeSafe's `jev-latest`, about 0.3 s, only how likely it is done); when it is unsure, or says not done, the planner model looks again with a fresh screenshot and names what is missing (an event only put on the to-do list, a row of cells left out), and the planner goes back and does it. Without a decision model key, the planner model checks alone.
 - **Safety gate**: every line is checked before it runs; risky buttons and shortcuts ask you first, and password fields are never typed into.
 
 ## Test results
@@ -121,7 +121,7 @@ Round-by-round records and the reason for each case: [test results](docs/TEST-RE
 
 ## Install
 
-1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy `gpt-live-1.2` and the planner model (default `gpt-6.1-terra`) on the same Azure resource.
+1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy `gpt-live-1.2` and the planner model (default `gpt-6.1-terra`) on the same Azure resource; `gpt-realtime-2.1` is used only in Rehearse / Guide mode. Optional: export `TYPESAFE_API_KEY` for the decision model of the done check (Settings → Skydive → Planner and done check, where the model, its address and a connection test are).
 2. **Build**:
 
    ```bash

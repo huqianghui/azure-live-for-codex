@@ -3,7 +3,7 @@
 // is complete — through the gate first. After the turn the screen settles and the next turn sees the result, until
 // the model writes done, hands off to Codex, needs the user, or the limits are reached.
 import { parseAction, scriptFor, type AppleAction } from "./appleActions";
-import { checkDone } from "./checker";
+import { checkTiered, type Decide } from "./checker";
 import { judge, taskIsRisky } from "./gate";
 import { parseLine, type Command, type Parsed } from "./lines";
 import type { Stream, Usage } from "./model";
@@ -38,6 +38,8 @@ export interface PlannerDeps {
   home?: string;
   /** The model for the done check (checker.ts); without it the planner's done stands as before. */
   check?: Stream;
+  /** A fast decision model asked first (Jev); the check model only when it is not clear. */
+  decide?: Decide;
 }
 export type PlannerResult = { status: "done" | "handoff" | "asked" | "stopped" | "failed" | "limit"; text: string; turns: number; ms: number; usage: Usage; lines: number };
 
@@ -177,9 +179,9 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       const now = acted || changed ? (await d.list()) ?? list : list;
       const nowShot = now === list ? shot : await d.shot(now.pid).catch(() => null);
       const texts = [...(now.texts ?? []).map((t) => t.text), ...now.elements.slice(0, 80).map((e) => e.name)];
-      const c = await checkDone(d.check, { task, claim: finished.text, actions: history.filter((h) => !h.startsWith("(")), app: now.app, window: now.window, texts, image: nowShot?.jpeg ?? null });
+      const c = await checkTiered({ task, claim: finished.text, actions: history.filter((h) => !h.startsWith("(")), app: now.app, window: now.window, texts, image: nowShot?.jpeg ?? null }, d.check, d.decide);
       if (c.usage) { usage.input += c.usage.input; usage.output += c.usage.output; usage.cached += c.usage.cached; }
-      d.log("planner.check", { turn, done: c.verdict?.done ?? null, unsure: c.verdict?.unsure ?? null, missing: c.verdict?.missing ?? "", ms: c.ms, error: c.error });
+      d.log("planner.check", { turn, by: c.by, p: c.p, done: c.verdict?.done ?? null, unsure: c.verdict?.unsure ?? null, missing: c.verdict?.missing ?? "", ms: c.ms, error: c.error });
       if (c.verdict && !c.verdict.done) {
         checkRejects++;
         lastMissing = c.verdict.missing || tr("没说缺什么", "not said what");

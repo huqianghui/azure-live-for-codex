@@ -329,3 +329,35 @@ describe("excel.set", () => {
     expect(scriptFor({ do: "excel.set", cells: {} })).toEqual({ error: 'excel.set needs "cells": {"A1": "…"}' });
   });
 });
+
+describe("checkTiered: the decision model first, the check model when unclear", async () => {
+  const { checkTiered, jevDecide } = await import("../src/main/planner/checker");
+  const input = { task: "t", claim: "c", actions: ["press #1 → ok"], app: "Notes", window: "Notes", texts: [], image: null };
+  const model = (reply: string) => {
+    let calls = 0;
+    const s: Stream = async (_t, onDelta) => { calls++; onDelta(reply); return { usage: null, firstMs: 1, ms: 1 }; };
+    return { s, calls: () => calls };
+  };
+  it("clearly done: the model is not asked", async () => {
+    const m = model('{"done": false, "missing": "x"}');
+    const r = await checkTiered(input, m.s, async () => 0.9);
+    expect(r).toMatchObject({ by: "decider", p: 0.9, verdict: { done: true } });
+    expect(m.calls()).toBe(0);
+  });
+  it("clearly not: not done even if the model says done; the model's missing is used when it agrees", async () => {
+    const yes = await checkTiered(input, model('{"done": true}').s, async () => 0.1);
+    expect(yes.verdict).toMatchObject({ done: false, missing: "the check found nothing that shows it" });
+    const no = await checkTiered(input, model('{"done": false, "missing": "李四 missing"}').s, async () => 0.2);
+    expect(no).toMatchObject({ by: "both", verdict: { done: false, missing: "李四 missing" } });
+  });
+  it("in between, or no decider answer: the model decides", async () => {
+    expect((await checkTiered(input, model('{"done": true}').s, async () => 0.5)).verdict?.done).toBe(true);
+    expect(await checkTiered(input, model('{"done": false, "missing": "y"}').s, async () => null)).toMatchObject({ by: "model", verdict: { done: false } });
+  });
+  it("jevDecide reads System One's noul and returns null on errors", async () => {
+    const ok = jevDecide("k", { fetchImpl: (async () => new Response(JSON.stringify({ answers: { step_done: { type: "noul", noul: 0.8 } } }))) as typeof fetch });
+    expect(await ok(input)).toBe(0.8);
+    const bad = jevDecide("k", { fetchImpl: (async () => new Response("nope", { status: 500 })) as typeof fetch });
+    expect(await bad(input)).toBeNull();
+  });
+});

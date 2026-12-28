@@ -20,6 +20,7 @@ import { InputExecutor } from "./skydive/inputExecutor";
 import { EscDetector, emergencyStop } from "./skydive/stopWatch";
 import { resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive/modelChoice";
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
+import { jevAsk, jevDecide } from "./planner/checker";
 import { runPlanner, type HelperStep, type PlannerDeps } from "./planner/loop";
 import { azureStream } from "./planner/model";
 import { costUsd } from "./planner/prices";
@@ -55,6 +56,9 @@ const DEFAULT_SETTINGS: Settings = {
   skydiveRealtimeModel: "gpt-realtime-2.1",
   skydivePlanner: true,
   skydivePlannerModel: "gpt-6.1-terra",
+  skydiveDoneCheck: "decider",
+  skydiveDeciderModel: "jev-latest",
+  skydiveDeciderBaseUrl: "https://api.typesafe.ai/v1",
   skydiveShortcut: "Control+Space",
   skydiveActMode: "background",
   skydiveAppNotes: {},
@@ -943,7 +947,12 @@ function plannerDeps(): PlannerDeps {
       });
     }),
     stream: plannerStream(),
-    check: plannerStream(), // the done check (checker.ts): same model — quality first (owner, 2026-12-28)
+    // The done check (checker.ts), Settings → Skydive: the planner model (quality first, owner 2026-12-28), with a
+    // decision model asked first when its key is set (TypeSafe Jev, as freefall): ~0.3 s; the planner model when unclear.
+    check: state.settings.skydiveDoneCheck === "off" ? undefined : plannerStream(),
+    decide: state.settings.skydiveDoneCheck === "decider" && childEnv.TYPESAFE_API_KEY
+      ? jevDecide(childEnv.TYPESAFE_API_KEY, { model: state.settings.skydiveDeciderModel, baseUrl: state.settings.skydiveDeciderBaseUrl })
+      : undefined,
     stopped: () => plannerStop,
     log,
   };
@@ -1715,6 +1724,7 @@ async function discoverEnvironment(): Promise<void> {
     demo: app.commandLine.hasSwitch("alc-demo"),
     azureKeyEnv: keyEnv,
     hasAzureKey: Boolean(apiKey),
+    hasDeciderKey: Boolean(childEnv.TYPESAFE_API_KEY),
     codexProvider: codexCfg?.provider ?? null,
     problems,
   };
@@ -1822,7 +1832,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveDoneCheck", "skydiveDeciderModel", "skydiveDeciderBaseUrl", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];
@@ -2021,6 +2031,17 @@ function registerIpc(): void {
     const r = await checkDeployment(nodeWs(realtimeUrl(codexCfg.baseUrl, name), apiKey));
     log("skydive.realtime.check", { model: name, ...r });
     return r;
+  });
+
+  ipcMain.handle(IPC.checkDecider, async (e) => {
+    if (!fromWin(e)) return { ok: false, error: "forbidden" };
+    const key = childEnv.TYPESAFE_API_KEY;
+    if (!key) return { ok: false, error: tr("没有找到环境变量 TYPESAFE_API_KEY", "The TYPESAFE_API_KEY environment variable is not set") };
+    // Made-up content only: nothing of the user's leaves the Mac for a test.
+    const r = await jevAsk(key, { task: "Make a new note called Test", claim: "Made a note called Test", actions: ['press #1 "New Note" → ok', 'type "Test" → ok'], app: "Notes", window: "Notes", texts: ["Test"], image: null },
+      { model: state.settings.skydiveDeciderModel, baseUrl: state.settings.skydiveDeciderBaseUrl });
+    log("skydive.decider.check", { model: state.settings.skydiveDeciderModel, ok: r.p !== null, ms: r.ms, error: r.error });
+    return r.p !== null ? { ok: true, ms: r.ms, p: r.p } : { ok: false, ms: r.ms, error: r.error };
   });
 
   ipcMain.handle(IPC.restartCodex, async (e) => {

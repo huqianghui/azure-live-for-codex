@@ -10,6 +10,16 @@
   with nothing behind it is caught. Same model as the planner (quality first). Model-only probe on Azure, 10 cases × 3:
   25/30 as expected, 27/30 right in effect (an unsure counts as done); the miss is a calendar typed in by hand whose day
   the text alone cannot show (the screenshot is attached in the app; not yet run on the screen).
+- **A decision model first** (freefall's decider, TypeSafe Jev's System One API): `jev-latest` answers how likely the
+  task is done in ~0.3 s; p ≥ 0.65 is done at once, p < 0.35 not done (the planner model names what is missing), in
+  between or no answer the planner model decides. Same probe: 30/30 right with the check's rules (28/30 with a plain
+  question), median 0.3 s. Text only, no screenshot. Key from `TYPESAFE_API_KEY`, never stored.
+- **Settings → Skydive → Planner and done check**: planner model, done check (decision model first / planner model only
+  / off), decision model, API base, key status, a connection test with made-up content. Settings → Privacy lists what
+  the planner model and the decision model receive.
+- Diagrams: every model is drawn where it is used (gpt-realtime and the decision model were missing); the architecture
+  and routing diagrams show the planner loop and the done check; `scripts/make-diagrams.py` also writes the README's
+  diagram in both languages.
 - **`excel.set`**: Excel's active sheet, many cells in one line (numbers as numbers, `=` as a formula); a cell that is
   not empty is kept unless `replace`. Replaces one Go To dialog per cell (11 turns and a row left out, 2026-12-27).
   The script compiles; not yet run against Excel.
