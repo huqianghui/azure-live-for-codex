@@ -51,6 +51,10 @@ describe("S4: what cannot be undone waits for the user", () => {
     for (const y of ["确认", "确定。", "执行", "好的", "可以", "嗯确认", "OK"]) expect(confirmAnswer(y)).toBe("yes");
     for (const n of ["取消", "不要", "算了", "别发了", "no"]) expect(confirmAnswer(n)).toBe("no");
     for (const o of ["帮我打开设置", "确认一下现在几点"]) expect(confirmAnswer(o)).toBe("other");
+    // English, whatever the app language.
+    for (const y of ["Confirm.", "yes", "Go ahead", "do it", "Sure", "Yeah, send it", "OK", "please confirm"]) expect(confirmAnswer(y), y).toBe("yes");
+    for (const n of ["Cancel", "no", "Don't", "never mind", "Stop!", "wait", "nope"]) expect(confirmAnswer(n), n).toBe("no");
+    for (const o of ["open settings", "what time is it"]) expect(confirmAnswer(o), o).toBe("other");
   });
 
   it("the answers the owner actually gave in Teams (2026-12-24 log) count as yes", () => {

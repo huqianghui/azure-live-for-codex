@@ -101,14 +101,15 @@ export function countdownOnly(reasons: string[]): boolean {
   return reasons.length > 0 && reasons.every((r) => r === "发送" || r === "发出" || r === "发给" || r === "send" || r === "post");
 }
 
-const YES_WORD = "确认|确定|执行|可以了?|好的?|是的?|对|行|没问题|继续|发送|发出去|发了?|删吧|删除吧|就这样|就是他|就是这个|yes|ok|okay|go|send";
+// English after spaces and apostrophes are removed ("go ahead" → "goahead", "that's it" → "thatsit").
+const YES_WORD = "确认|确定|执行|可以了?|好的?|是的?|对|行|没问题|继续|发送|发出去|发了?|删吧|删除吧|就这样|就是他|就是这个|yes|yeah|yep|sure|ok|okay|confirm(?:ed)?|goahead|go|doit|proceed|continue|run(?:it)?|send(?:it)?|thatsit|thatsright|right";
 const YES = new RegExp(`^(?:(?:${YES_WORD})(?:吧|了|啊|呀|呢)?)+$`, "i");
-const NO = /^(取消|不要|不用|算了|别|停|先别|不|no|cancel|stop)/i;
+const NO = /^(取消|不要|不用|算了|别|停|先别|不|no|nope|cancel|stop|dont|nevermind|abort|wait|holdon)/i;
 
 /** The user's answer to a pending confirmation: yes, no, or something else (a new request; the pending one is dropped). */
 export function confirmAnswer(text: string): "yes" | "no" | "other" {
-  let t = text.trim().replace(/[\s。！!.，,、?？~～…]+/g, "");
-  for (let i = 0; i < 3; i++) t = t.replace(/^(嗯|那|那就|请|帮我|跟他|给他|给她|跟她|你)/, "");
+  let t = text.trim().replace(/[\s。！!.，,、?？~～…'’]+/g, "");
+  for (let i = 0; i < 3; i++) t = t.replace(/^(嗯|那|那就|请|帮我|跟他|给他|给她|跟她|你|please|just|um|uh|so)/i, "");
   if (!t) return "other";
   if (NO.test(t)) return "no";
   if (YES.test(t)) return "yes";

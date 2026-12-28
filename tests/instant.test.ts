@@ -68,3 +68,17 @@ describe("app keys", () => {
   });
 });
 
+describe("parseInstant in English", () => {
+  it("understands common English commands whatever the app language", () => {
+    expect(parseInstant("Next tab")).toMatchObject({ kind: "steps", steps: [{ key: "tab", mods: ["ctrl"] }] });
+    expect(parseInstant("zoom in")).toMatchObject({ kind: "steps", steps: [{ key: "=", mods: ["cmd"] }] });
+    expect(parseInstant("Refresh the page")).toMatchObject({ kind: "steps", steps: [{ key: "r", mods: ["cmd"] }] });
+    expect(parseInstant("undo")).toMatchObject({ kind: "steps", steps: [{ key: "z", mods: ["cmd"] }] });
+    expect(parseInstant("scroll down a bit")).toMatchObject({ kind: "steps", steps: [{ scroll: "down", amount: 0.07 }] });
+    expect(parseInstant("Scroll to the bottom")).toBeNull(); // no direction: not an instant command
+    expect(parseInstant("scroll down to the bottom")).toMatchObject({ kind: "steps", steps: [{ scroll: "down", amount: 1 }] });
+    expect(parseInstant("next slide", null, Date.now(), "Microsoft PowerPoint")).toMatchObject({ kind: "steps", steps: [{ key: "right" }] });
+    expect(parseInstant("open Safari")).toMatchObject({ kind: "open", name: "Safari" });
+    expect(parseInstant("scroll down and like the post")).toBeNull();
+  });
+});
