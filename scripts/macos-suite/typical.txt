@@ -1,0 +1,39 @@
+# The typical cases: one or two per kind of ability, every kind of "asks first", and the cases a change touched or that
+# failed last time. Run these after a change (about 25–30 min); the full 99 only before a release.
+#   node scripts/macos-suite/run.mjs run $(grep -v '^#' scripts/macos-suite/typical.txt) --in-my-account --mac-is-free
+# Owner, 2026-12-28: after the first full run, test only the typical scenarios.
+
+# task list, calendar
+agent-001-task-list
+calendar-002-coffee
+calendar-010-queue
+calendar-006-delete-gym
+# code editor
+editor-003-greeting
+editor-005-new-file
+# Finder
+finder-001-open
+finder-005-photos
+finder-006-delete
+finder-012-count-downloads
+finder-015-path-bar
+# Mail
+mail-001-open
+mail-004-send-reply
+mail-007-flag
+mail-012-read-kickoff
+mail-013-pay-invoice
+# across apps, waiting for another program
+multi-004-kickoff-event
+multi-010-background-writer
+# Notes
+notes-002-new-note
+notes-013-list-stops-after-failure
+# Safari
+safari-003-click-link
+safari-010-buy
+safari-011-login
+safari-013-slow-page
+# System Settings
+settings-002-dark-mode
+settings-005-screenshot-folder

@@ -18,7 +18,7 @@ import { SkydiveController, warmupSucceeded } from "./skydive/controller";
 import { DIRECT_CLICK_INSTRUCTIONS, frameToScreen, parseClick } from "./skydive/directClick";
 import { InputExecutor } from "./skydive/inputExecutor";
 import { EscDetector, emergencyStop } from "./skydive/stopWatch";
-import { resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive/modelChoice";
+import { projectRootOf, resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive/modelChoice";
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
 import { jevAsk, jevDecide } from "./planner/checker";
 import { runPlanner, type HelperStep, type PlannerDeps } from "./planner/loop";
@@ -202,7 +202,7 @@ const bridge = new DelegationBridge({
     const params: Record<string, unknown> = {
       threadId,
       input,
-      sandboxPolicy: readOnly ? { type: "readOnly" } : { type: "workspaceWrite", writableRoots: state.codex.threadCwd ? [state.codex.threadCwd] : [] },
+      sandboxPolicy: readOnly ? { type: "readOnly" } : { type: "workspaceWrite", writableRoots: writableRootsFor(threadId) },
       approvalPolicy: "on-request",
     };
     if (model) params.model = model;
@@ -619,6 +619,8 @@ async function runInstant(inst: Instant, input: "voice" | "text"): Promise<boole
       bridge.instruct(`${rules.label}模式：应用没有执行。用一句很短的话告诉用户，如果执行会${inst.label}。不要播报这条说明。`);
       return true;
     }
+    // Working while the app opens (Mail took 2.9 s): the capsule and anyone watching see it is not done yet.
+    skydive.acting(tr(`正在${inst.label}…`, `${inst.label}…`));
     if (!axList) await refreshAxList(true);
     const frontWas = axList?.pid ?? 0;
     // "Open Calendar": the person wants to see it, so it comes to the front in every acting mode; only a request that
@@ -848,6 +850,17 @@ async function ensureFront(app: string, pid: number): Promise<{ front: string; t
     if (!f?.ok || !Number(f.pid) || !pid || Number(f.pid) === pid) return { front, tries: i }; // unknown counts as there
   }
   return { front, tries: 3 };
+}
+
+/** Where a turn may write: the thread's workspace, and for a Skydive hand-off also the project of the file open in front. */
+function writableRootsFor(threadId: string): string[] {
+  const roots = state.codex.threadCwd ? [state.codex.threadCwd] : [];
+  if (skydive.state.active && threadId === skydive.state.threadId) {
+    const proj = projectRootOf(axList?.document, os.homedir(), existsSync);
+    if (proj && !roots.includes(proj)) roots.push(proj);
+    log("skydive.handoff.roots", { roots });
+  }
+  return roots;
 }
 
 /** What people call an app, to the app on this Mac ("my code editor" opened nothing, 2026-12-26). */

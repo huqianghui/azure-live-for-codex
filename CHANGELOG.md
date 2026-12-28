@@ -29,6 +29,18 @@
   (calendar-010): something with a day or a time is a calendar event; the done check catches the claim as well.
 - "Open Finder" reported Finder in front while another app came forward after it (finder-001, 2 of 7 runs): the app
   now checks the front app and asks again up to twice.
+- From the first 50 cases of round 5 (2026-12-28):
+  - Code editor: typing into VS Code's editor failed, and Skydive's hand-off to Codex could not write in the project.
+    New `file.create` (new files only) and `file.append` (one line at the end) actions; a hand-off may also write in the
+    project of the file open in front (the folder with .git above it).
+  - "Delete X" was answered with a question in words ("I can move it to the Trash"), so the app never asked and nothing
+    was done: the planner now does the step and the app's own confirmation asks (model-only probe 4/4).
+  - "The invoice email" was ambiguous among similar subjects in the account's own inbox: the one with the user's words
+    is taken (4/4).
+  - "How many files are in Downloads?": `finder.list` gives the counts first (the 600-character cut hid them).
+  - An instant "open X" shows as working while the app opens (2.9 s for Mail).
+  - The suite's own Trash step failed on macOS 27 (-1728) in every run, so finder-007 could never pass: fixed in the
+    suite's compatibility layer (`as alias`).
 
 ## 0.2.7.4 (2026-12-28)
 

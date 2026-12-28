@@ -33,3 +33,22 @@ export function resolveSkydiveEffort(effort: string, model: string | null, model
   const want = Math.max(0, order.indexOf(effort));
   return [...m.efforts].sort((a, b) => Math.abs(order.indexOf(a) - want) - Math.abs(order.indexOf(b) - want))[0]!;
 }
+
+/**
+ * The project of the file open in front (AXDocument: a file:// URL or a path), as a directory Codex may write in when
+ * Skydive hands a task over: the nearest folder up from the file that holds .git, else the file's own folder. Only
+ * inside the home folder and never the home folder itself. Skydive's hand-off could only write in the app's own
+ * workspace, so "create utils.py in the hello project" ended with "not in a directory I may write" (editor-005, 2026-12-28).
+ */
+export function projectRootOf(document: string | undefined, home: string, exists: (p: string) => boolean): string | null {
+  if (!document) return null;
+  let p = document.trim();
+  if (p.startsWith("file://")) {
+    try { p = decodeURIComponent(new URL(p).pathname); } catch { return null; }
+  }
+  const h = home.replace(/\/$/, "");
+  if (!p.startsWith(`${h}/`) || p.split("/").includes("..")) return null;
+  const dir = p.slice(0, p.lastIndexOf("/"));
+  for (let d = dir; d.length > h.length; d = d.slice(0, d.lastIndexOf("/"))) if (exists(`${d}/.git`)) return d;
+  return dir.length > h.length ? dir : null;
+}

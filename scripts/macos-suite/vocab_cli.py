@@ -53,6 +53,18 @@ def _live_notes(m):
             f'set k to k + (count of (every note of f whose {m.group(1)}))\nend repeat\nreturn k {m.group(2)}\nend tell\'')
 
 
+_TRASH = re.compile(r"to delete \(POSIX file (\(\(POSIX path of \(path to home folder\)\) & .*?\))\)'")
+
+
+def step_compat(cmd):
+    """macOS 27: Finder's `delete (POSIX file …)` fails with -1728 ("Can't get POSIX file") although the file is there,
+    so finder-007's start step (put q4-draft.txt in the Trash) failed in every run since 2026-12-26 and the case could
+    never pass. The same file as an alias works."""
+    if cmd is None:
+        return None
+    return _TRASH.sub(lambda m: f"to delete ((POSIX file {m.group(1)}) as alias)'", cmd)
+
+
 def check_tree(node):
     """The check as a tree with leaves {"vm": cmd} or {"agent": word}."""
     name, params = vocab.split(node, "check")
@@ -67,17 +79,17 @@ def check_tree(node):
 def main():
     op = sys.argv[1]
     if op == "step":
-        print(json.dumps(vocab.guest_step(json.loads(sys.argv[2]))))
+        print(json.dumps(step_compat(vocab.guest_step(json.loads(sys.argv[2])))))
     elif op == "check":
         print(json.dumps(check_tree(json.loads(sys.argv[2]))))
     elif op == "seed":
         for s in json.loads((FF / "seed.json").read_text())["steps"]:
-            print(json.dumps(vocab.guest_step(s)))
+            print(json.dumps(step_compat(vocab.guest_step(s))))
     elif op == "cases":
         out = []
         for f in sorted((FF / "cases").glob("*.json")):
             c = json.loads(f.read_text())
-            out.append({**c, "_steps": [vocab.guest_step(s) for s in c["start"]["steps"]], "_check": check_tree(c["check"]),
+            out.append({**c, "_steps": [step_compat(vocab.guest_step(s)) for s in c["start"]["steps"]], "_check": check_tree(c["check"]),
                         "_task_checks": [check_tree(t) for t in c.get("task_checks", [])]})
         print(json.dumps(out, ensure_ascii=False))
     elif op == "dump":

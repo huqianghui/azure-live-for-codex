@@ -27,7 +27,9 @@ export type AppleAction =
   | { do: "finder.rename"; path: string; to: string }
   | { do: "finder.reveal"; path: string }
   | { do: "finder.open"; path: string }
-  | { do: "excel.set"; cells: Record<string, string | number>; replace?: boolean };
+  | { do: "excel.set"; cells: Record<string, string | number>; replace?: boolean }
+  | { do: "file.create"; path: string; text: string }
+  | { do: "file.append"; path: string; text: string };
 
 export const ACTION_HELP = `script {"do":"calendar.add","title":"…","calendar":"Home","start":"YYYY-MM-DD HH:MM","minutes":30}
 script {"do":"calendar.move","title":"…","start":"YYYY-MM-DD HH:MM"}      (keeps its length)
@@ -36,7 +38,7 @@ script {"do":"calendar.find","title":"…"}                                  (li
 script {"do":"notes.add","title":"…","body":"…"}   script {"do":"notes.rename","title":"…","to":"…"}   script {"do":"notes.append","title":"…","text":"…"}
 script {"do":"notes.find","text":"tea"}   script {"do":"notes.read","title":"…"}   (read-only: titles that mention it / a note's text)
 script {"do":"file.tail","path":"~/Documents/report.txt","lines":5}      (read-only: a file's last lines, to see whether another program finished it)
-script {"do":"finder.list","path":"~/Downloads"}                         (read-only: a folder's files, folders end with /; e.g. find the photos, then finder.move each)
+script {"do":"finder.list","path":"~/Downloads"}                         (read-only: first line "N items: F files, D folders", then the names, folders end with /; e.g. find the photos, then finder.move each)
 script {"do":"screenshot.folder","path":"~/Documents"}                   (where screenshots are saved; the folder must exist)
 script {"do":"mail.flag","subject":"…"}   script {"do":"mail.read","subject":"…","read":true}   script {"do":"mail.move","subject":"…","mailbox":"Receipts"}
 script {"do":"mail.reply","subject":"Lunch","text":"Friday works"}       (a reply draft, saved and open in its window, NOT sent; "all":true replies to all)
@@ -44,6 +46,9 @@ script {"do":"finder.newFolder","in":"~/Documents","name":"Taxes"}   script {"do
 script {"do":"finder.move","path":"~/Downloads/a.txt","to":"~/Documents","create":true}   script {"do":"finder.copy","path":"~/Documents/report.txt","to":"~/Desktop"}   script {"do":"finder.rename","path":"~/Desktop/a.txt","to":"b.txt"}
 script {"do":"finder.reveal","path":"~/Projects/web/a.txt"}              (open its folder in Finder with it selected)
 script {"do":"finder.open","path":"~/Projects/web"}                      (a Finder window showing that folder; also "Go to Folder")
+script {"do":"file.create","path":"~/Projects/hello/utils.py","text":"def add(a, b):\n    return a + b\n"}   (a NEW file with this text; refused if it exists)
+script {"do":"file.append","path":"~/Projects/hello/README.md","text":"Run it with python main.py"}   (adds the text as the file's last line)
+  For files: prefer these to typing into a code editor (typing there often fails); an editor showing the file reloads it.
 script {"do":"excel.set","cells":{"A1":"客户","B1":"金额","A2":"张三","B2":300}}   (Excel's active sheet, all cells in one line; numbers as numbers, "=SUM(B2:B3)" as a formula; a cell that is not empty is kept unless "replace":true — use it when the task says to change or overwrite)
 - Paths start with ~/ (the user's home). Several files: one line each.
 - Prefer these over clicking in Calendar, Notes, Mail and Finder: one line, exact, fast. Titles and subjects as the user or the screen gives them (a part is enough).
@@ -142,8 +147,10 @@ export function scriptFor(a: AppleAction, home = "/Users/me"): { lines: string[]
     case "finder.list": {
       const p = homePath(a.path, home);
       if (!p) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
-      // Names, folders end with /, at most 200; hidden files left out. Lines joined with linefeed (do shell script gives CR).
-      return { lines: [`set r to do shell script "ls -1p " & quoted form of ${asStr(p)} & " | head -200"`, "set AppleScript's text item delimiters to return", "set ps to text items of r", "set AppleScript's text item delimiters to linefeed", "return ps as text"] };
+      // Counts first, then the names (folders end with /, at most 200; hidden files left out): the result reaches the
+      // model cut at 600 characters, so "How many files are in Downloads?" could not be counted from a long folder and
+      // the planner clicked around until its time ran out (finder-012, 2026-12-28). Lines joined with linefeed.
+      return { lines: [`set r to do shell script "cd " & quoted form of ${asStr(p)} & " && n=$(ls -1p | wc -l | tr -d ' ') && d=$(ls -1p | grep -c '/$' || true) && echo \\"$n items: $((n - d)) files, $d folders\\" && ls -1p | head -200"`, "set AppleScript's text item delimiters to return", "set ps to text items of r", "set AppleScript's text item delimiters to linefeed", "return ps as text"] };
     }
     case "screenshot.folder": {
       const p = homePath(a.path, home);
@@ -193,6 +200,24 @@ export function scriptFor(a: AppleAction, home = "/Users/me"): { lines: string[]
       if (!dst) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
       const verb = a.do === "finder.copy" ? "duplicate" : "move";
       return { lines: [...(a.create ? [`do shell script "mkdir -p " & quoted form of ${asStr(dst)}`] : []), 'tell application "Finder"', `${verb} ${item(src)} to ${item(dst)}`, "end tell", a.do === "finder.copy" ? 'return "copied"' : 'return "moved"'] };
+    }
+    case "file.create":
+    case "file.append": {
+      // Plain text files under home, written by the shell: typing into VS Code's editor failed every time ("the box does
+      // not show the text", editor-005/006, 2026-12-28) and the hand-off to Codex could not write there. Never
+      // overwrites (create refuses an existing file) and never deletes.
+      const p = homePath(a.path, home);
+      if (!p) return { error: 'paths must start with ~/ (inside the home folder, no ..)' };
+      if (typeof a.text !== "string") return { error: `${a.do} needs "text"` };
+      if (/\.(app|command|sh|zsh|bash|tool|pkg|plist|scpt|applescript|workflow)$/i.test(p) || /\/\.[^/]+(\/|$)/.test(p)) return { error: `${a.do}: not for programs, scripts or hidden files` };
+      const f = `quoted form of ${asStr(p)}`;
+      const t = `quoted form of (${asStr(a.text)})`; // the parentheses: a text with line breaks is several joined strings
+      const dir = `quoted form of ${asStr(p.slice(0, p.lastIndexOf("/")) || "/")}`;
+      if (a.do === "file.create") {
+        return { lines: [`set f to ${f}`, `do shell script "test ! -e " & f & " || { echo exists >&2; exit 3; }; mkdir -p " & ${dir} & " && printf '%s' " & ${t} & " > " & f`, 'return "created"'] };
+      }
+      // A file whose last byte is not a newline gets one first, so the text is a line of its own.
+      return { lines: [`set f to ${f}`, `do shell script "test -f " & f & " || { echo 'no such file' >&2; exit 3; }; if [ -s " & f & " ] && [ $(tail -c 1 " & f & " | wc -l) -eq 0 ]; then printf '\\\\n' >> " & f & "; fi; printf '%s\\\\n' " & ${t} & " >> " & f`, 'return "appended"'] };
     }
     case "excel.set": {
       // Six cells by name, one line, instead of the Go To dialog once per cell (11 turns and a row left out, 2026-12-27).

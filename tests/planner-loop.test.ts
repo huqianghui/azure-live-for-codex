@@ -361,3 +361,31 @@ describe("checkTiered: the decision model first, the check model when unclear", 
     expect(await bad(input)).toBeNull();
   });
 });
+
+describe("projectRootOf (a Skydive hand-off may write in the project of the file in front)", async () => {
+  const { projectRootOf } = await import("../src/main/skydive/modelChoice");
+  const has = (set: string[]) => (p: string) => set.includes(p);
+  it("the folder with .git above the file, from a file:// URL or a path", () => {
+    expect(projectRootOf("file:///Users/me/Projects/hello/src/main.py", "/Users/me", has(["/Users/me/Projects/hello/.git"]))).toBe("/Users/me/Projects/hello");
+    expect(projectRootOf("file:///Users/me/Projects/my%20app/a.txt", "/Users/me", has([]))).toBe("/Users/me/Projects/my app");
+  });
+  it("never outside home, never home itself, nothing without a document", () => {
+    expect(projectRootOf("/etc/hosts", "/Users/me", has([]))).toBeNull();
+    expect(projectRootOf("/Users/me/a.txt", "/Users/me", has([]))).toBeNull();
+    expect(projectRootOf("/Users/me/x/../../etc/a", "/Users/me", has([]))).toBeNull();
+    expect(projectRootOf(undefined, "/Users/me", has([]))).toBeNull();
+  });
+});
+
+describe("file.create / file.append", () => {
+  it("refuse programs, hidden files and paths outside home", () => {
+    expect(scriptFor({ do: "file.create", path: "~/bin/run.sh", text: "x" })).toEqual({ error: "file.create: not for programs, scripts or hidden files" });
+    expect(scriptFor({ do: "file.append", path: "~/.zshrc", text: "x" })).toEqual({ error: "file.append: not for programs, scripts or hidden files" });
+    expect(scriptFor({ do: "file.create", path: "/etc/x", text: "x" })).toEqual({ error: "paths must start with ~/ (inside the home folder, no ..)" });
+  });
+  it("create never overwrites; text with line breaks is one quoted shell word", () => {
+    const s = (scriptFor({ do: "file.create", path: "~/p/u.py", text: "a\nb" }, "/Users/me") as { lines: string[] }).lines.join("\n");
+    expect(s).toContain("test ! -e");
+    expect(s).toContain('quoted form of ("a" & linefeed & "b")');
+  });
+});
