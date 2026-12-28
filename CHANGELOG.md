@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.7.0 (2026-12-28)
+
+### Added
+- App language: Settings → General → App language (System / 中文 / English). System follows macOS's first preferred
+  language. It covers the interface, the capsule, the conversation and task lines, errors, the tray menu, the voice
+  preview, and what GPT-Live speaks (an English session prompt; the app's own instructions stay Chinese, spoken in
+  English 16/16, docs/SPIKE-direct-action.md). Codex is asked for its conclusion in the same language.
+- Voice and typed commands in English whatever the setting: confirm / cancel ("go ahead", "never mind"…), instant
+  commands (next tab, zoom in, refresh, undo, scroll down a bit, next slide, open Safari), "click x, y".
+- `--alc-lang=zh|en` sets the language for one run without saving it; the end-to-end scripts pass `--alc-lang=zh`.
+
 ## 0.2.6.0 (2026-12-27)
 
 Reruns on freefall's 100-case suite (docs/TEST-RESULTS.md): 92 of 96 scored cases pass; a full round 5 is pending.

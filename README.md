@@ -87,6 +87,8 @@ It only acts after you click "Run" or say / type "confirm"; say "cancel" or give
 | System Settings | Dark / light mode, where screenshots are saved, and more |
 | Across apps, reading code or running commands | Handed to Codex on your Mac automatically, with a screenshot and the file you have open |
 
+The app speaks Chinese or English (Settings → General → App language; "System" follows macOS). Voice commands such as "stop", "confirm" and "cancel" are understood in both.
+
 Four act modes (Settings → Skydive): **Background** (default; doesn't switch the front app or move your mouse), **Foreground**, **Rehearse** (only says what it would do), **Guide** (marks on screen where to click, never clicks for you).
 
 ## Where a sentence goes
