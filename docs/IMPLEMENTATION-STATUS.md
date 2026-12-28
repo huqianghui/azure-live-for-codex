@@ -10,11 +10,11 @@ Codex · **H** still needs the owner's hands-on / listening check. Details: [`VE
 | R3 | Microphone (silent track on mute), camera, window (macOS picker), desktop, fixed-size mixer, black-frame detection, stop = no frames | 0.2.0.0 | A: window + desktop + switch verified with pixel checks (owner picked the window); test camera; **H** real mic and real camera |
 | R4 | Share-change context to Live | 0.2.0.0 | M, A |
 | R5 | Codex app-server lifecycle, new/resume thread, restart | 0.2.0.0 | M, C (resume: not yet run) |
-| R6 | Delegation bridge (transcript, dedupe, steer, cancel, progress, ≤500-token result) | 0.2.0.0 | M, A+C |
+| R6 | Delegation bridge (transcript, dedupe, steer, cancel, progress, ≤500-token result) | 0.2.0.0 | M, A+C · 0.2.7.1 request = only words GPT-Live has not answered: M; not yet seen on a real delegation |
 | R7 | Backend model / effort selection, Auto | 0.2.0.0 | M, C (Auto → medium observed) |
 | R8 | Approvals (allow / decline); MCP form confirmations | 0.2.0.0 | A+C for commands (manual run); MCP confirmations A+C (Tavily, scripted run) |
 | R9 | Keyframes on delegation | 0.2.0.0 | A+C |
-| R10 | Interrupt speech vs cancel task | 0.2.0.0 | Cancel: M, C · Interrupt speech: **H** |
+| R10 | Interrupt speech vs cancel task | 0.2.0.0 | Cancel: M, C · Interrupt speech: **H** (0.2.7.1: a second interrupt within 1.2 s no longer mutes for good — owner's check in the installed app, 2026-12-28) |
 | R11 | Computer use via Codex's own tools, session-wide approvals | 0.2.0.0 | A+C (Calculator clicked by voice once; one run hit a capture failure — see VERIFICATION) |
 | R12 | Skydive mode: entry, Control+Space, capsule, tray, lease-once, warm executor thread, auto-routing | 0.2.0.0 | A+C: 3 spoken Calculator steps 7/7 (6.5–14.7 s each); blocked-by-lease verified; mouse takeover experimental/off |
 | R13 | Codex-style layout with Azure branding | 0.2.0.0 | screenshots in this PR |

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.7.1 (2026-12-28)
+
+### Fixed
+- Interrupting twice within 1.2 s left the speakers muted for the rest of the call.
+- A delegated request carried every word since the call began, so small talk GPT-Live had already answered went to
+  Codex with the request ("Can you hear me … What's progress") and Codex answered the small talk. Now only the words
+  GPT-Live has not answered go; if it replied first and then delegated, the turn it replied to.
+- A call whose media never connected stayed on screen as connected: the mute button and the end button did nothing.
+  A second start while connecting now joins the first, media not connected in 20 s ends the call, the end button
+  always ends the call shown, and renderer failures are logged (`live.client_error`).
+
 ## 0.2.7.0 (2026-12-28)
 
 ### Added
