@@ -103,7 +103,7 @@ Skydive 的核心是一个**规划循环**（`src/main/planner`）：
 
 ## 架构
 
-![Azure Live for Codex 是怎么工作的：你 Mac 上的应用、Azure 和 TypeSafe 上的模型，以及 Codex](docs/images/architecture.svg)
+![Azure Live for Codex 总览：你 Mac 上的应用、Azure 和 TypeSafe 上的模型，以及 Codex](docs/images/architecture.svg)
 
 | 模型 | 在哪里 | 做什么 |
 |---|---|---|
@@ -113,6 +113,50 @@ Skydive 的核心是一个**规划循环**（`src/main/planner`）：
 | `gpt-realtime-2.1` | Azure | 演练、引导模式（以及关掉规划循环时）：按辅助功能名单单步给出操作 |
 | Codex 自己的模型 | Azure，由 Codex 调用 | 交给 Codex 的重活，带 Computer Use |
 | — | 你的 Mac | “打开 X”“下一页”这类即时指令不用模型 |
+
+每个场景一张完整的图，所有分支都画出来，点开看：
+
+<details>
+<summary><b>A. 语音对话：直接回答</b> — 你 → WebRTC → gpt-live-1.2 → 约 1 秒开口；打断、静音、黑屏、挂断、断网</summary>
+
+![A. 语音对话：直接回答](docs/images/scene-voice.svg)
+
+</details>
+
+<details>
+<summary><b>B. 交给 Codex：本机的重活</b> — Live 委托 → 拼出任务和截图 → codex app-server → 结论用语音说回；插话、停止、审批</summary>
+
+![B. 交给 Codex：本机的重活](docs/images/scene-codex.svg)
+
+</details>
+
+<details>
+<summary><b>C. Skydive：在你的应用里做完</b> — 即时指令不用模型，或规划循环：看 → 写一行（gpt-6.1-terra）→ 安全关 → 执行 → 再看</summary>
+
+![C. Skydive：在你的应用里做完](docs/images/scene-skydive.svg)
+
+</details>
+
+<details>
+<summary><b>D. 完成检查</b> — 决策模型 jev-latest 先判断（约 0.3 秒），拿不准或没做完由规划模型补，最多再补两次</summary>
+
+![D. 完成检查](docs/images/scene-check.svg)
+
+</details>
+
+<details>
+<summary><b>E. 什么时候问你</b> — 请求、每一行、Codex 审批三层：只在撤不回的事之前问；答“是”、答“不”、不回答各会怎样</summary>
+
+![E. 什么时候问你](docs/images/scene-safety.svg)
+
+</details>
+
+<details>
+<summary><b>F. 演练 / 引导</b> — gpt-realtime-2.1 按辅助功能名单给出一步；只说或只标，从不替你点</summary>
+
+![F. 演练 / 引导](docs/images/scene-rehearse.svg)
+
+</details>
 
 更多细节、各条路线和一个语音任务的完整时序：[架构与路由](docs/ARCHITECTURE.md)。
 

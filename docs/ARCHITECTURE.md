@@ -4,7 +4,34 @@
 
 ## 组件
 
-![Azure Live for Codex 是怎么工作的](images/architecture.svg)
+![Azure Live for Codex 总览](images/architecture.svg)
+
+每个场景一张完整的图（README 里也有，可点开）：
+
+### A. 语音对话：直接回答
+
+![A. 语音对话：直接回答](images/scene-voice.svg)
+
+### B. 交给 Codex：本机的重活
+
+![B. 交给 Codex：本机的重活](images/scene-codex.svg)
+
+### C. Skydive：在你的应用里做完
+
+![C. Skydive：在你的应用里做完](images/scene-skydive.svg)
+
+### D. 完成检查
+
+![D. 完成检查](images/scene-check.svg)
+
+### E. 什么时候问你
+
+![E. 什么时候问你](images/scene-safety.svg)
+
+### F. 演练 / 引导
+
+![F. 演练 / 引导](images/scene-rehearse.svg)
+
 
 - **密钥不出主进程**：渲染进程只负责 SDP 和媒体；`contextIsolation`、沙箱化 preload、固定 IPC 接口。
 - **从 Finder 启动也能工作**：启动时读取登录 shell 的环境变量，自动找到真正的 `codex` 和 `AZURE_OPENAI_API_KEY`。
