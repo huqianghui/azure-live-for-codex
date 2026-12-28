@@ -12,13 +12,13 @@ import { setLang, tr } from "../shared/i18n";
 
 const api = window.azureLive;
 
-const TASK_TEXT: Record<TaskView["status"], string> = {
-  preparing: "准备中",
-  running: "正在处理",
-  completed: "已完成",
-  interrupted: "已取消",
-  failed: "失败",
-};
+const taskText = (st: TaskView["status"]): string => ({
+  preparing: tr("准备中", "preparing"),
+  running: tr("正在处理", "working"),
+  completed: tr("已完成", "done"),
+  interrupted: tr("已取消", "cancelled"),
+  failed: tr("失败", "failed"),
+})[st];
 
 type Share = { kind: ShareKind; label: string | null; track: MediaStreamTrack | null };
 
@@ -144,7 +144,7 @@ export function App() {
         if (client.sessionId) client.interruptSpeech();
         void api.cancelTask();
         if (s?.skydive.active) void api.skydive("stop", "main-double-esc");
-        setToast("已停止：打断播报并取消后台任务（已执行的操作不会回滚）");
+        setToast(tr("已停止：打断播报并取消后台任务（已执行的操作不会回滚）", "Stopped: speech interrupted and the background task cancelled (steps already done are not rolled back)"));
       } else lastEsc.current = now;
       setMenu(null);
     };
@@ -155,7 +155,7 @@ export function App() {
     };
   });
 
-  if (!s) return <div className="loading">正在启动…</div>;
+  if (!s) return <div className="loading">{tr("正在启动…", "Starting…")}</div>;
 
   const live = s.live;
   const model = s.codex.models.find((m) => m.model === (s.settings.codexModel || s.codex.models.find((x) => x.isDefault)?.model));
@@ -163,14 +163,14 @@ export function App() {
   const save = (patch: Partial<Settings>) => void api.saveSettings(patch).then((n) => n && setS(n));
   const tasks = new Map<string, TaskView>([...s.history, ...(s.task ? [s.task] : [])].map((t) => [t.id, t]));
   const currentThread = threads.find((t) => t.id === s.codex.threadId);
-  const title = (currentThread?.name ?? (s.codex.threadId ? "Codex 线程" : "新线程")).replace(/^Azure Live：/, "");
+  const title = (currentThread?.name ?? (s.codex.threadId ? tr("Codex 线程", "Codex thread") : tr("新线程", "New thread"))).replace(/^Azure Live：/, "");
 
   async function startCall(modelName = s!.settings.liveModel, withVideo = true) {
     setToast(null);
     setBusy(true);
     const r = await client.start(modelName, withVideo);
     setBusy(false);
-    if (!r.ok && r.videoRelated) setVideoFallback(r.error ?? "视频协商失败");
+    if (!r.ok && r.videoRelated) setVideoFallback(r.error ?? tr("视频协商失败", "Video negotiation failed"));
   }
 
   async function openPicker(kind: "window" | "screen") {
@@ -200,7 +200,7 @@ export function App() {
     <div className={`app ${sidebar ? "" : "no-sidebar"}`}>
       <aside className="sidebar">
         <div className="side-top">
-          <button className="icon-btn" title="收起侧栏" onClick={() => setSidebar(false)}><Icon name="sidebar" /></button>
+          <button className="icon-btn" title={tr("收起侧栏", "Hide sidebar")} onClick={() => setSidebar(false)}><Icon name="sidebar" /></button>
         </div>
         <div className="brand-row">
           <span className="brand-mark" aria-hidden="true"><Icon name="waveform" size={16} /></span>
@@ -208,16 +208,16 @@ export function App() {
           <span className="brand-sub">for Codex</span>
         </div>
         <nav className="side-nav">
-          <button className="nav-item" disabled={taskActive} onClick={() => void api.newThread()}><Icon name="edit" />新线程</button>
-          <button className="nav-item" onClick={() => setSettingsOpen(true)}><Icon name="sliders" />设置</button>
+          <button className="nav-item" disabled={taskActive} onClick={() => void api.newThread()}><Icon name="edit" />{tr("新线程", "New thread")}</button>
+          <button className="nav-item" onClick={() => setSettingsOpen(true)}><Icon name="sliders" />{tr("设置", "Settings")}</button>
         </nav>
 
         <div className="side-section row-between">
-          <span>项目</span>
-          <button className="icon-btn small" title="添加项目（选择工作目录）" onClick={() => void api.pickWorkspace()}><Icon name="plus" size={15} /></button>
+          <span>{tr("项目", "Projects")}</span>
+          <button className="icon-btn small" title={tr("添加项目（选择工作目录）", "Add a project (choose a working folder)")} onClick={() => void api.pickWorkspace()}><Icon name="plus" size={15} /></button>
         </div>
         {s.settings.workspace && /\/(Documents|Downloads|Desktop)(\/|$)/.test(s.settings.workspace) && (
-          <p className="side-hint">当前项目在受 macOS 隐私保护的目录里。请点“+”重新选择一次，或在“系统设置 → 隐私与安全性 → 文件与文件夹”里允许本应用。</p>
+          <p className="side-hint">{tr("当前项目在受 macOS 隐私保护的目录里。请点“+”重新选择一次，或在“系统设置 → 隐私与安全性 → 文件与文件夹”里允许本应用。", "This project is in a folder protected by macOS privacy. Click \"+\" to choose it again, or allow this app in System Settings → Privacy & Security → Files and Folders.")}</p>
         )}
         <div className="recents">
           {/* Presentation mode: the owner's project and thread titles stay off recordings. */}
@@ -238,7 +238,7 @@ export function App() {
                   className={`nav-item recent ${t.id === s.codex.threadId ? "active" : ""}`}
                   title={t.name ?? ""}
                   disabled={taskActive}
-                  onClick={() => void api.resumeThread(t.id).then((r) => !r.ok && setToast(r.error ?? "恢复失败"))}
+                  onClick={() => void api.resumeThread(t.id).then((r) => !r.ok && setToast(r.error ?? tr("恢复失败", "Could not resume")))}
                 >
                   <span className="ellipsis">{(t.name ?? t.id.slice(0, 8)).replace(/^Azure Live：/, "")}</span>
                   {t.id === s.codex.threadId && taskActive && <span className="spinner" />}
@@ -246,31 +246,31 @@ export function App() {
               ))}
             </div>
           ))}
-          {!s.env.demo && threads.length === 0 && <p className="side-hint">还没有 Codex 线程。</p>}
+          {!s.env.demo && threads.length === 0 && <p className="side-hint">{tr("还没有 Codex 线程。", "No Codex threads yet.")}</p>}
         </div>
 
         <div className="side-footer">
-          <button className={`skydive-entry ${s.skydive.active ? "on" : ""}`} title={`Skydive：语音实时操作电脑（${s.settings.skydiveShortcut}）`} onClick={() => void api.skydive(s.skydive.active ? "stop" : "start")}>
+          <button className={`skydive-entry ${s.skydive.active ? "on" : ""}`} title={tr(`Skydive：语音实时操作电脑（${s.settings.skydiveShortcut}）`, `Skydive: operate your Mac by voice (${s.settings.skydiveShortcut})`)} onClick={() => void api.skydive(s.skydive.active ? "stop" : "start")}>
             <Icon name="cursor" size={16} />
             <span>Skydive</span>
             <kbd>{shortcutSymbols(s.settings.skydiveShortcut)}</kbd>
           </button>
           <div className="status-row" title={`${s.env.azureHost ?? ""} · Codex ${s.env.codexVersion ?? ""}`}>
             <span className={`dot ${s.codex.status === "ready" ? "ok" : s.codex.status === "error" ? "err" : "warn"}`} />
-            <span className="ellipsis">Azure · {s.env.azureHost ? s.env.azureHost.split(".")[0] : "未配置"} · Codex {s.env.codexVersion ?? ""}</span>
+            <span className="ellipsis">Azure · {s.env.azureHost ? s.env.azureHost.split(".")[0] : tr("未配置", "not configured")} · Codex {s.env.codexVersion ?? ""}</span>
           </div>
         </div>
       </aside>
 
       <section className={`main ${share.kind !== "none" ? "sharing" : ""}`}>
         <header className="topbar">
-          {!sidebar && <button className="icon-btn" title="展开侧栏" onClick={() => setSidebar(true)}><Icon name="sidebar" /></button>}
+          {!sidebar && <button className="icon-btn" title={tr("展开侧栏", "Show sidebar")} onClick={() => setSidebar(true)}><Icon name="sidebar" /></button>}
           <div className="title ellipsis">{title}</div>
           {s.settings.workspace && <span className="chip" title={s.settings.workspace}><Icon name="folder" size={13} />{s.settings.workspace.split("/").filter(Boolean).pop()}</span>}
           <div className="spacer" />
-          <span className="chip azure" title="实时模型（Azure GPT-Live）">Azure · {s.settings.liveModel}</span>
-          {inCall && <span className="usage">{!live.withVideo ? "纯语音 · " : ""}{fmtDuration(live.usageSeconds)} · 约 ${((live.usageSeconds / 60) * (live.withVideo ? 0.07 : 0.05)).toFixed(2)}</span>}
-          <button className="icon-btn" title="设置" onClick={() => setSettingsOpen(true)}><Icon name="sliders" /></button>
+          <span className="chip azure" title={tr("实时模型（Azure GPT-Live）", "Live model (Azure GPT-Live)")}>Azure · {s.settings.liveModel}</span>
+          {inCall && <span className="usage">{!live.withVideo ? tr("纯语音 · ", "voice only · ") : ""}{fmtDuration(live.usageSeconds)} · {tr("约", "≈")} ${((live.usageSeconds / 60) * (live.withVideo ? 0.07 : 0.05)).toFixed(2)}</span>}
+          <button className="icon-btn" title={tr("设置", "Settings")} onClick={() => setSettingsOpen(true)}><Icon name="sliders" /></button>
         </header>
 
         {problems.length > 0 && (
@@ -283,8 +283,8 @@ export function App() {
           <div className="thread">
             {s.transcript.length === 0 && (
               <div className="empty">
-                <h1>有什么可以帮你？</h1>
-                <p>点右下角开始语音，边说边共享画面；需要读代码、查文件、跑命令时，Live 会交给 Codex 在后台完成。</p>
+                <h1>{tr("有什么可以帮你？", "What can I help with?")}</h1>
+                <p>{tr("点右下角开始语音，边说边共享画面；需要读代码、查文件、跑命令时，Live 会交给 Codex 在后台完成。", "Start a voice call at the bottom right and share your screen while you talk; when code needs reading, files checking or commands running, Live hands it to Codex in the background.")}</p>
               </div>
             )}
             {s.transcript.map((t) => {
@@ -304,8 +304,8 @@ export function App() {
             <video ref={previewRef} autoPlay muted playsInline />
             <div className="pip-bar">
               <span className="rec-dot" />
-              <span className="ellipsis">正在共享：{share.label}</span>
-              <button className="link" onClick={() => void client.stopShare()}>停止</button>
+              <span className="ellipsis">{tr("正在共享：", "Sharing: ")}{share.label}</span>
+              <button className="link" onClick={() => void client.stopShare()}>{tr("停止", "Stop")}</button>
             </div>
           </div>
         )}
@@ -316,22 +316,22 @@ export function App() {
               <div className="orb" ref={orbRef} data-speaker="idle" />
             </div>
           )}
-          <div className="disclaimer">Live 和 Codex 都可能出错，重要信息请核实。</div>
+          <div className="disclaimer">{tr("Live 和 Codex 都可能出错，重要信息请核实。", "Live and Codex can make mistakes. Check important information.")}</div>
           <div className="composer">
             <div className="menu-anchor">
-              <button className="icon-btn" title="共享画面" disabled={!inCall || !live.withVideo} onClick={() => setMenu(menu === "plus" ? null : "plus")}><Icon name="plus" /></button>
+              <button className="icon-btn" title={tr("共享画面", "Share screen")} disabled={!inCall || !live.withVideo} onClick={() => setMenu(menu === "plus" ? null : "plus")}><Icon name="plus" /></button>
               {menu === "plus" && (
                 <div className="menu up">
-                  <button onClick={() => { setMenu(null); void client.shareCamera(); }}><Icon name="camera" />摄像头</button>
-                  <button onClick={() => { setMenu(null); void client.shareSource("window", "system", "所选窗口"); }}><Icon name="window" />共享窗口</button>
-                  <button onClick={() => void openPicker("screen")}><Icon name="monitor" />共享桌面</button>
-                  <button disabled={share.kind === "none"} onClick={() => { setMenu(null); void client.stopShare(); }}><Icon name="stop" />停止共享</button>
+                  <button onClick={() => { setMenu(null); void client.shareCamera(); }}><Icon name="camera" />{tr("摄像头", "Camera")}</button>
+                  <button onClick={() => { setMenu(null); void client.shareSource("window", "system", tr("所选窗口", "Selected window")); }}><Icon name="window" />{tr("共享窗口", "Share window")}</button>
+                  <button onClick={() => void openPicker("screen")}><Icon name="monitor" />{tr("共享桌面", "Share desktop")}</button>
+                  <button disabled={share.kind === "none"} onClick={() => { setMenu(null); void client.stopShare(); }}><Icon name="stop" />{tr("停止共享", "Stop sharing")}</button>
                 </div>
               )}
             </div>
             <input
               className="type"
-              placeholder={taskActive ? "给正在运行的任务补充指令…" : "输入"}
+              placeholder={taskActive ? tr("给正在运行的任务补充指令…", "Add to the running task…") : tr("输入", "Type")}
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               onKeyDown={(e) => {
@@ -342,32 +342,32 @@ export function App() {
               }}
             />
             <div className="menu-anchor">
-              <button className="effort" title="后台推理模型与强度" onClick={() => setMenu(menu === "effort" ? null : "effort")}>
+              <button className="effort" title={tr("后台推理模型与强度", "Background model and effort")} onClick={() => setMenu(menu === "effort" ? null : "effort")}>
                 {s.settings.effort === "auto" ? "Auto" : s.settings.effort}
               </button>
               {menu === "effort" && (
                 <div className="menu up right">
-                  <div className="menu-label">推理强度（{model?.displayName ?? "Codex 默认模型"}）</div>
+                  <div className="menu-label">{tr(`推理强度（${model?.displayName ?? "Codex 默认模型"}）`, `Reasoning effort (${model?.displayName ?? "Codex default model"})`)}</div>
                   {["auto", ...(model?.efforts ?? [])].map((e) => (
                     <button key={e} className={s.settings.effort === e ? "checked" : ""} onClick={() => { setMenu(null); save({ effort: e }); }}>
-                      {e === "auto" ? "Auto（按任务选择）" : e}
+                      {e === "auto" ? tr("Auto（按任务选择）", "Auto (per task)") : e}
                     </button>
                   ))}
                 </div>
               )}
             </div>
             {inCall && (
-              <button className={`icon-btn ${micOn ? "" : "muted"}`} title={micOn ? "静音" : "取消静音"} onClick={() => void client.setMic(!micOn)}>
+              <button className={`icon-btn ${micOn ? "" : "muted"}`} title={micOn ? tr("静音", "Mute") : tr("取消静音", "Unmute")} onClick={() => void client.setMic(!micOn)}>
                 <Icon name={micOn ? "mic" : "mic-off"} />
               </button>
             )}
-            {inCall && <button className="icon-btn" title="打断播报" onClick={() => client.interruptSpeech()}><Icon name="hand" /></button>}
+            {inCall && <button className="icon-btn" title={tr("打断播报", "Interrupt speech")} onClick={() => client.interruptSpeech()}><Icon name="hand" /></button>}
             {typed.trim() ? (
-              <button className="round send" title="发送" onClick={submit}><Icon name="arrow-up" /></button>
+              <button className="round send" title={tr("发送", "Send")} onClick={submit}><Icon name="arrow-up" /></button>
             ) : inCall ? (
-              <button className="round end" title="结束语音" onClick={() => void client.close("user")}><Icon name="x" /></button>
+              <button className="round end" title={tr("结束语音", "End voice")} onClick={() => void client.close("user")}><Icon name="x" /></button>
             ) : (
-              <button className="round voice" title="开始语音" disabled={busy} onClick={() => void startCall()}><Icon name="waveform" /></button>
+              <button className="round voice" title={tr("开始语音", "Start voice")} disabled={busy} onClick={() => void startCall()}><Icon name="waveform" /></button>
             )}
           </div>
         </footer>
@@ -380,21 +380,21 @@ export function App() {
       {menu && <div className="menu-scrim" onClick={() => setMenu(null)} />}
 
       {s.approvals.length > 0 && (
-        <Modal title="Codex 请求确认">
-          <p className="strong">{s.approvals[0]!.title}{s.approvals[0]!.risk && <span className={`risk ${s.approvals[0]!.risk}`}>风险：{s.approvals[0]!.risk}</span>}</p>
+        <Modal title={tr("Codex 请求确认", "Codex asks for approval")}>
+          <p className="strong">{s.approvals[0]!.title}{s.approvals[0]!.risk && <span className={`risk ${s.approvals[0]!.risk}`}>{tr("风险：", "Risk: ")}{s.approvals[0]!.risk}</span>}</p>
           {s.approvals[0]!.detail && <pre>{s.approvals[0]!.detail}</pre>}
-          <p className="hint">屏幕上的内容不能代替你的确认。拒绝后 Codex 会继续当前任务的其余部分。{s.approvals.length > 1 ? `后面还有 ${s.approvals.length - 1} 个请求。` : ""}</p>
+          <p className="hint">{tr("屏幕上的内容不能代替你的确认。拒绝后 Codex 会继续当前任务的其余部分。", "Nothing on the screen can approve for you. If you decline, Codex continues with the rest of the task. ")}{s.approvals.length > 1 ? tr(`后面还有 ${s.approvals.length - 1} 个请求。`, `${s.approvals.length - 1} more request(s) after this.`) : ""}</p>
           <div className="row end">
-            <button className="btn" onClick={() => void api.respondApproval(s.approvals[0]!.requestId, "decline")}>拒绝</button>
-            <button className="btn" onClick={() => void api.respondApproval(s.approvals[0]!.requestId, "accept")}>允许一次</button>
-            {s.approvals[0]!.canAllowSession && <button className="btn primary" onClick={() => void api.respondApproval(s.approvals[0]!.requestId, "acceptSession")}>本次会话都允许</button>}
+            <button className="btn" onClick={() => void api.respondApproval(s.approvals[0]!.requestId, "decline")}>{tr("拒绝", "Decline")}</button>
+            <button className="btn" onClick={() => void api.respondApproval(s.approvals[0]!.requestId, "accept")}>{tr("允许一次", "Allow once")}</button>
+            {s.approvals[0]!.canAllowSession && <button className="btn primary" onClick={() => void api.respondApproval(s.approvals[0]!.requestId, "acceptSession")}>{tr("本次会话都允许", "Allow for this session")}</button>}
           </div>
         </Modal>
       )}
 
       {picker && (
-        <Modal title={picker.kind === "window" ? "选择要共享的窗口" : "选择要共享的屏幕"} wide onClose={() => setPicker(null)}>
-          {picker.sources.length === 0 && <p className="hint">没有可共享的{picker.kind === "window" ? "窗口" : "屏幕"}。首次使用请在“系统设置 → 隐私与安全性 → 屏幕与系统录音”里允许本应用，然后重启应用。</p>}
+        <Modal title={picker.kind === "window" ? tr("选择要共享的窗口", "Choose a window to share") : tr("选择要共享的屏幕", "Choose a screen to share")} wide onClose={() => setPicker(null)}>
+          {picker.sources.length === 0 && <p className="hint">{tr(`没有可共享的${picker.kind === "window" ? "窗口" : "屏幕"}。首次使用请在“系统设置 → 隐私与安全性 → 屏幕与系统录音”里允许本应用，然后重启应用。`, `No ${picker.kind === "window" ? "window" : "screen"} to share. On first use, allow this app in System Settings → Privacy & Security → Screen & System Audio Recording, then restart the app.`)}</p>}
           <div className="sources">
             {picker.sources.map((src) => (
               <button key={src.id} className="source" onClick={() => { setPicker(null); void client.shareSource(picker.kind, src.id, src.name); }}>
@@ -407,12 +407,12 @@ export function App() {
       )}
 
       {videoFallback && (
-        <Modal title="视频会话没能建立">
+        <Modal title={tr("视频会话没能建立", "The video session could not be set up")}>
           <pre>{videoFallback}</pre>
-          <p>可以改用纯语音（{s.settings.fallbackLiveModel}）继续，共享画面会不可用。</p>
+          <p>{tr(`可以改用纯语音（${s.settings.fallbackLiveModel}）继续，共享画面会不可用。`, `You can continue voice-only (${s.settings.fallbackLiveModel}); screen sharing will not be available.`)}</p>
           <div className="row end">
-            <button className="btn" onClick={() => setVideoFallback(null)}>取消</button>
-            <button className="btn primary" onClick={() => { setVideoFallback(null); void startCall(s.settings.fallbackLiveModel, false); }}>改用纯语音</button>
+            <button className="btn" onClick={() => setVideoFallback(null)}>{tr("取消", "Cancel")}</button>
+            <button className="btn primary" onClick={() => { setVideoFallback(null); void startCall(s.settings.fallbackLiveModel, false); }}>{tr("改用纯语音", "Continue voice-only")}</button>
           </div>
         </Modal>
       )}
@@ -429,8 +429,8 @@ function TaskCard({ task, open, onToggle, onCancel }: { task: TaskView; open: bo
     <div className={`task-card ${task.status}`}>
       <button className="task-head" onClick={onToggle}>
         {active ? <span className="spinner" /> : <Icon name={task.status === "completed" ? "check" : "x"} />}
-        <span>{active ? "Codex 正在处理" : `Codex ${TASK_TEXT[task.status]}`} · {secs} 秒</span>
-        <span className="task-meta">{task.model} · {task.effort}{task.keyframe ? " · 含截图" : ""}</span>
+        <span>{active ? tr("Codex 正在处理", "Codex is working") : `Codex ${taskText(task.status)}`} · {secs}{tr(" 秒", " s")}</span>
+        <span className="task-meta">{task.model} · {task.effort}{task.keyframe ? tr(" · 含截图", " · with screenshot") : ""}</span>
         <Icon name={open ? "chevron-up" : "chevron-down"} />
       </button>
       {open && (
@@ -440,7 +440,7 @@ function TaskCard({ task, open, onToggle, onCancel }: { task: TaskView; open: bo
               <li key={i} className={`${st.kind} ${st.done ? "done" : "open"}`}>{st.text}</li>
             ))}
           </ul>
-          {active && <button className="btn small danger" onClick={onCancel}>取消后台任务</button>}
+          {active && <button className="btn small danger" onClick={onCancel}>{tr("取消后台任务", "Cancel background task")}</button>}
         </div>
       )}
       {task.finalText && <div className="task-final"><InlineMarkdown text={task.finalText} /></div>}
@@ -478,5 +478,5 @@ function projects(threads: ThreadSummary[], current: string | null): { cwd: stri
 function fmtDuration(sec: number): string {
   const m = Math.floor(sec / 60);
   const r = Math.round(sec % 60);
-  return m ? `${m}:${String(r).padStart(2, "0")}` : `${r} 秒`;
+  return m ? `${m}:${String(r).padStart(2, "0")}` : tr(`${r} 秒`, `${r} s`);
 }
