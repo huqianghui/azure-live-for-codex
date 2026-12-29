@@ -21,6 +21,7 @@ import { EscDetector, emergencyStop } from "./skydive/stopWatch";
 import { projectRootOf, resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive/modelChoice";
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
 import { jevAsk, jevDecide } from "./planner/checker";
+import { chooseHandler, jevChoose } from "./skydive/router";
 import { taskIsRisky } from "./planner/gate";
 import { runPlanner, type HelperStep, type PlannerDeps } from "./planner/loop";
 import { azureStream } from "./planner/model";
@@ -58,6 +59,7 @@ const DEFAULT_SETTINGS: Settings = {
   skydivePlanner: true,
   skydivePlannerModel: "gpt-6.1-terra",
   skydiveDoneCheck: "decider",
+  skydiveRouter: "auto",
   skydiveDeciderModel: "jev-latest",
   skydiveDeciderBaseUrl: "https://api.typesafe.ai/v1",
   skydiveShortcut: "Control+Space",
@@ -1024,7 +1026,36 @@ function settleSkydive(): void {
   skydive.settle();
 }
 
-async function actSilently(text: string, input: "voice" | "text" = "voice", hop = 0, ranMenus: string[] = []): Promise<boolean | string> {
+/** The planner loop for a request (queue, stop words, the run itself): the router's "planner", and gpt-realtime's
+ *  escalation. */
+async function plannerPath(text: string, input: "voice" | "text"): Promise<boolean | string> {
+    prepared?.session.close(); prepared = null;
+    if (input === "voice") answered = [];
+    // A new request while one still runs (freefall's queue): "取消 / 停" stops it and drops the queue; anything else
+    // waits its turn and runs when the current one is done.
+    if (plannerRunning) {
+      if (confirmAnswer(text) === "no" || /^(停|停下|停止|别做了|stop)/i.test(text.trim())) {
+        plannerStop = true; plannerQueue.length = 0;
+        executor.post({ op: "stopnow" });
+        bridge.note(tr("已停止，排队的请求也已取消", "Stopped; queued requests cancelled too"));
+        return true;
+      }
+      plannerQueue.push(text);
+      log("skydive.planner.queued", { waiting: plannerQueue.length });
+      bridge.note(tr(`排队中（第 ${plannerQueue.length} 个）：${text.slice(0, 80)}`, `Queued (#${plannerQueue.length}): ${text.slice(0, 80)}`));
+      bridge.instruct("用户又提了一个请求，已经排在当前任务后面，做完当前这个就接着做。用一句很短的话告诉用户。不要播报这条说明。");
+      return true;
+    }
+    return plannerAct(text);
+}
+
+/** The decision model's choice for the router, when its key is set and the done check's model is in use. */
+function routerChoose() {
+  const key = childEnv.TYPESAFE_API_KEY;
+  return key ? jevChoose(key, { model: state.settings.skydiveDeciderModel, baseUrl: state.settings.skydiveDeciderBaseUrl }) : undefined;
+}
+
+async function actSilently(text: string, input: "voice" | "text" = "voice", hop = 0, ranMenus: string[] = [], only?: "realtime"): Promise<boolean | string> {
   if (pendingConfirm) {
     // The answer to "要不要执行？" — or a new request, which drops the pending steps.
     const ans = confirmAnswer(text);
@@ -1087,32 +1118,40 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
     const prev = answered.filter((a) => Date.now() - a.at < MERGE_MS);
     if (prev.length) { text = prev.map((a) => a.text).join("") + text; answered = []; }
   }
-  // The planner loop (screenshot + numbered elements, line by line, gate, settle) does every request in the modes
-  // that act, when it can see an app; dry run / guide keep the older path (they only show the steps).
-  if (state.settings.skydivePlanner && hop === 0 && skydive.state.active && executorTrusted && modeRules(actMode()).acts && codexCfg?.baseUrl && apiKey) {
-    prepared?.session.close(); prepared = null;
-    if (input === "voice") answered = [];
-    // A new request while one still runs (freefall's queue): "取消 / 停" stops it and drops the queue; anything else
-    // waits its turn and runs when the current one is done.
-    if (plannerRunning) {
-      if (confirmAnswer(text) === "no" || /^(停|停下|停止|别做了|stop)/i.test(text.trim())) {
-        plannerStop = true; plannerQueue.length = 0;
-        executor.post({ op: "stopnow" });
-        bridge.note(tr("已停止，排队的请求也已取消", "Stopped; queued requests cancelled too"));
+  // The router (owner, 2026-12-29: "the core of the design"): gpt-live answers, gpt-realtime acts in one step, the
+  // planner loop, or Codex — rules first, then the decision model (src/main/skydive/router.ts). With no decision model,
+  // or set to "always the planner", every request goes to the planner loop as before.
+  if (state.settings.skydivePlanner && hop === 0 && skydive.state.active && executorTrusted && modeRules(actMode()).acts && codexCfg?.baseUrl && apiKey && only !== "realtime") {
+    if (state.settings.skydiveRouter !== "planner") {
+      const pick = await chooseHandler(text, axList?.app ?? "", routerChoose());
+      log("skydive.router", { handler: pick.handler, by: pick.by, p: pick.confidence, ms: pick.ms, input, app: axList?.app });
+      if (pick.handler === "codex") {
+        prepared?.session.close(); prepared = null; axBusy = false;
+        skydive.acting(tr("交给 Codex 做重活", "Handed to Codex: heavy work"));
+        return handToCodex(text);
+      }
+      if (pick.handler === "answer" && (input === "voice" || state.live.status === "connected")) {
+        prepared?.session.close(); prepared = null; axBusy = false;
+        // Spoken: GPT-Live heard it and answers by itself. Typed: GPT-Live never heard it, so it gets the words.
+        if (input === "voice") answered.push({ text, at: Date.now() });
+        else bridge.instructWithData(TYPED_LABEL, text, "用户刚在输入框里打了一段字，内容在上一条补充信息里。把它当作用户的话：是问题就直接用语音回答；");
+        skydive.acting(tr("Live 来回答", "Live answers"));
         return true;
       }
-      plannerQueue.push(text);
-      log("skydive.planner.queued", { waiting: plannerQueue.length });
-      bridge.note(tr(`排队中（第 ${plannerQueue.length} 个）：${text.slice(0, 80)}`, `Queued (#${plannerQueue.length}): ${text.slice(0, 80)}`));
-      bridge.instruct("用户又提了一个请求，已经排在当前任务后面，做完当前这个就接着做。用一句很短的话告诉用户。不要播报这条说明。");
-      return true;
+      if (pick.handler === "realtime" && state.settings.skydiveRealtimeModel) {
+        const r = await actSilently(text, input, hop, ranMenus, "realtime");
+        if (r !== false) return r;
+        // gpt-realtime could not do it in one step (not on the list, several steps, a failure): one level up.
+        log("skydive.router.escalate", { from: "realtime", to: "planner" });
+      }
     }
-    return plannerAct(text);
+    return plannerPath(text, input);
   }
   const rt = (input === "voice" ? prepared?.rt : null) ?? skydiveRoute(input);
   if (rt.chooser !== "realtime" || !axList) {
     // Not ours to act on: say why in the log (an unlogged hand-off once looked like a lost request).
     log("skydive.route.skip", { text, input, chooser: rt.chooser, reason: rt.reason, app: axList?.app, elements: axList?.elements.length ?? null });
+    if (only === "realtime") return false;
     prepared?.session.close(); prepared = null; axBusy = false; return handToCodex(text);
   }
   const list = prepared?.list ?? axList;
@@ -1157,6 +1196,7 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
       return true;
     }
     if (d.kind !== "click") {
+      if (only === "realtime") return false;
       if (wantVisible && d.kind === "codex") {
         skydive.acting(tr("这件事没法在界面上一步步做", "This can't be done step by step on screen"));
         bridge.instruct("用户想看着一步步操作，但这件事在当前界面上找不到对应的按钮或菜单。用一句话告诉用户，并问要不要交给后台去做。不要播报这条说明。");
@@ -1856,7 +1896,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveDoneCheck", "skydiveDeciderModel", "skydiveDeciderBaseUrl", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveDoneCheck", "skydiveRouter", "skydiveDeciderModel", "skydiveDeciderBaseUrl", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];

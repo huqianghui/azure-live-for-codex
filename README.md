@@ -63,7 +63,7 @@ Screen, window and camera are only different inputs: GPT-Live answers the same w
 |---|---|
 | ![Confirming a purchase](docs/images/skydive-confirm-buy.png) | ![Conversation record](docs/images/conversation-outcomes.png) |
 
-It only acts after you click "Run" or say / type "confirm"; say "cancel" or give no answer for 30 seconds, and nothing happens. Passwords are never typed for you. Everything else runs without a question — reading the screen, clicking, typing, closing a window. Every branch: scene 3 under [Architecture](#architecture).
+It only acts after you click "Run" or say / type "confirm"; say "cancel" or give no answer for 30 seconds, and nothing happens. Passwords are never typed for you. Everything else runs without a question — reading the screen, clicking, typing, closing a window. Every branch: scene 4 under [Architecture](#architecture).
 
 > Screenshots and recordings come from real runs (real Azure, test data), with demo mode `--alc-demo` hiding resource names and the project list; the recording script is `scripts/readme-demos.mjs`.
 
@@ -84,36 +84,38 @@ It only acts after you click "Run" or say / type "confirm"; say "cancel" or give
 
 The app speaks Chinese or English (Settings → General → App language; "System" follows macOS). Voice commands such as "stop", "confirm" and "cancel" are understood in both.
 
-Four act modes (Settings → Skydive): **Background** (default; doesn't switch the front app or move your mouse), **Foreground**, **Rehearse** (only says what it would do), **Guide** (marks on screen where to click, never clicks for you; Rehearse and Guide are scene 5).
+Act modes (Settings → Skydive): **Background** (default; doesn't switch the front app or move your mouse) or **Foreground**.
 
 ## Architecture
 
-It answers right away when it can; work in an app is done there and checked before it says "done"; heavy work goes to Codex on your Mac; anything that can't be undone asks you first.
+It answers right away when it can; one step in an app is done silently; longer work in an app is done there and checked before it says "done"; heavy work goes to Codex on your Mac; anything that can't be undone asks you first.
 
 ![Azure Live for Codex at a glance: the app on your Mac, the models on Azure and TypeSafe, and Codex](docs/images/architecture.en.svg)
 
 | Model | Where | What it does |
 |---|---|---|
 | `gpt-live-1.2` | Azure | Voice and screen in real time; answers what it can, delegates the rest. **Client delegation**: no background model is configured in the session; GPT-Live only signals "hand this off", and the app decides who does it (Skydive or Codex) |
-| `gpt-6.1-terra` | Azure | Skydive's planner: one line per look at the screen; names what is missing when the check is unsure |
-| `jev-latest` (decision model, optional) | TypeSafe | The done check: how likely the task is done, in about 0.3 s, text only |
-| `gpt-realtime-2.1` | Azure | Rehearse and Guide modes (and with the planner loop off): one step from the accessibility list |
+| `jev-latest` (decision model, optional) | TypeSafe | Two decisions, text only, about 0.3 s each: **who takes a request** (the router) and **is it done** (the done check) |
+| `gpt-realtime-2.1` | Azure | One step done silently: picks one action from the app's accessibility list; text only, no voice, no screenshot |
+| `gpt-6.1-terra` | Azure | Skydive's planner: writes a few lines per look at the screen; names what is missing when the check is unsure |
 | Codex's own models | Azure, through Codex | Heavy work handed to Codex, with Computer Use |
 | — | your Mac | Instant commands ("open X", "next slide") use no model |
 
-Which scene a request takes, and which model decides, is chosen by the program (no model), in this order. With Skydive off, gpt-live decides; with Skydive on, the app takes every sentence itself and gpt-live only transcribes and speaks:
+**Who takes a request.** With Skydive off, gpt-live decides (answer it itself, or delegate to Codex). With Skydive on, the app takes every sentence itself and gpt-live only transcribes and speaks; the router picks who does it — rules first, then the decision model:
 
 | When | Who decides | Scene |
 |---|---|---|
-| Act mode is Rehearse or Guide | the setting | 5 |
-| Skydive off, speaking | gpt-live-1.2: answer it itself, or delegate | 1, or 4 |
-| Skydive off, typing | the app: always Codex | 4 |
-| Skydive on, a fixed phrase ("open X", "next slide") | the app, no model | 2 (instant) |
-| Skydive on, "in the background" / "in bulk" | the app, by the words | 4 |
-| Skydive on, anything else (a question too) | gpt-6.1-terra in the planner loop: acts, answers from the screenshot, or writes handoff; gpt-live says the result | 2 |
-| A step that can't be undone (send, delete, pay, log in) | the app's checks on the request and on every line | 3 |
-| The planner can't finish (handoff, 12 turns / 110 s, an error) | the planner model or the app | 4 |
-| Inside Codex: Computer Use or its own tools | Codex's own model | 4 |
+| Skydive off, speaking | gpt-live-1.2: answer it itself, or delegate | 1, or 5 |
+| Skydive off, typing | the app: always Codex | 5 |
+| Skydive on, a fixed phrase ("open X", "next slide") | the app, no model | 3 (instant) |
+| Skydive on, "in the background" / "in bulk" | the app, by the words | 5 |
+| Skydive on, code, tests, scripts, the web | the router's rules | 5 |
+| Skydive on, anything else | the router's decision model `jev-latest` picks one of four: answer → gpt-live; one step → gpt-realtime; several steps → the terra planner loop; heavy work → Codex | 1, 2, 3 or 5 |
+| A step that can't be undone (send, delete, pay, log in) | the app's checks on the request and on every line | 4 |
+| What a level can't finish goes one level up | gpt-realtime → terra (not on the list, several steps, no reaction) → Codex (handoff, 12 turns / 110 s, an error) | 3, 5 |
+| Inside Codex: Computer Use or its own tools | Codex's own model | 5 |
+
+Without the decision model's key, heavy-work words still go to Codex and everything else takes the planner loop. The router was measured on its own (model only, no desktop): 95.0 % of 141 labelled sentences right, 93.3 % of 30 held out, median 0.28 s.
 
 Each scene, complete: the model chain on top (who receives it, decides, does it, checks, tells you), the flow, every branch, and what each step depends on — click one to open it:
 
@@ -125,30 +127,30 @@ Each scene, complete: the model chain on top (who receives it, decides, does it,
 </details>
 
 <details>
-<summary><b>2. Act in an app (Skydive)</b> — gpt-live transcribes → instant command (no model) or gpt-6.1-terra line by line → jev-latest checks → gpt-live tells you</summary>
+<summary><b>2. Done in one step</b> — the router sees one action → gpt-realtime-2.1 picks it from the element list, silently → the Operator presses it → if it fails, the planner loop takes over</summary>
 
-![2. Act in an app (Skydive)](docs/images/scene-act.en.svg)
-
-</details>
-
-<details>
-<summary><b>3. What can't be undone</b> — send, delete, pay, log in: up to the last step, then it asks on the capsule; confirm, cancel, 30 s, countdown</summary>
-
-![3. What can't be undone](docs/images/scene-risky.en.svg)
+![2. Done in one step](docs/images/scene-realtime.en.svg)
 
 </details>
 
 <details>
-<summary><b>4. Heavy work on your Mac (Codex)</b> — gpt-live delegates → the task with a screenshot → codex app-server with its own models → the result spoken back</summary>
+<summary><b>3. Act in an app (Skydive)</b> — gpt-live transcribes → instant command (no model) or the router → gpt-6.1-terra line by line → jev-latest checks → gpt-live tells you</summary>
 
-![4. Heavy work on your Mac (Codex)](docs/images/scene-codex.en.svg)
+![3. Act in an app (Skydive)](docs/images/scene-act.en.svg)
 
 </details>
 
 <details>
-<summary><b>5. Show, don't act (Rehearse / Guide)</b> — gpt-realtime-2.1 gives one step from the element list; it says it or marks it, never clicks</summary>
+<summary><b>4. What can't be undone</b> — send, delete, pay, log in: up to the last step, then it asks on the capsule; confirm, cancel, 30 s, countdown</summary>
 
-![5. Show, don't act (Rehearse / Guide)](docs/images/scene-rehearse.en.svg)
+![4. What can't be undone](docs/images/scene-risky.en.svg)
+
+</details>
+
+<details>
+<summary><b>5. Heavy work on your Mac (Codex)</b> — gpt-live delegates or the router picks it → the task with a screenshot → codex app-server with its own models → the result spoken back</summary>
+
+![5. Heavy work on your Mac (Codex)](docs/images/scene-codex.en.svg)
 
 </details>
 
@@ -196,7 +198,7 @@ Round-by-round records and the reason for each case: [test results](docs/TEST-RE
 
 ## Install
 
-1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy `gpt-live-1.2` and the planner model (default `gpt-6.1-terra`) on the same Azure resource; `gpt-realtime-2.1` is used only in Rehearse / Guide mode. Optional: export `TYPESAFE_API_KEY` for the decision model of the done check (Settings → Skydive → Planner and done check, where the model, its address and a connection test are). Codex's file access is read-only by default (Settings → Codex → File access); Full access lets Codex run commands and change files without approvals.
+1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy `gpt-live-1.2` and the planner model (default `gpt-6.1-terra`) on the same Azure resource; `gpt-realtime-2.1` on the same resource does one-step requests. Optional: export `TYPESAFE_API_KEY` for the decision model that routes requests and checks they are done (Settings → Skydive → Planner and done check, where the model, its address and a connection test are). Codex's file access is read-only by default (Settings → Codex → File access); Full access lets Codex run commands and change files without approvals.
 2. **Build**:
 
    ```bash

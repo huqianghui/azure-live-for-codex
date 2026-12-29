@@ -244,6 +244,16 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           <Row title={tr("规划模型", "Planner model")} desc={tr("每一轮看截图和界面元素、一行一行写出操作（Azure 上的部署名，要支持图片）", "Looks at the screenshot and the elements each turn and writes the steps line by line (an Azure deployment name; it must take images)")}>
             <input className="sinput" value={st.skydivePlannerModel} placeholder="gpt-6.1-terra" onChange={(e) => save({ skydivePlannerModel: e.target.value.trim() })} />
           </Row>
+          <Row title={tr("谁来接一句话", "Who takes a request")} desc={st.skydiveRouter === "planner"
+            ? tr("每一句都交给规划循环（gpt-6.1-terra）", "Every request goes to the planner loop (gpt-6.1-terra)")
+            : !s.env.hasDeciderKey
+              ? tr("没有找到决策模型的密钥：只用规则判断，其余都交给规划循环", "No decision model key: rules only, the rest goes to the planner loop")
+              : tr("先用规则，再由决策模型选：gpt-live 回答 / gpt-realtime 一步做完 / 规划循环 / Codex；做不完就往上交一级", "Rules, then the decision model picks: gpt-live answers / gpt-realtime in one step / the planner loop / Codex; what can't be finished goes one level up")}>
+            <select className="sselect" value={st.skydiveRouter ?? "auto"} onChange={(e) => save({ skydiveRouter: e.target.value as Settings["skydiveRouter"] })}>
+              <option value="auto">{tr("自动（推荐）", "Auto (recommended)")}</option>
+              <option value="planner">{tr("总是规划循环", "Always the planner loop")}</option>
+            </select>
+          </Row>
           <Row title={tr("完成检查", "Done check")} desc={st.skydiveDoneCheck === "off"
             ? tr("关闭：规划模型说做完了就算做完了", "Off: when the planner says done, it counts as done")
             : st.skydiveDoneCheck === "decider" && !s.env.hasDeciderKey
@@ -337,8 +347,8 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           <Row title="Codex" desc={tr("交给后台的请求、开了截图时的一张画面截图，以及 Codex 自己读取的文件和界面", "Requests handed to the background, one screenshot when that is on, and the files and screens Codex reads itself")} />
         </Section>
         <Section title={tr("发给 TypeSafe 的内容", "Sent to TypeSafe")}>
-          <Row title={tr("决策模型（完成检查）", "Decision model (done check)")} desc={s.env.hasDeciderKey && st.skydiveDoneCheck === "decider"
-            ? tr("完成检查时：请求文字、执行过的步骤和结果、应用名和窗口名、屏幕上的文字（不发截图）", "At each done check: the request text, the steps that ran and their results, the app and window names, the on-screen text (no screenshot)")
+          <Row title={tr("决策模型（完成检查）", "Decision model (done check)")} desc={s.env.hasDeciderKey && (st.skydiveDoneCheck === "decider" || st.skydiveRouter !== "planner")
+            ? tr("每句话选谁来接时：请求文字和前台应用名；完成检查时：请求文字、执行过的步骤和结果、应用名和窗口名、屏幕上的文字（都不发截图）", "When a request is routed: its text and the front app's name; at each done check: the request text, the steps that ran and their results, the app and window names, the on-screen text (never a screenshot)")
             : tr("现在不发：没有密钥，或者完成检查没有选决策模型", "Nothing for now: no key, or the done check is not set to the decision model")} />
         </Section>
         <Section title={tr("留在本机", "Stays on your Mac")}>

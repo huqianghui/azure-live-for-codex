@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1190" width="1200" height="1190" role="img">
-<title>一句话进来之后走哪条路</title><desc>五条路线：Live 直接回答约 1 秒；即时指令约 0.3 秒，不用模型；Skydive 规划循环中位 14 秒，做完先检查；交给 Codex 1–3 分钟；演练和引导用 gpt-realtime-2.1 约 2 秒。</desc>
+<title>一句话进来之后走哪条路</title><desc>五条路线：Live 直接回答约 1 秒；即时指令约 0.3 秒，不用模型；gpt-realtime-2.1 一步做完约 1–2 秒；Skydive 规划循环中位 14 秒，做完先检查；交给 Codex 1–3 分钟。路由器（规则 + jev-latest）选路线。</desc>
 <style>.flow{stroke-dasharray:7 7;animation:flow 1.1s linear infinite}.slow{animation-duration:2.6s}.pulse{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes flow{to{stroke-dashoffset:-28}}@keyframes pulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}@media (prefers-reduced-motion:reduce){.flow,.pulse{animation:none}.dot{display:none}}</style>
 <defs>
 <linearGradient id="gaz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0078d4"/><stop offset="1" stop-color="#50e6ff"/></linearGradient>
@@ -28,8 +28,8 @@
 <text x="183.0" y="121.94" font-size="13" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live-1.2 实时转写，边听边看</text>
 <path d="M413.02,117 H431.02" fill="none" stroke="#7a8594" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M413.02,117 H431.02" fill="none" stroke="#7a8594" stroke-width="2" marker-end="url(#mgr)"/>
-<rect x="437.02" y="100" width="143" height="34" rx="17.0" fill="#e8f3fc" stroke="#0078d4" stroke-opacity="0.5"/>
-<text x="450.02" y="121.94" font-size="13" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">按下面五种情况分流</text>
+<rect x="437.02" y="100" width="280" height="34" rx="17.0" fill="#fdebf3" stroke="#b0306a" stroke-opacity="0.5"/>
+<text x="450.02" y="121.94" font-size="13" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">路由器（规则 + jev-latest）选下面一条</text>
 <path d="M60,134 V902" fill="none" stroke="#7a8594" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M60,134 V902" fill="none" stroke="#7a8594" stroke-width="2" marker-end="url(#mgr)"/>
 <g filter="url(#sh)"><rect x="80" y="160" width="1090" height="148" rx="16" fill="#ffffff"/></g>
@@ -153,27 +153,31 @@
 <path d="M60,872 H80" fill="none" stroke="#7a8594" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M60,872 H80" fill="none" stroke="#7a8594" stroke-width="2" marker-end="url(#mgr)"/>
 <circle cx="119.0" cy="863.0" r="20.28" fill="#f2f4f7"/>
-<path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01" transform="translate(106,850) scale(1.0833333333333333)" fill="none" stroke="#7a8594" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="150" y="862" font-size="18" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">E. 演练 / 引导</text>
-<text x="150" y="884" font-size="13" font-weight="400" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">只说、只标出，不动手</text>
-<rect x="430" y="846" width="228" height="38" rx="19" fill="#f2f4f7"/>
-<text x="445" y="871" font-size="14" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">“演练：把这个文件夹按类型排”</text>
-<rect x="1064" y="846" width="86" height="38" rx="19" fill="url(#ggr)"/>
-<text x="1106.95" y="871" font-size="15" font-weight="800" fill="#ffffff" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">约 2 秒</text>
+<path d="M13 3L5 13h6l-1 8 8-10h-6z" transform="translate(106,850) scale(1.0833333333333333)" fill="none" stroke="#7a8594" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="150" y="862" font-size="18" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">E. 一步做完</text>
+<text x="150" y="884" font-size="13" font-weight="400" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">眼前应用里的一下，静默</text>
+<rect x="430" y="846" width="130" height="38" rx="19" fill="#f2f4f7"/>
+<text x="445" y="871" font-size="14" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">“点新建备忘录”</text>
+<rect x="1046" y="846" width="104" height="38" rx="19" fill="url(#ggr)"/>
+<text x="1098.25" y="871" font-size="15" font-weight="800" fill="#ffffff" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">约 1–2 秒</text>
 <text x="1150" y="908" font-size="12.5" font-weight="700" fill="#7a8594" text-anchor="end" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">模型：gpt-realtime-2.1</text>
 <rect x="106" y="904" width="117" height="34" rx="17.0" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.5"/>
 <text x="119" y="925.94" font-size="13" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">读辅助功能名单</text>
 <path d="M227.0,921 H251.0" fill="none" stroke="#7a8594" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M227.0,921 H251.0" fill="none" stroke="#7a8594" stroke-width="2" marker-end="url(#mgr)"/>
-<rect x="257.0" y="904" width="104" height="34" rx="17.0" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.5"/>
-<text x="270.0" y="925.94" font-size="13" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">给出一步操作</text>
-<path d="M365.0,921 H389.0" fill="none" stroke="#7a8594" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M365.0,921 H389.0" fill="none" stroke="#7a8594" stroke-width="2" marker-end="url(#mgr)"/>
-<rect x="395.0" y="904" width="166" height="34" rx="17.0" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.5"/>
-<text x="408.0" y="925.94" font-size="13" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">说出来 / 在屏幕上标出</text>
-<path d="M114,948 H552.62" stroke="#7a8594" stroke-opacity="0.18" stroke-width="4" stroke-linecap="round" fill="none"/>
-<circle class="dot" r="6" fill="#7a8594" stroke="#ffffff" stroke-width="2"><animateMotion dur="3.0s" repeatCount="indefinite" path="M114,948 H552.62" keyPoints="0;0;1;1" keyTimes="0;0.000;0.733;1" calcMode="linear"/><animate attributeName="opacity" dur="3.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.000;0.000;0.733;0.734;1"/></circle>
-<text x="106" y="968" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">关掉规划循环时，单步静默操作也走这条路</text>
+<rect x="257.0" y="904" width="156" height="34" rx="17.0" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.5"/>
+<text x="270.0" y="925.94" font-size="13" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">选一步（只输出文字）</text>
+<path d="M417.0,921 H441.0" fill="none" stroke="#7a8594" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M417.0,921 H441.0" fill="none" stroke="#7a8594" stroke-width="2" marker-end="url(#mgr)"/>
+<rect x="447.0" y="904" width="114" height="34" rx="17.0" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.5"/>
+<text x="460.0" y="925.94" font-size="13" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">安全关 → 执行</text>
+<path d="M564.62,921 H588.62" fill="none" stroke="#7a8594" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M564.62,921 H588.62" fill="none" stroke="#7a8594" stroke-width="2" marker-end="url(#mgr)"/>
+<rect x="594.62" y="904" width="91" height="34" rx="17.0" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.5"/>
+<text x="607.62" y="925.94" font-size="13" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">界面变了吗</text>
+<path d="M114,948 H677.62" stroke="#7a8594" stroke-opacity="0.18" stroke-width="4" stroke-linecap="round" fill="none"/>
+<circle class="dot" r="6" fill="#7a8594" stroke="#ffffff" stroke-width="2"><animateMotion dur="2.4000000000000004s" repeatCount="indefinite" path="M114,948 H677.62" keyPoints="0;0;1;1" keyTimes="0;0.000;0.667;1" calcMode="linear"/><animate attributeName="opacity" dur="2.4000000000000004s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.000;0.000;0.667;0.668;1"/></circle>
+<text x="106" y="968" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">做不成（不在名单里、要好几步、点了没反应）就交给规划循环 C；C 也做不完再交给 Codex D</text>
 <g filter="url(#sh)"><rect x="40" y="1004" width="1130" height="148" rx="16" fill="#ffffff"/></g>
 <circle cx="70.0" cy="1032.0" r="18.72" fill="#e8f3fc"/>
 <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" transform="translate(58,1020) scale(1.0)" fill="none" stroke="#0078d4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>

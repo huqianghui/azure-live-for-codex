@@ -61,7 +61,7 @@
 |---|---|
 | ![确认购买](docs/images/skydive-confirm-buy.png) | ![对话记录](docs/images/conversation-outcomes.png) |
 
-点“执行”或说 / 打字“确认”才会做；说“取消”或 30 秒不回答，就什么都不做。密码从不代填。其余的都不再问：读屏幕、点击、输入、关窗口。所有分支见[架构](#架构)里的场景 3。
+点“执行”或说 / 打字“确认”才会做；说“取消”或 30 秒不回答，就什么都不做。密码从不代填。其余的都不再问：读屏幕、点击、输入、关窗口。所有分支见[架构](#架构)里的场景 4。
 
 > 截图和录屏都来自真实运行（真实 Azure，测试数据），用演示模式 `--alc-demo` 隐去了资源名和项目列表；录屏脚本是 `scripts/readme-demos.mjs`。
 
@@ -82,36 +82,38 @@
 
 界面和语音回答可以用中文或英文（设置 → 通用 → 应用语言；“跟随系统”按 macOS 的首选语言）。“停”“确认”“取消”这类语音指令中英文都能听懂。
 
-四种操作方式（设置 → Skydive）：**后台**（默认，不切换前台、不动你的鼠标）、**前台**、**演练**（只说会做什么）、**引导**（在屏幕上标出该点哪里，从不替你点；演练和引导见场景 5）。
+操作方式（设置 → Skydive）：**后台**（默认，不切换前台、不动你的鼠标）或**前台**。
 
 ## 架构
 
-能直接答的马上答；要在应用里动手的就地做完，说“做完了”之前先检查；重活交给本机 Codex；撤不回的先问你。
+能直接答的马上答；应用里的一下静默做完；要在应用里做好几步的就地做完，说“做完了”之前先检查；重活交给本机 Codex；撤不回的先问你。
 
 ![Azure Live for Codex 总览：你 Mac 上的应用、Azure 和 TypeSafe 上的模型，以及 Codex](docs/images/architecture.svg)
 
 | 模型 | 在哪里 | 做什么 |
 |---|---|---|
 | `gpt-live-1.2` | Azure | 实时语音和画面；自己能答的直接答，要动手的委托出去。用的是**客户端委托**：会话里不配置后台模型，GPT-Live 只发出“这件事要交出去”，由应用决定谁来做（Skydive 或 Codex） |
-| `gpt-6.1-terra` | Azure | Skydive 的规划模型：每看一次屏幕写一行；完成检查拿不准时说出缺了什么 |
-| `jev-latest`（决策模型，可选） | TypeSafe | 完成检查：只回答做完了的可能有多大，约 0.3 秒，只发文字 |
-| `gpt-realtime-2.1` | Azure | 演练、引导模式（以及关掉规划循环时）：按辅助功能名单单步给出操作 |
+| `jev-latest`（决策模型，可选） | TypeSafe | 两个判断，只发文字，各约 0.3 秒：**一句话交给谁**（路由器）和**做完了没有**（完成检查） |
+| `gpt-realtime-2.1` | Azure | 一步静默做完：从应用的辅助功能名单里选一个操作；只输出文字，不说话、不看截图 |
+| `gpt-6.1-terra` | Azure | Skydive 的规划模型：每看一次屏幕写几行；完成检查拿不准时说出缺了什么 |
 | Codex 自己的模型 | Azure，由 Codex 调用 | 交给 Codex 的重活，带 Computer Use |
 | — | 你的 Mac | “打开 X”“下一页”这类即时指令不用模型 |
 
-一句话走哪个场景、由哪个模型来判断，是程序（不用模型）按这个顺序决定的。没开 Skydive 时由 gpt-live 判断；开着 Skydive 时，应用自己接过每一句话，gpt-live 只负责转文字和说话：
+**一句话交给谁。** 没开 Skydive 时由 gpt-live 判断（自己答，还是委托给 Codex）。开着 Skydive 时，应用自己接过每一句话，gpt-live 只负责转文字和说话；由路由器决定谁来做——先看规则，再问决策模型：
 
 | 情况 | 谁决定 | 场景 |
 |---|---|---|
-| 操作方式是演练或引导 | 设置 | 5 |
-| 没开 Skydive，说话 | gpt-live-1.2：自己答，还是委托出去 | 1 或 4 |
-| 没开 Skydive，打字 | 应用：一律交给 Codex | 4 |
-| 开着 Skydive，固定说法（“打开 X”“下一页”） | 应用，不用模型 | 2（即时指令） |
-| 开着 Skydive，说“交给后台 / 批量” | 应用，按字样 | 4 |
-| 开着 Skydive，其余的（提问也是） | 规划循环里的 gpt-6.1-terra：动手、看截图回答，或写 handoff；gpt-live 说出结果 | 2 |
-| 撤不回的一步（发送、删除、付款、登录） | 应用对请求和每一行的检查 | 3 |
-| 规划做不完（handoff、12 轮 / 110 秒、出错） | 规划模型或应用 | 4 |
-| 到了 Codex：用 Computer Use 还是自己的工具 | Codex 自己的模型 | 4 |
+| 没开 Skydive，说话 | gpt-live-1.2：自己答，还是委托出去 | 1 或 5 |
+| 没开 Skydive，打字 | 应用：一律交给 Codex | 5 |
+| 开着 Skydive，固定说法（“打开 X”“下一页”） | 应用，不用模型 | 3（即时指令） |
+| 开着 Skydive，说“交给后台 / 批量” | 应用，按字样 | 5 |
+| 开着 Skydive，代码、测试、脚本、上网 | 路由器的规则 | 5 |
+| 开着 Skydive，其余的 | 路由器的决策模型 `jev-latest` 四选一：只要回答 → gpt-live；一步 → gpt-realtime；几步 → terra 规划循环；重活 → Codex | 1、2、3 或 5 |
+| 撤不回的一步（发送、删除、付款、登录） | 应用对请求和每一行的检查 | 4 |
+| 这一级做不完，往上交一级 | gpt-realtime → terra（不在名单里、要好几步、点了没反应）→ Codex（handoff、12 轮 / 110 秒、出错） | 3、5 |
+| 到了 Codex：用 Computer Use 还是自己的工具 | Codex 自己的模型 | 5 |
+
+没有决策模型的 key 时，重活字样照样交给 Codex，其余都走规划循环。路由器单独测过（模型层，不动电脑）：141 句标注里选对 95.0 %，30 句留出集 93.3 %，中位 0.28 秒。
 
 每个场景一张完整的图：最上面是模型链（谁先收到、谁判断、谁执行、谁检查、谁告诉你），然后是主流程、所有分支、每一步的前提和依赖。点开看：
 
@@ -123,30 +125,30 @@
 </details>
 
 <details>
-<summary><b>2. 在应用里做事（Skydive）</b> — gpt-live 转文字 → 即时指令（不用模型）或 gpt-6.1-terra 一行一行做 → jev-latest 检查 → gpt-live 告诉你</summary>
+<summary><b>2. 一步做完</b> — 路由器判断只要一下 → gpt-realtime-2.1 照元素名单静默选出 → 操作助手按下 → 做不成就交给规划循环</summary>
 
-![2. 在应用里做事（Skydive）](docs/images/scene-act.svg)
-
-</details>
-
-<details>
-<summary><b>3. 撤不回的事</b> — 发送、删除、付款、登录：做到最后一步，停下在胶囊上问你；确认、取消、30 秒、倒计时</summary>
-
-![3. 撤不回的事](docs/images/scene-risky.svg)
+![2. 一步做完](docs/images/scene-realtime.svg)
 
 </details>
 
 <details>
-<summary><b>4. 本机的重活（Codex）</b> — gpt-live 委托 → 拼出任务和截图 → codex app-server 用自己的模型做 → 结论用语音说回</summary>
+<summary><b>3. 在应用里做事（Skydive）</b> — gpt-live 转文字 → 即时指令（不用模型）或路由器 → gpt-6.1-terra 一行一行做 → jev-latest 检查 → gpt-live 告诉你</summary>
 
-![4. 本机的重活（Codex）](docs/images/scene-codex.svg)
+![3. 在应用里做事（Skydive）](docs/images/scene-act.svg)
 
 </details>
 
 <details>
-<summary><b>5. 只看不动手（演练 / 引导）</b> — gpt-realtime-2.1 按辅助功能名单给出一步；只说或只标，从不替你点</summary>
+<summary><b>4. 撤不回的事</b> — 发送、删除、付款、登录：做到最后一步，停下在胶囊上问你；确认、取消、30 秒、倒计时</summary>
 
-![5. 只看不动手（演练 / 引导）](docs/images/scene-rehearse.svg)
+![4. 撤不回的事](docs/images/scene-risky.svg)
+
+</details>
+
+<details>
+<summary><b>5. 本机的重活（Codex）</b> — gpt-live 委托或路由器选中 → 拼出任务和截图 → codex app-server 用自己的模型做 → 结论用语音说回</summary>
+
+![5. 本机的重活（Codex）](docs/images/scene-codex.svg)
 
 </details>
 
@@ -194,7 +196,7 @@
 
 ## 安装
 
-1. **准备**：macOS 14 或更新；装好 Codex CLI 并配置 Azure provider；登录 shell 里 export 它的密钥变量（如 `AZURE_OPENAI_API_KEY`）。在同一个 Azure 资源上部署 `gpt-live-1.2` 和规划模型（默认 `gpt-6.1-terra`）；`gpt-realtime-2.1` 只在演练、引导模式下用。可选：export `TYPESAFE_API_KEY`，给完成检查用决策模型（设置 → Skydive → 规划与完成检查，可以改模型、接口地址，并测试连接）。Codex 的文件权限默认只读（设置 → Codex → 文件权限）；选“完全访问”后，Codex 跑命令、改文件都不再审批。
+1. **准备**：macOS 14 或更新；装好 Codex CLI 并配置 Azure provider；登录 shell 里 export 它的密钥变量（如 `AZURE_OPENAI_API_KEY`）。在同一个 Azure 资源上部署 `gpt-live-1.2` 和规划模型（默认 `gpt-6.1-terra`）；同一资源上的 `gpt-realtime-2.1` 做一步就完的请求。可选：export `TYPESAFE_API_KEY`，给路由和完成检查用决策模型（设置 → Skydive → 规划与完成检查，可以改模型、接口地址，并测试连接）。Codex 的文件权限默认只读（设置 → Codex → 文件权限）；选“完全访问”后，Codex 跑命令、改文件都不再审批。
 2. **构建**：
 
    ```bash

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.10.0 (2026-12-29)
+
+A router in front of Skydive picks who takes each request: gpt-live answers, gpt-realtime does one step silently,
+the terra planner loop does several, or Codex does heavy work.
+
+### Added
+- `src/main/skydive/router.ts`: rules first (code, tests, scripts, git, the web → Codex), then the decision model
+  `jev-latest` (a choice question, 3 s timeout) picks answer / realtime / planner / codex; no key or an error → the
+  planner loop. Logged as `skydive.router`. Model-only evaluation (`scripts/router-eval`): 95.0 % of 141 labelled
+  sentences, 93.3 % of 30 held out, median 0.28 s (rules alone 75.9 %, terra picking 82.3 %).
+- One level up when a level can't finish: gpt-realtime (not on the list, not a click, failed, no change) → the planner
+  loop (`skydive.router.escalate`) → Codex.
+- Settings → Skydive → "Who takes a request": automatic (default) or always the planner loop (`skydiveRouter`).
+- The planner logs whether each turn changed the screen and repeated the last lines (`planner.progress`), to set the
+  turn limit from measured runs.
+
+### Changed
+- Diagrams and READMEs: five scenes — ask, done in one step (new, gpt-realtime), act in an app, what can't be undone,
+  heavy work; decision point 0 is the router.
+
 ## 0.2.9.0 (2026-12-28)
 
 Fewer questions: round 5 asked 26 times where nothing needed asking, in 11 cases (none from the prompt).

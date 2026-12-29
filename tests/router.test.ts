@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { chooseHandler, HEAVY, jevChoose, ROUTER_OPTIONS } from "../src/main/skydive/router";
+
+describe("router: rules, then the decision model, then the planner", () => {
+  it("obvious heavy work goes to Codex by rule, without asking the model", async () => {
+    let asked = 0;
+    const r = await chooseHandler("跑一下单元测试，看看哪里挂了", "Code", async () => { asked++; return { choice: "answer", confidence: 1 }; });
+    expect(r).toMatchObject({ handler: "codex", by: "rules" });
+    expect(asked).toBe(0);
+  });
+  it("the decision model's choice is taken", async () => {
+    const r = await chooseHandler("Bookmark this page", "Safari", async () => ({ choice: "realtime", confidence: 0.86 }));
+    expect(r).toMatchObject({ handler: "realtime", by: "decider", confidence: 0.86 });
+  });
+  it("no model, or no answer: the planner, as before the router", async () => {
+    expect(await chooseHandler("Flag the invoice email", "Mail")).toMatchObject({ handler: "planner", by: "default" });
+    expect(await chooseHandler("Flag the invoice email", "Mail", async () => null)).toMatchObject({ handler: "planner", by: "default" });
+    expect(await chooseHandler("Flag the invoice email", "Mail", async () => { throw new Error("down"); })).toMatchObject({ handler: "planner", by: "default" });
+  });
+  it("HEAVY does not catch ordinary words (old-installer.dmg once matched install)", () => {
+    for (const t of ["Delete old-installer.dmg from Downloads", "Open the Wallpaper settings", "把明天的周会改到下午三点"]) expect(HEAVY.test(t), t).toBe(false);
+    for (const t of ["Install the dependencies and start the dev server", "检查一下这个项目，先别改代码", "Run git status and tell me what changed"]) expect(HEAVY.test(t), t).toBe(true);
+  });
+});
+
+describe("jevChoose", () => {
+  const reply = (body: unknown, status = 200) => (async () => new Response(JSON.stringify(body), { status })) as typeof fetch;
+  it("reads the choice and its confidence; sends the four options", async () => {
+    let sent: any = null;
+    const f = (async (_u: string, init: RequestInit) => { sent = JSON.parse(String(init.body)); return new Response(JSON.stringify({ answers: { route: { type: "choice", choice: "answer", confidence: 0.9 } } })); }) as unknown as typeof fetch;
+    expect(await jevChoose("k", { fetchImpl: f })("你好", "Finder")).toEqual({ choice: "answer", confidence: 0.9 });
+    expect(Object.keys(sent.questions.route.criteria)).toEqual(Object.keys(ROUTER_OPTIONS));
+    expect(sent.state.text).toBe("Request: 你好\nApp in front: Finder");
+  });
+  it("an unknown choice, an error status or a bad body is no answer", async () => {
+    expect(await jevChoose("k", { fetchImpl: reply({ answers: { route: { choice: "instant" } } }) })("x", "y")).toBeNull();
+    expect(await jevChoose("k", { fetchImpl: reply({}, 500) })("x", "y")).toBeNull();
+    expect(await jevChoose("k", { fetchImpl: (async () => new Response("nope")) as typeof fetch })("x", "y")).toBeNull();
+  });
+});

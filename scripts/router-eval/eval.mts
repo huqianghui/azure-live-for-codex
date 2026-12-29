@@ -8,28 +8,21 @@ import os from "node:os";
 import path from "node:path";
 import { parseInstant } from "../../src/main/skydive/instant";
 import { azureStream } from "../../src/main/planner/model";
+import { HEAVY as ROUTER_HEAVY, ROUTER_OPTIONS, ROUTER_QUESTION } from "../../src/main/skydive/router";
 
 type Label = "instant" | "answer" | "realtime" | "planner" | "codex";
 const data = JSON.parse(readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), process.env.CASES ?? "cases.json"), "utf8")) as { cases: { id: string; app: string; text: string; label: Label }[] };
 const mode = process.argv[2] ?? "jev";
 const repeats = Number(process.argv[3] ?? 1);
 
-/** Heavy work Codex should take at once (code, commands, the web, batch). */
-export const HEAVY = /项目|仓库|代码库|单元测试|跑.*测试|脚本|git\b|依赖|dev server|重构|refactor|批量|全部转|所有的?\s*\S*(都)?(转|改)|上网|网上|天气|最新的?.*文档|\brepo\b|run (the )?tests|\bscript\b|\binstall\b|codebase|\bnpm\b|\bpython\b.*run/i;
-
+const HEAVY = ROUTER_HEAVY;
 function rules(text: string, app: string): Label | null {
   if (parseInstant(text, null, Date.now(), app)) return "instant";
   if (HEAVY.test(text)) return "codex";
   return null;
 }
-
-const OPTIONS: Record<Exclude<Label, "instant">, string> = {
-  answer: "Only talk: chat, general knowledge, or a question about what is visible on the screen right now (a page, an error, a chart, a document shown). Nothing is changed and no app data has to be looked up.",
-  realtime: "Exactly one action on something already visible in the app in front: press one button or link, type into one field, press one key or shortcut, toggle one switch. If the request names a second action (then, and, name it, go to) or something that is not on screen yet, it is not this.",
-  planner: "Several steps in apps on this Mac; looking up an app's own data (calendar events, emails, notes, files, settings panes); opening a page, folder or file and then doing something; editing one file (change, add or remove a line, create a small file); work across two apps; anything that sends, deletes, pays or logs in.",
-  codex: "A coding agent's work: understanding or changing a whole project or codebase, running commands, scripts or tests, searching the web for current facts, batch work on many files, or long work. Editing one known file is not this.",
-};
-const INSTR = "Which handler should take this request from the user of a Mac? Choose by what has to be done, not by the words alone.";
+const OPTIONS = ROUTER_OPTIONS;
+const INSTR = ROUTER_QUESTION;
 
 async function jev(text: string, app: string): Promise<{ label: Label | null; p: number; ms: number }> {
   const t0 = Date.now();

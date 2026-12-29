@@ -49,6 +49,9 @@ export interface Settings {
    *  first and the planner model only when it is not clear (the planner model alone when no decider key is set);
    *  "model" the planner model only; "off" no check. */
   skydiveDoneCheck: "decider" | "model" | "off";
+  /** Who takes a request in Skydive (src/main/skydive/router.ts): "auto" — rules, then the decision model, pick gpt-live
+   *  (answer), gpt-realtime (one step), the planner loop or Codex; "planner" — every request to the planner loop. */
+  skydiveRouter: "auto" | "planner";
   /** The decision model (TypeSafe System One, e.g. Jev) and its API base. The key is the TYPESAFE_API_KEY environment
    *  variable, never stored by the app. */
   skydiveDeciderModel: string;

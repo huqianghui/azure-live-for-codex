@@ -91,6 +91,9 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
   let verifyDone = false;
   let ran = 0; // lines that ran other than done / say: a pure answer from the screen is not checked
   let checkRejects = 0, lastMissing = "";
+  // Progress per turn, for choosing the turn limit from data (owner, 2026-12-29): did the window change since the
+  // last turn, and did the planner write the same lines again?
+  let prevSig: string | null = null, prevLines = "";
   const end = (status: PlannerResult["status"], text: string, turns: number): PlannerResult => {
     const r = { status, text, turns, ms: Date.now() - t0, usage, lines };
     d.log("planner.end", { status, turns, ms: r.ms, lines, input: usage.input, output: usage.output, cached: usage.cached });
@@ -98,6 +101,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
   };
 
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
+    const linesBefore = lines;
     if (d.stopped()) return end("stopped", "", turn - 1);
     if (Date.now() - t0 > MAX_MS) return end("limit", tr("时间到了，还没做完", "Out of time before it was done"), turn - 1);
     const tList = Date.now();
@@ -107,6 +111,9 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
     const shot = await d.shot(list.pid).catch(() => null);
     const clocks = { listMs: tShot - tList, shotMs: Date.now() - tShot }; // where a slow turn's time goes, before the model
     const table = elementTable(list.elements, shot, `t${turn}`);
+    const sig = signature(list);
+    const progress = { changed: prevSig === null ? null : sig !== prevSig };
+    prevSig = sig;
     const text = turnText({ task, app: list.app, window: list.window, document: list.document, history, notes: d.notes(list.app), skill: d.skill(list.app), table: table.lines, turn, tasks: d.tasks?.list(), texts: (list.texts ?? []).map((t) => t.text), shot: Boolean(shot), menus: list.menus })
       + (verifyDone ? "\n\nYou wrote done after acting last turn: check this screenshot. If the task is complete, write done again; otherwise go on." : "");
     // Lines as they complete: our own `script {…}` and `handoff "…"` first, everything else in freefall's grammar.
@@ -133,7 +140,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       wake?.();
     };
     const call = d.stream({ system: systemPrompt(d.mode()), text, image: shot?.jpeg ?? null }, onDelta, ctrl.signal)
-      .then((r) => { if (r.usage) { usage.input += r.usage.input; usage.output += r.usage.output; usage.cached += r.usage.cached; } d.log("planner.turn", { turn, ...clocks, firstMs: r.firstMs, ms: r.ms, elements: table.lines.length, shot: Boolean(shot), input: r.usage?.input, output: r.usage?.output }); })
+      .then((r) => { if (r.usage) { usage.input += r.usage.input; usage.output += r.usage.output; usage.cached += r.usage.cached; } d.log("planner.turn", { turn, ...clocks, firstMs: r.firstMs, ms: r.ms, elements: table.lines.length, shot: Boolean(shot), input: r.usage?.input, output: r.usage?.output, changed: progress.changed }); })
       .catch((e) => { if (!ctrl.signal.aborted) throw e; })
       .finally(() => { if (pending.trim()) takeLine(pending); pending = ""; streamDone = true; wake?.(); });
 
@@ -173,6 +180,9 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       d.log("planner.error", { turn, error: String(e).slice(0, 200) });
       return end("failed", String((e as Error).message ?? e), turn);
     }
+    const linesThisTurn = history.slice(-Math.max(0, lines - linesBefore)).map((h) => h.split(" → ")[0]).join("\n");
+    if (turn > 1) d.log("planner.progress", { turn, changed: progress.changed, repeated: linesThisTurn !== "" && linesThisTurn === prevLines });
+    prevLines = linesThisTurn;
     if (finished && finished.status === "done" && d.check && ran > 0) {
       if (checkRejects >= MAX_CHECK_REJECTS) {
         return end("done", `${finished.text}${tr(`（检查没能确认：${lastMissing}）`, ` (the check could not confirm it: ${lastMissing})`)}`, turn);
