@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.11.0 (2026-12-29)
+
+### Added
+- A fifth choice for the router, **strong**: harder app work goes to the same planner loop with a stronger model
+  (Settings → SkyLive → "Harder requests use", default `gpt-6.3-astra`): finding an email and using what it says, two
+  apps, several files at once, editing a file in a project. These are where terra took many turns or gave up in the
+  logs (finder-005: terra 160–190 s and then Codex). Router eval with five ways: 89.9 % of 148, 94.1 % of 34 held out.
+
+### Changed
+- The done check: when the decision model says clearly not done (< 0.35) but the planner model, which sees the
+  screenshot, confirms it is done, done stands (gpt-6.2-sol had moved and listed all three photos and was sent back
+  twice).
+- `planner.limit` logs why the check at the limit ran or was skipped.
+
 ## 0.2.10.2 (2026-12-29)
 
 ### Fixed

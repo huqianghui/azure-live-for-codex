@@ -175,7 +175,7 @@
 <circle cx="66" cy="1117" r="4" fill="#7a8594"/>
 <text x="80" y="1122" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">和规划循环的区别：一次回复给出全部步骤，不看截图、不边做边看，所以快（约 1–2 秒，规划循环每轮 2–6 秒）。</text>
 <circle cx="66" cy="1143" r="4" fill="#7a8594"/>
-<text x="80" y="1148" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">路由评测（模型层，不动电脑）：148 句标注选对 94.6 %，34 句留出集 94.1 %，中位 0.29 秒；只用规则 74.3 %。</text>
+<text x="80" y="1148" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">路由评测（模型层，五选一）：148 句标注选对 89.9 %，34 句留出集 94.1 %，中位 0.29 秒；只用规则 74.3 %。</text>
 <circle cx="66" cy="1169" r="4" fill="#7a8594"/>
 <text x="80" y="1174" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">做不完就往上交一级：gpt-realtime → terra 规划循环 → Codex，从不跳过安全关。</text>
 </svg>

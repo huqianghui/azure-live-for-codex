@@ -32,6 +32,17 @@
 
 ## 不同情况下走哪条路
 
+交给谁是一开始就定下的（`actSilently`，`src/main/main.ts`；路由器 `src/main/skydive/router.ts`）。开着 SkyLive 时按这个顺序，先对上哪条就按哪条：
+
+1. 正在等确认时说“是 / 不”：当作那一步的回答。
+2. 说了“交给后台 / 批量 / 直接做好”：交给 Codex。
+3. 要用密码登录：先问；只填用户名，密码用户自己输。
+4. 固定说法：即时指令，不用模型。
+5. 路由器的规则（`HEAVY`：代码、测试、脚本、git、上网）：交给 Codex。
+6. 决策模型 jev-latest 五选一（choice 题，3 秒超时）：answer → gpt-live；realtime → gpt-realtime 一次做完；planner → `gpt-6.1-terra` 做简单操作；strong → 设置里“难一点的请求用”（默认 `gpt-6.3-astra`）；codex → Codex。没有密钥、出错，或打字时没有通话却选了 answer：交给 terra。设置 `skydiveRouter: "planner"` 时跳过路由器，全部交给 terra。
+
+做不完往下交：gpt-realtime → terra；terra / astra 写 handoff 或到上限（12 轮 / 110 秒，总上限 125 秒）→ Codex。完成检查：jev-latest p ≥ 0.65 算做完；否则由正在做的模型看截图判断，它确认做完就算数。
+
 ![你说一句话，应用走哪条路](images/routing.svg)
 
 > 两张图是带动画的 SVG（数据包沿连线流动；路线图里的小光点按各条路线的真实速度在跑）。系统开启“减少动态效果”时动画自动关闭。图由 `python3 -I scripts/make-diagrams.py` 生成（总览图和 5 个场景图都有中英文两版，README 里用的就是它们），改完用 `rsvg-convert` 转成 PNG 看一遍。
@@ -47,7 +58,8 @@
 | SkyLive：整句是即时指令 | 不经过模型，直接执行 | `src/main/skydive/instant.ts` |
 | SkyLive：不是即时指令 | 路由器：先看规则（`HEAVY`：项目、测试、脚本、git、上网……直接交 Codex），再问决策模型 `jev-latest`（choice 题，四选一：answer / realtime / planner / codex，超时 3 秒）；没有 key 或出错就走规划循环。设置 `skydiveRouter: "planner"` 时不路由，全部走规划循环。日志 `skydive.router`、`skydive.router.escalate` | `src/main/skydive/router.ts`、`actSilently`（`src/main/main.ts`） |
 | SkyLive：路由器选“几步” | 规划循环：每一轮截图 + 编号元素交给 `gpt-6.1-terra`，写一行执行一行，过安全关，界面稳定后看结果 | `src/main/planner/loop.ts`、`prompt.ts`、`gate.ts` |
-| SkyLive：规划模型写了 done | 完成检查：决策模型 `jev-latest` 先判断（p ≥ 0.65 算做完，< 0.35 算没做完）；中间或没回答时由 `gpt-6.1-terra` 判断；没做完就带着“缺了什么”回去补，最多两次，第三次标“检查没能确认” | `src/main/planner/checker.ts` |
+| SkyLive：路由器选“难的几步”（strong） | 同一个规划循环，规划模型换成设置里的“难一点的请求用”（默认 `gpt-6.3-astra`）：找到邮件再用上、跨两个应用、一次处理几个文件、改项目里的文件；完成检查也用它 | `src/main/skydive/router.ts`、`plannerPath`（`src/main/main.ts`） |
+| SkyLive：规划模型写了 done | 完成检查：决策模型 `jev-latest` 先判断（p ≥ 0.65 算做完，< 0.35 算没做完）；其余情况（包括决策模型给出 < 0.35）由规划模型看截图判断，它确认做完就算数；没做完就带着“缺了什么”回去补，最多两次，第三次标“检查没能确认” | `src/main/planner/checker.ts` |
 | SkyLive：路由器选“一次做完” | `gpt-realtime-2.1` 一次回复给出全部步骤（按下、输入、菜单、按键），只能从允许的工具里选；返回的每个元素名都必须在名单里，按下前再核对一次；不在名单里、不是点击、执行失败或界面没变化，就往上交给规划循环 | `src/main/skydive/route.ts`、`realtimeAct.ts` |
 | SkyLive：撤不回的操作 | 按下的元素名和请求里有发送、删除、付款、提交、退出、关闭等字样：胶囊显示“执行 / 取消”，超时取消 | `src/main/skydive/gate.ts` |
 | SkyLive：名单里没有、但画面上看得见（前台模式） | Live 说“点击 x, y”→ 换算回屏幕坐标 → 先确认那个位置属于目标应用，再点 | `src/main/skydive/directClick.ts`、`native/alc-input.swift` |

@@ -68,8 +68,8 @@
 <text x="846" y="184" font-size="15" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live-1.2</text>
 <text x="846" y="206" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">语音、看画面、直接回答</text>
 <rect x="830" y="236" width="310" height="64" rx="12" fill="#f2edff" stroke="#6d3fd6" stroke-opacity="0.45"/>
-<text x="846" y="262" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-6.1-terra</text>
-<text x="846" y="284" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">规划：一行一行写操作</text>
+<text x="846" y="262" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-6.1-terra · gpt-6.3-astra</text>
+<text x="846" y="284" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">规划：一行一行写操作；难的用 astra</text>
 <rect x="830" y="314" width="310" height="64" rx="12" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.45"/>
 <text x="846" y="340" font-size="15" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-realtime-2.1</text>
 <text x="846" y="362" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">一次做完：静默，只输出文字</text>

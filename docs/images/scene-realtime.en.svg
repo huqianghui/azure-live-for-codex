@@ -175,7 +175,7 @@
 <circle cx="66" cy="1117" r="4" fill="#7a8594"/>
 <text x="80" y="1122" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Unlike the planner loop it gives every step in one reply, with no screenshot and no looking between steps: ~1–2 s, against 2–6 s per planner turn.</text>
 <circle cx="66" cy="1143" r="4" fill="#7a8594"/>
-<text x="80" y="1148" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Router eval (model only): 94.6 % of 148 labelled, 94.1 % of 34 held out, median 0.29 s; rules alone 74.3 %.</text>
+<text x="80" y="1148" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Router eval (model only, five ways): 89.9 % of 148 labelled, 94.1 % of 34 held out, median 0.29 s; rules 74.3 %.</text>
 <circle cx="66" cy="1169" r="4" fill="#7a8594"/>
 <text x="80" y="1174" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">What it can't finish goes one level up: gpt-realtime → the terra planner loop → Codex, never past the gate.</text>
 </svg>

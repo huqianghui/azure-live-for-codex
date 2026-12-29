@@ -1,12 +1,13 @@
 // The router: which handler takes a request in Skydive — gpt-live answers (answer), gpt-realtime acts silently in one
-// step (realtime), gpt-6.1-terra's planner loop (planner), or Codex (codex). Owner, 2026-12-29: "this is the core of
-// the design". Rules first (instant commands are handled before this; obvious heavy work goes to Codex), then the
+// step (realtime), gpt-6.1-terra's planner loop (planner), the same loop with a stronger model for harder app work
+// (strong, gpt-6.3-astra by default: where terra took many turns or gave up in the logs — finder-005 took terra
+// 160–190 s and Codex, astra 20 s, 2026-12-29), or Codex (codex). Owner, 2026-12-29: "this is the core of the design". Rules first (instant commands are handled before this; obvious heavy work goes to Codex), then the
 // decision model's choice question (TypeSafe jev-latest, ~0.3 s). Measured, model only (scripts/router-eval):
 // rules + decision model 94.6 % on 148 labelled requests, 94.1 % on 34 held out (median 0.29 s); rules alone 74.3 %;
 // rules + terra 82.3 % on the first 141, 1.4 s. A wider realtime description ("a few actions in one go") scored
 // 92.6 % / 94.1 %, so this one stays.
 
-export type Handler = "answer" | "realtime" | "planner" | "codex";
+export type Handler = "answer" | "realtime" | "planner" | "strong" | "codex";
 
 /** Heavy work for Codex at once: code across a project, commands, tests, scripts, the web, batch work. */
 export const HEAVY = /项目|仓库|代码库|单元测试|跑.*测试|脚本|git\b|依赖|dev server|重构|refactor|批量|全部转|所有的?\s*\S*(都)?(转|改)|上网|网上|天气|最新的?.*文档|\brepo\b|run (the )?tests|\bscript\b|\binstall\b|codebase|\bnpm\b|\bpython\b.*run/i;
@@ -17,7 +18,8 @@ export const ROUTER_QUESTION = "Which handler should take this request from the 
 export const ROUTER_OPTIONS: Record<Handler, string> = {
   answer: "Only talk: chat, general knowledge, or a question about what is visible on the screen right now (a page, an error, a chart, a document shown). Nothing is changed and no app data has to be looked up.",
   realtime: "Exactly one action on something already visible in the app in front: press one button or link, type into one field, press one key or shortcut, toggle one switch. If the request names a second action (then, and, name it, go to) or something that is not on screen yet, it is not this.",
-  planner: "Several steps in apps on this Mac; looking up an app's own data (calendar events, emails, notes, files, settings panes); opening a page, folder or file and then doing something; editing one file (change, add or remove a line, create a small file); work across two apps; anything that sends, deletes, pays or logs in.",
+  planner: "One or two simple steps in an app with a known target: create, rename, move or delete one event, note or email; reply to, forward, flag, mark, file or delete one email; change one setting; open a page, folder or file; duplicate or rename one file; fill a few cells or a short form; wait for something, then do one step; a question answered from one app (an event, a note, a file count). Also anything that sends, deletes, pays or logs in when it is otherwise simple.",
+  strong: "App work that needs thought across steps: searching the mail for an email by what it is about and using what it says (answer from it, or act on it elsewhere); work across two apps (read in one, act or type in another); several files at once (move or sort a group of files: every photo, all the PDFs); editing the contents of a file in a project (change, add or remove lines, find and replace, create a small file). Replying to, forwarding or filing one named email is not this.",
   codex: "A coding agent's work: understanding or changing a whole project or codebase, running commands, scripts or tests, searching the web for current facts, batch work on many files, or long work. Editing one known file is not this.",
 };
 

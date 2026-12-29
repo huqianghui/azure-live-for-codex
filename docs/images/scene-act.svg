@@ -32,8 +32,8 @@
 <text x="402.0" y="145" font-size="16" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→</text>
 <rect x="422" y="100" width="165" height="78" rx="12" fill="#f2edff" stroke="#6d3fd6" stroke-opacity="0.5"/>
 <text x="434.0" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">③ 谁计划</text>
-<text x="434.0" y="143" font-size="14" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-6.1-terra</text>
-<text x="434.0" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">写下几行，或回答</text>
+<text x="434.0" y="143" font-size="14" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra / astra</text>
+<text x="434.0" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">写几行；难的用 astra</text>
 <text x="593.0" y="145" font-size="16" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→</text>
 <rect x="613" y="100" width="165" height="78" rx="12" fill="#f2edff" stroke="#6d3fd6" stroke-opacity="0.5"/>
 <text x="625.0" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">④ 谁执行</text>
@@ -99,7 +99,7 @@
 <g filter="url(#sh)"><polygon points="760,453.0 900.0,508 760,563.0 620.0,508" fill="#ffffff"/></g>
 <polygon points="760,453.0 900.0,508 760,563.0 620.0,508" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
 <text x="760" y="497" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">交给谁？</text>
-<text x="760" y="515" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">四选一</text>
+<text x="760" y="515" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">五选一</text>
 <text x="760" y="533" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">jev-latest</text>
 <path d="M540,508 H620" fill="none" stroke="#b0306a" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M540,508 H620" fill="none" stroke="#b0306a" stroke-width="2" marker-end="url(#mts)"/>
@@ -134,7 +134,7 @@
 <rect x="620" y="612" width="240" height="6" rx="3" fill="#6d3fd6"/>
 <text x="634" y="644" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">几步 （本图）</text>
 <text x="634" y="668" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-6.1-terra · 场景 3</text>
-<text x="634" y="688" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">规划循环；没 key 也走这里</text>
+<text x="634" y="688" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra；难的用 astra</text>
 <path d="M740,570 V612" fill="none" stroke="#6d3fd6" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M740,570 V612" fill="none" stroke="#6d3fd6" stroke-width="2" marker-end="url(#msk)"/>
 <rect x="720" y="580" width="40" height="20" rx="10" fill="#ffffff" stroke="#6d3fd6" stroke-opacity="0.35"/>
@@ -371,7 +371,7 @@
 <circle cx="66" cy="2409" r="4" fill="#6d3fd6"/>
 <text x="80" y="2414" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">规划模型每轮拿到：目标窗口截图、带编号的元素（#3 button "New Note"）、屏幕文字、菜单命令、这个应用的备注；最多写 6 行就停下来看结果。</text>
 <circle cx="66" cy="2435" r="4" fill="#6d3fd6"/>
-<text x="80" y="2440" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">完成检查：jev-latest 只回答“做完的概率”，p ≥ 0.65 算做完，&lt; 0.35 算没做完，中间由 terra 看新截图判断。设置里可换模型或关闭。</text>
+<text x="80" y="2440" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">完成检查：jev-latest 只回答“做完的概率”，p ≥ 0.65 算做完；否则由规划模型看新截图判断，它确认做完就算数。设置里可换模型或关闭。</text>
 <circle cx="66" cy="2461" r="4" fill="#6d3fd6"/>
 <text x="80" y="2466" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">实测（0.2.8.0，freefall 的 100 题）：计分 96 题全过，通过题中位 17 秒；交给 Codex 10 题；完成检查多数由 jev 在 0.4–0.6 秒内放行。</text>
 </svg>

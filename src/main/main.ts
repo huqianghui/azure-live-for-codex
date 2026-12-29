@@ -58,6 +58,7 @@ const DEFAULT_SETTINGS: Settings = {
   skydiveRealtimeModel: "gpt-realtime-2.1",
   skydivePlanner: true,
   skydivePlannerModel: "gpt-6.1-terra",
+  skydiveStrongModel: "gpt-6.3-astra",
   skydiveDoneCheck: "decider",
   skydiveRouter: "auto",
   skydiveDeciderModel: "jev-latest",
@@ -818,8 +819,9 @@ function showGuide(steps: Step[], list: AxList): void {
 let plannerStop = false;
 let plannerRunning = false;
 /** Requests that came while the planner worked, in order. */
-const plannerQueue: string[] = [];
-const plannerStream = () => azureStream(codexCfg!.baseUrl!, apiKey!, () => state.settings.skydivePlannerModel || "gpt-6.1-terra");
+const plannerQueue: { text: string; model?: string }[] = [];
+const plannerModel = () => state.settings.skydivePlannerModel || "gpt-6.1-terra";
+const plannerStream = (model?: string) => azureStream(codexCfg!.baseUrl!, apiKey!, () => model || plannerModel());
 
 /** Ask on the capsule and wait (30 s → no), the way a confirmation for steps does. */
 function plannerConfirm(what: string, why: string): Promise<boolean> {
@@ -923,7 +925,7 @@ const taskList = {
   done: (id: number) => { const t = userTasks.find((x) => x.id === id); if (t) t.done = true; return Boolean(t); },
 };
 
-function plannerDeps(): PlannerDeps {
+function plannerDeps(model?: string): PlannerDeps {
   const rules = modeRules(actMode());
   return {
     mode: () => (actMode() === "drive" ? "drive" : "background"),
@@ -967,10 +969,10 @@ function plannerDeps(): PlannerDeps {
         res(e ? { ok: false, error: why.slice(0, 300) } : { ok: true, out: String(out).trim() });
       });
     }),
-    stream: plannerStream(),
+    stream: plannerStream(model),
     // The done check (checker.ts), Settings → Skydive: the planner model (quality first, owner 2026-12-28), with a
     // decision model asked first when its key is set (TypeSafe Jev, as freefall): ~0.3 s; the planner model when unclear.
-    check: state.settings.skydiveDoneCheck === "off" ? undefined : plannerStream(),
+    check: state.settings.skydiveDoneCheck === "off" ? undefined : plannerStream(model),
     decide: state.settings.skydiveDoneCheck === "decider" && childEnv.TYPESAFE_API_KEY
       ? jevDecide(childEnv.TYPESAFE_API_KEY, { model: state.settings.skydiveDeciderModel, baseUrl: state.settings.skydiveDeciderBaseUrl })
       : undefined,
@@ -980,7 +982,7 @@ function plannerDeps(): PlannerDeps {
 }
 
 /** The planner does the request; false: hand it to Codex (handoff, no progress, limits). */
-async function plannerAct(text: string): Promise<boolean | string> {
+async function plannerAct(text: string, model?: string): Promise<boolean | string> {
   plannerStop = false;
   plannerRunning = true;
   skydive.acting(tr(`在做：${text.slice(0, 40)}`, `Working: ${text.slice(0, 40)}`));
@@ -988,9 +990,9 @@ async function plannerAct(text: string): Promise<boolean | string> {
     // An overall cap on top of the planner's own limits: nothing may keep a request (and those after it) waiting.
     let capTimer: NodeJS.Timeout | null = null;
     const cap = new Promise<never>((_, rej) => { capTimer = setTimeout(() => { plannerStop = true; rej(new Error("planner: over 125 s")); }, 125_000); });
-    const r = await Promise.race([runPlanner(text, plannerDeps()), cap]).finally(() => { if (capTimer) clearTimeout(capTimer); });
-    const usd = costUsd(state.settings.skydivePlannerModel || "gpt-6.1-terra", r.usage);
-    log("skydive.planner", { status: r.status, turns: r.turns, ms: r.ms, lines: r.lines, input: r.usage.input, output: r.usage.output, cached: r.usage.cached, usd });
+    const r = await Promise.race([runPlanner(text, plannerDeps(model)), cap]).finally(() => { if (capTimer) clearTimeout(capTimer); });
+    const usd = costUsd(model || plannerModel(), r.usage);
+    log("skydive.planner", { model: model || plannerModel(), status: r.status, turns: r.turns, ms: r.ms, lines: r.lines, input: r.usage.input, output: r.usage.output, cached: r.usage.cached, usd });
     const spent = usd === null ? "" : ` · ${tr("约", "≈")} $${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(3)}`;
     const outcome = (r.status === "done" ? tr(`已完成：${r.text.slice(0, 200)}（${Math.round(r.ms / 100) / 10} 秒${spent}）`, `Done: ${r.text.slice(0, 200)} (${Math.round(r.ms / 100) / 10} s${spent})`)
       : r.status === "handoff" ? tr(`交给 Codex：${r.text.slice(0, 120)}`, `Handed to Codex: ${r.text.slice(0, 120)}`)
@@ -1014,7 +1016,7 @@ async function plannerAct(text: string): Promise<boolean | string> {
     // The next queued request, unless Skydive was stopped meanwhile.
     if (plannerQueue.length && skydive.state.active && !plannerStop) {
       const next = plannerQueue.shift()!;
-      setTimeout(() => void plannerAct(next).then(() => settleSkydive()), 300);
+      setTimeout(() => void plannerAct(next.text, next.model).then(() => settleSkydive()), 300);
     } else if (plannerStop) plannerQueue.length = 0;
   }
 }
@@ -1028,7 +1030,7 @@ function settleSkydive(): void {
 
 /** The planner loop for a request (queue, stop words, the run itself): the router's "planner", and gpt-realtime's
  *  escalation. */
-async function plannerPath(text: string, input: "voice" | "text"): Promise<boolean | string> {
+async function plannerPath(text: string, input: "voice" | "text", model?: string): Promise<boolean | string> {
     prepared?.session.close(); prepared = null;
     if (input === "voice") answered = [];
     // A new request while one still runs (freefall's queue): "取消 / 停" stops it and drops the queue; anything else
@@ -1040,13 +1042,13 @@ async function plannerPath(text: string, input: "voice" | "text"): Promise<boole
         bridge.note(tr("已停止，排队的请求也已取消", "Stopped; queued requests cancelled too"));
         return true;
       }
-      plannerQueue.push(text);
+      plannerQueue.push({ text, model });
       log("skydive.planner.queued", { waiting: plannerQueue.length });
       bridge.note(tr(`排队中（第 ${plannerQueue.length} 个）：${text.slice(0, 80)}`, `Queued (#${plannerQueue.length}): ${text.slice(0, 80)}`));
       bridge.instruct("用户又提了一个请求，已经排在当前任务后面，做完当前这个就接着做。用一句很短的话告诉用户。不要播报这条说明。");
       return true;
     }
-    return plannerAct(text);
+    return plannerAct(text, model);
 }
 
 /** The decision model's choice for the router, when its key is set and the done check's model is in use. */
@@ -1144,6 +1146,8 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
         // gpt-realtime could not do it in one step (not on the list, several steps, a failure): one level up.
         log("skydive.router.escalate", { from: "realtime", to: "planner" });
       }
+      // Harder app work: the same planner loop with the stronger model (Settings → "Harder requests use").
+      if (pick.handler === "strong") return plannerPath(text, input, state.settings.skydiveStrongModel || "gpt-6.3-astra");
     }
     return plannerPath(text, input);
   }
@@ -1896,7 +1900,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveDoneCheck", "skydiveRouter", "skydiveDeciderModel", "skydiveDeciderBaseUrl", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveStrongModel", "skydiveDoneCheck", "skydiveRouter", "skydiveDeciderModel", "skydiveDeciderBaseUrl", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];

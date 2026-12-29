@@ -394,9 +394,9 @@ describe("checkTiered: the decision model first, the check model when unclear", 
     expect(r).toMatchObject({ by: "decider", p: 0.9, verdict: { done: true } });
     expect(m.calls()).toBe(0);
   });
-  it("clearly not: not done even if the model says done; the model's missing is used when it agrees", async () => {
+  it("decider says clearly not: the planner model's done still stands (it sees the screenshot); its missing is used when it agrees", async () => {
     const yes = await checkTiered(input, model('{"done": true}').s, async () => 0.1);
-    expect(yes.verdict).toMatchObject({ done: false, missing: "the check found nothing that shows it" });
+    expect(yes).toMatchObject({ by: "both", p: 0.1, verdict: { done: true } });
     const no = await checkTiered(input, model('{"done": false, "missing": "李四 missing"}').s, async () => 0.2);
     expect(no).toMatchObject({ by: "both", verdict: { done: false, missing: "李四 missing" } });
   });

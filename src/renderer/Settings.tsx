@@ -244,6 +244,9 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           <Row title={tr("规划模型", "Planner model")} desc={tr("每一轮看截图和界面元素、一行一行写出操作（Azure 上的部署名，要支持图片）", "Looks at the screenshot and the elements each turn and writes the steps line by line (an Azure deployment name; it must take images)")}>
             <input className="sinput" value={st.skydivePlannerModel} placeholder="gpt-6.1-terra" onChange={(e) => save({ skydivePlannerModel: e.target.value.trim() })} />
           </Row>
+          <Row title={tr("难一点的请求用", "Harder requests use")} desc={tr("路由器判断要多想几步的：读应用里的数据再动手、跨两个应用、一次处理几个文件、改项目里的文件（Azure 上的部署名，要支持图片）", "What the router sees needs more thought: reading an app's data and acting on it, two apps, several files, editing a project file (an Azure deployment name; it must take images)")}>
+            <input className="sinput" value={st.skydiveStrongModel} placeholder="gpt-6.3-astra" onChange={(e) => save({ skydiveStrongModel: e.target.value.trim() })} />
+          </Row>
           <Row title={tr("谁来接一句话", "Who takes a request")} desc={st.skydiveRouter === "planner"
             ? tr("每一句都交给规划循环（gpt-6.1-terra）", "Every request goes to the planner loop (gpt-6.1-terra)")
             : !s.env.hasDeciderKey

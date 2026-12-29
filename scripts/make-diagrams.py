@@ -369,7 +369,7 @@ OVERVIEW = {
                helper="操作助手（alc-input）", helper_l=["应用自带的原生小程序：在你的", "应用里点击、输入、读界面、截图"],
                apps="你的应用", apps_l=["日历、邮件、访达", "Safari、Excel……"],
                azure="Azure OpenAI（你的资源）", ts="TypeSafe（可选）", codex="Codex（本机）",
-               m_live=("gpt-live-1.2", "语音、看画面、直接回答"), m_plan=("gpt-6.1-terra", "规划：一行一行写操作"),
+               m_live=("gpt-live-1.2", "语音、看画面、直接回答"), m_plan=("gpt-6.1-terra · gpt-6.3-astra", "规划：一行一行写操作；难的用 astra"),
                m_rt=("gpt-realtime-2.1", "一次做完：静默，只输出文字"), m_jev=("jev-latest", "决策模型：谁来接、做完了吗"),
                m_cx=("codex app-server", "重活：代码、命令、跨应用"),
                scenes=["1 问问题", "2 一次做完", "3 在应用里做事", "4 撤不回的事", "5 本机的重活"]),
@@ -382,7 +382,7 @@ OVERVIEW = {
                helper="Operator (alc-input)", helper_l=["the app's native helper: clicks,", "types, reads and captures your apps"],
                apps="Your apps", apps_l=["Calendar, Mail, Finder", "Safari, Excel, …"],
                azure="Azure OpenAI (your resource)", ts="TypeSafe (optional)", codex="Codex (your Mac)",
-               m_live=("gpt-live-1.2", "voice, screen, answers"), m_plan=("gpt-6.1-terra", "planner: one line at a time"),
+               m_live=("gpt-live-1.2", "voice, screen, answers"), m_plan=("gpt-6.1-terra · gpt-6.3-astra", "planner: line by line; astra if harder"),
                m_rt=("gpt-realtime-2.1", "in one go, silent: text only"), m_jev=("jev-latest", "decision model: who? done?"),
                m_cx=("codex app-server", "heavy work"),
                scenes=["1 Ask", "2 In one go", "3 Act in an app", "4 Can't be undone", "5 Heavy work"]),
@@ -390,14 +390,14 @@ OVERVIEW = {
 
 
 def router_fan(g, y, tr, here=None, entry=True):
-    """The router's decision: rules first, then jev-latest picks one of four. Returns the bottom y."""
+    """The router's decision: rules first, then jev-latest picks one of five. Returns the bottom y."""
     g.card(40, y, 1120, 350, tr("路由器：一句话交给谁（开着 SkyLive，不是即时指令时）", "The router: who takes a request (SkyLive on, not an instant command)"), "gts", "shield")
     cy = y + 118
     if entry:
         node(g, 60, cy - 45, 190, 90, tr("一句话", "A request"), [tr("说完或打完", "spoken or typed"), tr("已转成文字", "already text")], OR, ORS, icon="chat")
         arrow(g, f"M250,{cy} H300", OR)
     diamond(g, 420, cy, 240, 110, [tr("有重活字样吗？", "Heavy-work words?"), tr("项目、测试、脚本、上网", "code, tests, the web")], TS, tr("应用的规则，不用模型", "the app's rules"))
-    diamond(g, 760, cy, 280, 110, [tr("交给谁？", "Who takes it?"), tr("四选一", "one of four")], TS, "jev-latest")
+    diamond(g, 760, cy, 280, 110, [tr("交给谁？", "Who takes it?"), tr("五选一", "one of five")], TS, "jev-latest")
     arrow(g, f"M540,{cy} H620", TS, tr("否", "no"), 580, cy - 12)
     arrow(g, f"M420,{cy - 55} V{y + 52} H1110 V{y + 215}", CX, tr("是：直接交 Codex", "yes: straight to Codex"), 960, y + 52)
     bus = y + 180
@@ -405,7 +405,7 @@ def router_fan(g, y, tr, here=None, entry=True):
     boxes = [
         ("answer", tr("只要回答", "Only an answer"), ["gpt-live-1.2 · " + tr("场景 1", "scene 1"), tr("看画面、直接说", "reads the screen, says it")], AZ, AZS),
         ("realtime", tr("一次做完", "In one go"), ["gpt-realtime-2.1 · " + tr("场景 2", "scene 2"), tr("静默，只输出文字", "silent, text only")], MUTED, GRS),
-        ("planner", tr("几步", "Several steps"), ["gpt-6.1-terra · " + tr("场景 3", "scene 3"), tr("规划循环；没 key 也走这里", "the loop; also with no key")], SK, SKS),
+        ("planner", tr("几步", "Several steps"), ["gpt-6.1-terra · " + tr("场景 3", "scene 3"), tr("terra；难的用 astra", "terra; astra if harder")], SK, SKS),
         ("codex", tr("重活", "Heavy work"), ["Codex · " + tr("场景 5", "scene 5"), tr("代码、命令、跨应用", "code, commands, several apps")], CX, CXS),
     ]
     g.p.append(f'<path d="M180,{bus} H1020" stroke="{TS}" stroke-width="2" fill="none"/>')
@@ -562,7 +562,7 @@ def scene_act():
     y = chain(g, 100, [
         (r[0], "gpt-live-1.2", t("把话转成文字", "words to text"), AZ),
         (r[1], t("应用 + 路由器", "the app + router"), t("固定说法？谁来接", "fixed phrase? who?"), TS),
-        (r[2], "gpt-6.1-terra", t("写下几行，或回答", "next lines / answer"), SK),
+        (r[2], "terra / astra", t("写几行；难的用 astra", "lines; astra if harder"), SK),
         (r[3], t("操作助手", "the Operator"), t("alc-input 调系统接口", "alc-input, macOS APIs"), SK),
         (r[4], "jev-latest → terra", t("做完了吗", "is it done?"), TS),
         (r[5], "gpt-live-1.2", t("一句话说结果", "one sentence"), AZ)])
@@ -629,7 +629,7 @@ def scene_act():
     ], SK)
     ns = [
         t("规划模型每轮拿到：目标窗口截图、带编号的元素（#3 button \"New Note\"）、屏幕文字、菜单命令、这个应用的备注；最多写 6 行就停下来看结果。", "Each turn: the screenshot, numbered elements (#3 button \"New Note\"), text, menus, the app's notes; at most 6 lines, then it looks."),
-        t("完成检查：jev-latest 只回答“做完的概率”，p ≥ 0.65 算做完，< 0.35 算没做完，中间由 terra 看新截图判断。设置里可换模型或关闭。", "The done check: jev-latest gives a probability — p ≥ 0.65 done, < 0.35 not done, terra decides in between. Can be changed in Settings."),
+        t("完成检查：jev-latest 只回答“做完的概率”，p ≥ 0.65 算做完；否则由规划模型看新截图判断，它确认做完就算数。设置里可换模型或关闭。", "The done check: jev-latest p ≥ 0.65 is done; otherwise the planner model looks, and its done stands."),
         t("实测（0.2.8.0，freefall 的 100 题）：计分 96 题全过，通过题中位 17 秒；交给 Codex 10 题；完成检查多数由 jev 在 0.4–0.6 秒内放行。", "Measured (0.2.8.0, freefall's 100 cases): all 96 scored pass, median 17 s; 10 to Codex; most checks passed by jev alone in 0.4–0.6 s."),
     ]
     notes(g, y, t("要点", "What matters"), ns, SK)
@@ -795,7 +795,7 @@ def scene_realtime():
     ], MUTED)
     ns = [
         t("和规划循环的区别：一次回复给出全部步骤，不看截图、不边做边看，所以快（约 1–2 秒，规划循环每轮 2–6 秒）。", "Unlike the planner loop it gives every step in one reply, with no screenshot and no looking between steps: ~1–2 s, against 2–6 s per planner turn."),
-        t("路由评测（模型层，不动电脑）：148 句标注选对 94.6 %，34 句留出集 94.1 %，中位 0.29 秒；只用规则 74.3 %。", "Router eval (model only): 94.6 % of 148 labelled, 94.1 % of 34 held out, median 0.29 s; rules alone 74.3 %."),
+        t("路由评测（模型层，五选一）：148 句标注选对 89.9 %，34 句留出集 94.1 %，中位 0.29 秒；只用规则 74.3 %。", "Router eval (model only, five ways): 89.9 % of 148 labelled, 94.1 % of 34 held out, median 0.29 s; rules 74.3 %."),
         t("做不完就往上交一级：gpt-realtime → terra 规划循环 → Codex，从不跳过安全关。", "What it can't finish goes one level up: gpt-realtime → the terra planner loop → Codex, never past the gate."),
     ]
     notes(g, y, t("要点", "What matters"), ns, MUTED)
@@ -804,92 +804,62 @@ def scene_realtime():
 
 
 def decision_map():
-    """Every decision in one picture: who decides, the four directions, how each is done, what goes up a level."""
-    g = Svg(1200, 1800, t("决策图：一句话交给谁、怎么做", "Decision map: who takes a request, and how"), t("开着 SkyLive 时，应用先看固定说法和重活字样，再由决策模型 jev-latest 四选一；每个方向怎么做、做不成交给谁，撤不回的都先问你。", "With SkyLive on, the app checks fixed phrases and heavy-work words, then jev-latest picks one of four; how each is done, what goes up a level, and what can't be undone asks first."))
-    header(g, t("决策图：一句话交给谁、怎么做", "Decision map: who takes a request, and how"), t("菱形是决策，旁边的圆圈编号对应最下面的“谁决定”；四列是四个方向（场景 1、2、3、5），撤不回的一步在任何方向都先问你（场景 4）", "Diamonds are decisions, numbered as in the table below; the columns are the four directions (scenes 1, 2, 3, 5); what can't be undone asks first (scene 4)"))
-    CX0 = 600
-    # the entry decisions
-    node(g, 40, 108, 250, 94, t("你的请求", "Your request"), [t("说话、打字", "spoken or typed"), t("可带共享画面或摄像头", "with a shared screen or camera")], OR, ORS, icon="chat")
-    diamond(g, CX0, 155, 260, 96, [t("开着 SkyLive 吗？", "SkyLive on?")], MUTED, t("你的开关", "your switch"))
-    g.badge(CX0 - 150, 125, "1", MUTED)
-    arrow(g, f"M290,155 H{CX0 - 130}", OR)
-    node(g, 830, 108, 330, 94, t("没开：gpt-live 自己判断", "Off: gpt-live decides"), [t("能答就答 → 场景 1", "answers what it can → scene 1"), t("要动手、打字的 → Codex（场景 5）", "work, or typed → Codex (scene 5)")], AZ, AZS)
-    g.badge(1145, 120, "8", AZ)
-    arrow(g, f"M{CX0 + 130},155 H830", AZ, t("否", "no"), 780, 143)
-    diamond(g, CX0, 290, 260, 96, [t("是固定说法吗？", "A fixed phrase?"), t("“打开 X”“下一页”", "\"open X\" …")], OR, t("应用，不用模型", "the app, no model"))
-    g.badge(CX0 - 150, 260, "2", OR)
-    arrow(g, f"M{CX0},203 V242", MUTED, t("是", "yes"), CX0 + 22, 224)
-    node(g, 830, 250, 330, 80, t("即时指令：直接做", "Instant command: done"), [t("不用模型，约 0.3 秒", "no model, ~0.3 s")], OR, ORS, icon="bolt")
-    arrow(g, f"M{CX0 + 130},290 H830", OR, t("是", "yes"), 780, 278)
-    diamond(g, CX0, 425, 260, 96, [t("有重活字样吗？", "Heavy-work words?"), t("项目、测试、脚本、上网", "code, tests, the web")], TS, t("应用的规则，不用模型", "the app's rules"))
-    g.badge(CX0 - 150, 395, "3", TS)
-    arrow(g, f"M{CX0},338 V377", OR, t("否", "no"), CX0 + 22, 360)
-    diamond(g, CX0, 575, 340, 120, [t("交给谁？四选一", "Who takes it? One of four")], TS, t("jev-latest；没 key / 出错 → 几步", "jev-latest (no key: several)"))
-    g.badge(CX0 - 190, 540, "4", TS)
-    arrow(g, f"M{CX0},473 V515", TS, t("否", "no"), CX0 + 22, 496)
-    arrow(g, f"M{CX0 + 130},425 H1120 V720", CX, t("是：直接交 Codex", "yes: straight to Codex"), 980, 413)
-    # the four columns
-    xs = [40, 330, 620, 910]
-    W = 230
-    bus = 670
-    g.p.append(f'<path d="M155,{bus} H1025" stroke="{TS}" stroke-width="2" fill="none"/>')
-    arrow(g, f"M{CX0},635 V{bus}", TS)
-    for x, lab, c in zip(xs, [t("只要回答", "an answer"), t("一次做完", "in one go"), t("几步", "several steps"), t("重活", "heavy work")], [AZ, MUTED, SK, CX]):
-        arrow(g, f"M{x + 115},{bus} V720", c, lab, x + 115, bus + 26)
-    top = 720
-    node(g, xs[0], top, W, 120, t("1 · 问问题", "1 · Ask"), [t("gpt-live-1.2 看画面、听你说", "gpt-live-1.2 reads the screen"), t("直接回答，不动手", "and answers; nothing pressed")], AZ, AZS, model="gpt-live-1.2")
-    node(g, xs[1], top, W, 120, t("2 · 一次做完", "2 · In one go"), [t("读元素名单，不看截图", "the element list only"), t("静默，只输出文字", "silent, text only")], MUTED, GRS, model="gpt-realtime-2.1")
-    node(g, xs[2], top, W, 120, t("3 · 在应用里做几步", "3 · Several steps"), [t("截图 + 编号元素，边看边写", "screenshot + elements"), t("一次做不成的也到这里", "also what one go can't do")], SK, SKS, model="gpt-6.1-terra")
-    node(g, xs[3], top, W, 120, t("5 · 本机的重活", "5 · Heavy work"), [t("读代码、跑命令、跨应用", "code, commands, several apps"), t("Codex 用自己的模型", "Codex with its own models")], CX, CXS, model="codex app-server")
-    y2 = top + 150
-    node(g, xs[1], y2, W, 84, t("一次给出全部步骤", "All the steps at once"), [t("按下、输入、菜单、按键", "press, type, menu, keys"), t("名字必须在名单里", "names must be on the list")], MUTED, GRS)
-    node(g, xs[2], y2, W, 84, t("每轮写几行（≤ 6）", "A few lines a turn (≤ 6)"), [t("click / type / key / open", "click / type / key / open"), t("或一行快捷动作", "or one shortcut action")], SK, SKS)
-    node(g, xs[3], y2, W, 84, t("应用拼出任务", "The app builds the task"), [t("Live 没答过的话", "what Live hasn't answered"), t("附截图和打开的文件", "a screenshot, the open file")], CX, CXS)
-    y3 = y2 + 114
-    for x, c, soft in [(xs[1], MUTED, GRS), (xs[2], SK, SKS)]:
-        node(g, x, y3, W, 84, t("安全关 → 操作助手", "The gate → the Operator"), [t("撤不回的 → 先问你（场景 4）", "irreversible → asks (scene 4)"), t("按元素执行，不动鼠标", "by element, pointer untouched")], OR, ORS)
-    node(g, xs[3], y3, W, 84, t("Codex 执行", "Codex does it"), [t("文件、命令用自己的工具", "its own file and shell tools"), t("要操作界面才用 Computer Use", "Computer Use only for an app")], CX, CXS)
-    for x, c in [(xs[1], MUTED), (xs[2], SK), (xs[3], CX)]:
-        arrow(g, f"M{x + 115},{top + 120} V{y2}", c)
-        arrow(g, f"M{x + 115},{y2 + 84} V{y3}", c)
-    yd = y3 + 84 + 80
-    diamond(g, xs[1] + 115, yd, 200, 100, [t("界面变了吗？", "Did it change?")], OR, t("应用，不用模型", "the app, no model"))
-    g.badge(xs[1] + 14, yd - 44, "5", OR)
-    diamond(g, xs[2] + 115, yd, 200, 100, [t("做完了吗？", "Is it done?")], TS, "jev-latest → terra")
-    g.badge(xs[2] + 216, yd - 44, "6", TS)
-    node(g, xs[3], yd - 40, W, 80, t("结论交回 Live", "Result back to Live"), [t("压到 500 token 以内", "cut to 500 tokens")], CX, CXS)
-    arrow(g, f"M{xs[1] + 115},{y3 + 84} V{yd - 50}", OR)
-    arrow(g, f"M{xs[2] + 115},{y3 + 84} V{yd - 50}", OR)
-    arrow(g, f"M{xs[3] + 115},{y3 + 84} V{yd - 40}", CX)
-    # one level up: gpt-realtime -> the planner loop (through the gap), the loop's next turn, the loop -> Codex
-    arrow(g, f"M{xs[1] + 215},{yd} H{xs[1] + 236} V{top + 60} H{xs[2]}", SK, t("否", "no"), xs[1] + 236, yd)
-    arrow(g, f"M{xs[2] + 15},{yd} H{xs[2] - 10} V{y2 + 42} H{xs[2]}", SK, t("下一轮", "next turn"), xs[2] - 10, yd - 34, dashed=True)
-    arrow(g, f"M{xs[2] + 215},{yd} H{xs[3] - 30} V{y2 + 42} H{xs[3]}", CX, t("做不完", "can't finish"), xs[3] - 30, yd - 80)
-    # the result
-    yr = yd + 120
-    node(g, 40, yr, 1120, 70, t("gpt-live-1.2 用一句话告诉你结果", "gpt-live-1.2 tells you the result in one sentence"), [t("胶囊和对话里也写着：谁确认的、用了多久、花了多少", "also on the capsule and in the chat: who confirmed, how long, what it cost")], AZ, AZS, icon="speaker")
-    arrow(g, f"M{xs[0] + 115},{top + 120} V{yr}", AZ)
-    arrow(g, f"M{xs[1] + 115},{yd + 50} V{yr}", AZ, t("是", "yes"), xs[1] + 138, yd + 72)
-    arrow(g, f"M{xs[2] + 115},{yd + 50} V{yr}", AZ, t("是", "yes"), xs[2] + 138, yd + 72)
-    arrow(g, f"M{xs[3] + 115},{yd + 40} V{yr}", AZ)
-    yk = yr + 90
-    node(g, 40, yk, 1120, 92, t("4 · 撤不回的一步：任何方向都先问你", "4 · A step that can't be undone: asks first in every direction"), [t("发送、删除、付款、登录：做到最后一步停下，胶囊上问你；点“执行”或说“确认”才做，说“取消”或 30 秒不答就不做", "send, delete, pay, log in: it stops at the last step and asks on the capsule; it runs only on Run / \"confirm\"; \"cancel\" or 30 s: nothing"), t("发消息有 3 秒倒计时；交给 Codex 的请求在交出去之前问一次；密码从不代填", "messages: a 3 s countdown; a request for Codex is asked once before it goes; passwords are never typed")], OR, ORS, icon="shield")
-    g.badge(1140, yk + 22, "7", OR)
-    y = deps(g, yk + 112, t("谁决定、按什么", "Who decides, and how"), [
-        (t("① 开着 SkyLive 吗", "① SkyLive on?"), t("你：快捷键或托盘", "you: the shortcut or the tray"), t("没开：gpt-live 判断（⑧）", "off: gpt-live decides (⑧)")),
-        (t("② 是固定说法吗", "② A fixed phrase?"), t("应用，不用模型：整句对上即时指令", "the app, no model: the whole sentence"), t("直接做，约 0.3 秒", "done at once, ~0.3 s")),
-        (t("③ 有重活字样吗", "③ Heavy-work words?"), t("应用的规则：项目、测试、脚本、git、上网", "the app's rules: code, tests, git, the web"), t("直接交给 Codex", "straight to Codex")),
-        (t("④ 交给谁", "④ Who takes it?"), t("jev-latest 四选一，约 0.3 秒，只发文字", "jev-latest, one of four, ~0.3 s, text only"), t("没 key 或出错：几步", "no key or an error: several steps")),
-        (t("⑤ 界面变了吗", "⑤ Did it change?"), t("应用：执行前后的界面比较", "the app: the window before and after"), t("没变：往上交给规划循环", "no: up to the planner loop")),
-        (t("⑥ 做完了吗", "⑥ Is it done?"), t("jev-latest：p ≥ 0.65 做完，< 0.35 没做完", "jev-latest: p ≥ 0.65 done, < 0.35 not"), t("中间由 terra 看截图判断", "in between, terra looks")),
-        (t("⑥ 做不完", "⑥ Can't finish"), t("terra 写 handoff，或应用：12 轮 / 110 秒", "terra's handoff, or 12 turns / 110 s"), t("交给 Codex", "to Codex")),
-        (t("⑦ 撤不回吗", "⑦ Can it be undone?"), t("应用：请求和每一行的字样、按钮名", "the app: words, button names, keys"), t("先问你", "asks you first")),
-        (t("⑧ 没开 SkyLive 时", "⑧ With SkyLive off"), t("gpt-live-1.2：自己答，还是委托", "gpt-live-1.2: answer, or delegate"), t("委托的交给 Codex", "delegated work goes to Codex")),
-    ], TS, (t("谁、按什么", "Who, by what"), t("结果", "Then")))
+    """The decision model at the centre: what the app's rules take first, what jev-latest sees and picks (one of five),
+    who does each, what goes on when one can't finish, and its second question: is it done?"""
+    g = Svg(1200, 1800, t("决策图：决策模型决定交给谁", "Decision map: the decision model picks who does it"), t("应用先用规则过滤，其余由决策模型 jev-latest 五选一：gpt-live、gpt-realtime、terra、astra 或 Codex；做的过程中它再判断一次做完了没有。", "The app's rules take a few requests first; jev-latest picks one of five for the rest: gpt-live, gpt-realtime, terra, astra or Codex; later it judges once more whether the task is done."))
+    header(g, t("决策图：决策模型决定交给谁", "Decision map: the decision model picks who does it"), t("开着 SkyLive 时，一句话先过应用的规则，其余都由决策模型一开始就定下交给谁；它的第二个判断是“做完了吗”", "With SkyLive on, a request meets the app's rules first; for the rest the decision model decides up front who does it, and later whether it is done"))
+    node(g, 40, 108, 230, 110, t("你的一句话", "Your request"), [t("说话或打字", "spoken or typed"), t("没开 SkyLive：gpt-live 判断", "SkyLive off: gpt-live decides")], OR, ORS, icon="chat")
+    node(g, 310, 108, 850, 110, t("应用先用规则过一遍（不用模型，先对上哪条就按哪条）", "The app's rules first (no model; the first match wins)"), [
+        t("等确认时说“是 / 不” → 那一步　·　说了“交给后台 / 批量” → Codex　·　密码登录 → 先问你", "a yes / no while a step waits → that step  ·  \"in the background\" → Codex  ·  log-in → asks"),
+        t("固定说法（“打开 X”“下一页”）→ 直接做，约 0.3 秒　·　代码、测试、git、上网 → Codex", "a fixed phrase (\"open X\") → done at once, ~0.3 s  ·  code, tests, git, the web → Codex")], OR, ORS, icon="list")
+    arrow(g, "M270,163 H310", OR)
+    arrow(g, "M600,218 V258", TS, t("都不是", "none of these"), 650, 240)
+    g.card(40, 258, 1120, 300, t("决策模型 jev-latest：这句话交给谁？", "The decision model jev-latest: who takes this request?"), "gts", "shield")
+    node(g, 60, 318, 340, 110, t("它看到什么", "What it sees"), [t("请求的文字 + 前台应用的名字", "the request + the app in front"), t("只发文字，不看截图", "text only, no screenshot"), t("约 0.3 秒（应用里中位 0.50 秒）", "~0.3 s (0.50 s in the app)")], TS, TSS)
+    node(g, 430, 318, 340, 110, t("怎么问", "How it is asked"), [t("一道五选一（choice）的题", "one choice question, five options"), t("每个选项一句说明（见下表）", "each with one line (below)"), t("它答选哪个、有多大把握", "it answers which, how sure")], TS, TSS)
+    node(g, 800, 318, 340, 110, t("没有它的时候", "Without it"), [t("没有 key、出错或超时（3 秒）", "no key, an error, 3 s timeout"), t("→ 交给 terra", "→ terra"), t("设置成“总是规划循环”也一样", "or set to always the loop")], MUTED, GRS)
+    diamond(g, 600, 494, 380, 96, [t("交给谁？五选一", "Who takes it? One of five")], TS, "jev-latest")
+    xs = [40, 268, 496, 724, 952]
+    W = 208
+    bus = 580
+    g.p.append(f'<path d="M144,{bus} H1056" stroke="{TS}" stroke-width="2" fill="none"/>')
+    arrow(g, f"M600,542 V{bus}", TS)
+    picks = [
+        (t("只要回答", "an answer"), "gpt-live-1.2", [t("看得见、听得到就能答", "what it sees or hears"), t("说出答案，什么都不按", "says it, presses nothing"), t("约 1.6 秒开口", "speaks in ~1.6 s")], AZ, AZS, t("场景 1", "scene 1")),
+        (t("一次做完", "in one go"), "gpt-realtime-2.1", [t("元素名单一次定下的几下", "a few actions on the list"), t("一次回复全部步骤，不出声", "all steps in one reply"), t("约 1–2 秒", "~1–2 s")], MUTED, GRS, t("场景 2", "scene 2")),
+        (t("几步", "several steps"), "gpt-6.1-terra", [t("目标明确的简单操作", "simple, known target"), t("日程、备忘录、一封邮件", "an event, a note, an email"), t("中位 2 轮、12.5 秒", "median 2 turns, 12.5 s")], SK, SKS, t("场景 3", "scene 3")),
+        (t("难的几步", "harder steps"), "gpt-6.3-astra", [t("找到邮件再用上、跨应用", "an email used, two apps"), t("几个文件、改项目文件", "files, a project file"), t("实测 11–36 秒（5 题）", "11–36 s measured (5 cases)")], SK, SKS, t("场景 3", "scene 3")),
+        (t("重活", "heavy work"), "Codex", [t("代码、命令、长任务", "code, commands, long work"), t("Codex 用自己的模型", "Codex with its own models"), t("1–3 分钟", "1–3 minutes")], CX, CXS, t("场景 5", "scene 5")),
+    ]
+    top = 630
+    for (lab, model, lines, c, soft, scene), x in zip(picks, xs):
+        arrow(g, f"M{x + 104},{bus} V{top}", c, lab, x + 104, bus + 26)
+        node(g, x, top, W, 160, lab, lines + [scene], c, soft, model=model)
+    ye = top + 180
+    node(g, 40, ye, 1120, 66, t("做不成就往下交", "What one can't finish goes on"), [t("gpt-realtime 做不成 → terra　·　terra、astra 写 handoff 或到上限（12 轮 / 110 秒）→ Codex　·　Codex 做不完 → 告诉你", "gpt-realtime fails → terra  ·  terra or astra hands off or hits the limit (12 turns / 110 s) → Codex  ·  Codex can't → it says so")], MUTED, GRS)
+    yq = ye + 96
+    g.card(40, yq, 1120, 200, t("决策模型的第二个判断：做完了吗？（terra、astra 写下“做完了”时）", "Its second question: is it done? (when terra or astra writes done)"), "gts", "shield")
+    node(g, 60, yq + 60, 340, 120, t("它看到什么", "What it sees"), [t("任务、执行过的每一行和结果", "the task, every line and result"), t("屏幕上的文字（不看截图）", "the text on screen (no image)")], TS, TSS)
+    diamond(g, 600, yq + 120, 300, 100, [t("做完的把握 p", "How sure: p")], TS, "jev-latest")
+    node(g, 800, yq + 60, 340, 120, t("结果", "Then"), [t("p ≥ 0.65 → 做完", "p ≥ 0.65 → done"), t("否则正在做的模型看截图判断", "else the model doing it looks"), t("它确认做完就算数；没做完就补", "its done stands; else it goes on")], TS, TSS)
+    arrow(g, f"M400,{yq + 120} H450", TS)
+    arrow(g, f"M750,{yq + 120} H800", TS)
+    for x in (xs[2], xs[3]):
+        arrow(g, f"M{x + 104},{top + 160} V{ye}", TS)
+    arrow(g, f"M600,{ye + 66} V{yq}", TS, t("terra、astra 写下“做完了”", "terra or astra writes done"), 700, ye + 82)
+    yk = yq + 220
+    node(g, 40, yk, 1120, 72, t("撤不回的一步：不管交给谁，都先停下问你；最后由 gpt-live-1.2 一句话告诉你结果", "A step that can't be undone asks you first, whoever does it; gpt-live-1.2 tells you the result"), [t("发送、删除、付款、登录：胶囊上点“执行”或说“确认”才做；说“取消”或 30 秒不答就不做；密码从不代填", "send, delete, pay, log in: only on Run / \"confirm\"; \"cancel\" or 30 s: nothing; passwords never typed")], OR, ORS, icon="shield")
+    y = deps(g, yk + 92, t("决策模型拿到的五个选项", "The five options it is given"), [
+        (t("只要回答", "answer"), t("闲聊、常识，或问屏幕上现在看得见的东西", "talk, knowledge, or what is visible now"), t("什么都不改，不用查应用的数据", "nothing changes, no app data")),
+        (t("一次做完", "realtime"), t("眼前应用里看得见的一个动作", "one action on what is visible in front"), t("第二个动作、新窗口：不是这个", "a second action, a new window: not this")),
+        (t("几步", "planner"), t("目标明确的一两步：一个日程、一封邮件、一项设置", "one or two steps with a known target"), t("发送、删除、付款、登录也在这里（先问你）", "send, delete, pay, log in too (asked)")),
+        (t("难的几步", "strong"), t("找邮件再用上、跨两个应用、几个文件、改项目文件", "an email used, two apps, files, a project file"), t("回复、转发一封指名的邮件：不是这个", "one named email to reply to: not this")),
+        (t("重活", "codex"), t("整个项目、命令、测试、上网查新、大批文件、长任务", "a project, commands, tests, the web, long work"), t("改一个已知文件：不是这个", "editing one known file: not this")),
+    ], TS, (t("选它，当…", "Pick it when"), t("不是它，当…", "Not it when")))
     ns = [
-        t("“应用”就是这个 app 自己的代码：不用模型，按固定规则判断。", "\"The app\" is this app's own code: no model, fixed rules."),
-        t("路由评测（模型层，不动电脑）：148 句标注选对 94.6 %，34 句留出集 94.1 %，中位 0.29 秒；只用规则 74.3 %。", "Router eval (model only): 94.6 % of 148 labelled, 94.1 % of 34 held out, median 0.29 s; rules alone 74.3 %."),
-        t("应用日志实测：gpt-realtime 出一次决定中位 0.78 秒，terra 每轮 3.2 秒，gpt-live 收到结果 1.6 秒开口；每个方向的中间过程都不出声。", "App logs: gpt-realtime decides in 0.78 s, a terra turn takes 3.2 s, gpt-live speaks 1.6 s after the result; silent in between."),
+        t("“应用”就是这个 app 自己的代码：不用模型，按固定规则判断；决策模型只看文字，看截图的是正在做的那个模型。", "\"The app\" is this app's own code, no model; the decision model reads text, the model doing it sees the screen."),
+        t("路由评测（模型层，五选一）：148 句标注选对 89.9 %，34 句留出集 94.1 %，中位 0.29 秒；只用规则 62.2 %。", "Router eval (model only, five ways): 89.9 % of 148, 94.1 % of 34 held out, median 0.29 s; rules alone 62.2 %."),
+        t("应用里实测：路由 37 次全部由决策模型定，中位 0.50 秒；交给 astra 的 5 题全过（搬照片：terra 160–190 秒，astra 36 秒）。", "In the app: 37 routes, all by the decision model, 0.50 s; 5 cases sent to astra all pass (photos: terra 160–190 s, astra 36 s)."),
     ]
     notes(g, y, t("要点", "What matters"), ns, TS)
     fit(g, y + notes_h(ns))

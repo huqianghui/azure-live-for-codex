@@ -10,7 +10,7 @@ import { parseInstant } from "../../src/main/skydive/instant";
 import { azureStream } from "../../src/main/planner/model";
 import { HEAVY as ROUTER_HEAVY, ROUTER_OPTIONS, ROUTER_QUESTION } from "../../src/main/skydive/router";
 
-type Label = "instant" | "answer" | "realtime" | "planner" | "codex";
+type Label = "instant" | "answer" | "realtime" | "planner" | "strong" | "codex";
 const data = JSON.parse(readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), process.env.CASES ?? "cases.json"), "utf8")) as { cases: { id: string; app: string; text: string; label: Label }[] };
 const mode = process.argv[2] ?? "jev";
 const repeats = Number(process.argv[3] ?? 1);
@@ -41,13 +41,13 @@ const stream = azureStream(/base_url\s*=\s*"([^"]+)"/.exec(cfg)![1]!, process.en
 async function terra(text: string, app: string): Promise<{ label: Label | null; p: number; ms: number }> {
   const t0 = Date.now();
   let out = "";
-  const system = `${INSTR}\nAnswer with one word: answer, realtime, planner or codex.\n` + Object.entries(OPTIONS).map(([k, v]) => `- ${k}: ${v}`).join("\n");
+  const system = `${INSTR}\nAnswer with one word: answer, realtime, planner, strong or codex.\n` + Object.entries(OPTIONS).map(([k, v]) => `- ${k}: ${v}`).join("\n");
   await stream({ system, text: `Request: ${text}\nApp in front: ${app}`, image: null }, (d) => { out += d; }, new AbortController().signal);
-  const m = /\b(answer|realtime|planner|codex)\b/i.exec(out);
+  const m = /\b(answer|realtime|planner|strong|codex)\b/i.exec(out);
   return { label: (m?.[1]?.toLowerCase() as Label) ?? null, p: 1, ms: Date.now() - t0 };
 }
 
-const labels: Label[] = ["instant", "answer", "realtime", "planner", "codex"];
+const labels: Label[] = ["instant", "answer", "realtime", "planner", "strong", "codex"];
 const per: Record<string, { right: number; all: number }> = Object.fromEntries(labels.map((l) => [l, { right: 0, all: 0 }]));
 const confusion: Record<string, number> = {};
 const misses: string[] = [];

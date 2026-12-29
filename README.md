@@ -95,23 +95,36 @@ Act modes (Settings → SkyLive): **Background** (default; doesn't switch the fr
 | `gpt-live-1.2` | Azure | Voice and screen in real time: transcribes, answers, says the result. **Client delegation**: no background model in the session; the app decides who does the work |
 | `jev-latest` (decision model, optional) | TypeSafe | Two decisions, text only, ~0.3 s each: **who takes a request** and **is it done** |
 | `gpt-realtime-2.1` | Azure | In one go, silently: every step from the app's element list in one reply; text only |
-| `gpt-6.1-terra` | Azure | The planner: a few lines per look at the screen |
+| `gpt-6.1-terra` | Azure | Simple operations in an app (the router's "several steps"): it looks at the screen, writes the next few actions, the Operator runs them |
+| `gpt-6.3-astra` | Azure | Harder operations (the router's "harder steps"): finding an email and using it, two apps, several files at once, editing a file in a project |
 | Codex's own models | Azure, through Codex | Heavy work; Computer Use only to operate an app |
 
 "The app" below is this app's own code: no model, fixed rules.
 
 ### Who takes a request, and how
 
-![Decision map: SkyLive on? → a fixed phrase? → heavy-work words? → jev-latest picks one of four; how each direction is done, what goes up a level, and what asks you first](docs/images/decisions.en.svg)
+![Decision map: SkyLive on? → a fixed phrase? → heavy-work words? → jev-latest picks one of five; how each direction is done, what goes up a level, and what asks you first](docs/images/decisions.en.svg)
 
-With SkyLive on, the app decides in order: ② a fixed phrase is done at once (no model, ~0.3 s); ③ heavy-work words go straight to Codex; ④ everything else goes to jev-latest, which picks one of four:
+Who takes a request is decided once, up front. With SkyLive off, gpt-live decides: it answers, or hands the work to Codex (typing always goes to Codex). With SkyLive on, the app decides in this order, and the first match wins:
 
-- **An answer** → gpt-live answers from what it sees and hears.
-- **In one go** → gpt-realtime gives all the steps from the element list in one reply, silently; the Operator runs them (~1–2 s). If it can't, the planner loop takes over.
-- **Several steps** → the terra planner loop looks, writes, runs and checks until it is done; if it can't finish, Codex.
-- **Heavy work** → Codex on your Mac.
+1. **A yes or no while a step waits for you** answers that step.
+2. **You say "in the background", "in bulk" or "just do it"**: Codex.
+3. **Logging in with a password**: it asks you first, fills in only the user name, and you type the password.
+4. **A fixed phrase** ("open X", "next slide"): done at once, no model, ~0.3 s.
+5. **Heavy-work words** (code, tests, scripts, git, the web): Codex, by rule.
+6. **Everything else: the decision model jev-latest picks one of five** (~0.3 s, text only):
 
-Whatever the direction, a step that can't be undone stops and asks you first, and gpt-live tells you the result. With SkyLive off, gpt-live decides by itself (⑧). Each direction in full — every branch, and what each step depends on:
+| It picks | Who does it | For |
+|---|---|---|
+| An answer | gpt-live | what it can see or hear: it says the answer, nothing is pressed |
+| In one go | gpt-realtime | a few actions the element list settles at once: every step in one reply, silently (~1–2 s) |
+| Several steps | gpt-6.1-terra | simple operations with a known target: an event, a note, one email, a setting, one file |
+| Harder steps | gpt-6.3-astra | finding an email and using what it says, two apps, several files at once, editing a file in a project |
+| Heavy work | Codex | code, commands, long work |
+
+Without the decision model's key, or when it does not answer, the request goes to terra; a typed "answer" without a call also goes to terra, which reads the app. What one direction cannot finish goes on: gpt-realtime to terra, terra or astra to Codex. In every direction a step that can't be undone stops and asks you first, a task is done when jev-latest is sure (p ≥ 0.65) or the model doing it confirms it on the screenshot, and gpt-live tells you the result.
+
+Each direction in full — every branch, and what each step depends on:
 
 <details>
 <summary><b>1. Ask</b> — gpt-live-1.2 answers from your voice, the shared screen or the camera</summary>
@@ -121,14 +134,14 @@ Whatever the direction, a step that can't be undone stops and asks you first, an
 </details>
 
 <details>
-<summary><b>2. In one go</b> — gpt-realtime-2.1 gives every step from the element list in one reply; it fails → the planner loop</summary>
+<summary><b>2. In one go</b> — gpt-realtime-2.1 gives every step from the element list in one reply; it fails → terra</summary>
 
 ![2. In one go](docs/images/scene-realtime.en.svg)
 
 </details>
 
 <details>
-<summary><b>3. Act in an app</b> — gpt-6.1-terra looks and writes a few lines a turn, jev-latest checks it is done; can't finish → Codex</summary>
+<summary><b>3. Act in an app</b> — simple steps gpt-6.1-terra, harder ones gpt-6.3-astra: it looks, writes the next actions, the Operator runs them, and it is checked before done; can't finish → Codex</summary>
 
 ![3. Act in an app](docs/images/scene-act.en.svg)
 
@@ -152,10 +165,10 @@ Whatever the direction, a step that can't be undone stops and asks you first, an
 
 | What | Result |
 |---|---|
-| The router alone (model only, no desktop; `scripts/router-eval`) | 94.6 % of 148 labelled requests, 94.1 % of 34 held out, median 0.29 s a decision; rules alone 74.3 % / 44.1 %; terra as the router 82.3 % (on the first 141), 1.4 s |
+| The router alone (model only, no desktop; `scripts/router-eval`) | Five ways: 89.9 % of 148 labelled requests, 94.1 % of 34 held out, median 0.29 s a decision; "harder steps" 17 of 18 and 3 of 3; the misses mostly send a simple request to astra (7). Four ways, before: 94.6 % / 94.1 %. Rules alone 62.2 % / 35.3 %; terra as the router 82.3 % (four ways, the first 141), 1.4 s |
 | A wider gpt-realtime description ("a few actions in one go") | 92.6 % / 94.1 %: worse, so the original stays. jev already sends most requests of a few actions on what is on screen to gpt-realtime (22 of 23) |
 | A gpt-realtime decision, in the app (logs) | median 0.78 s, p90 1.16 s (1,285 decisions) |
-| A terra planner turn, in the app (logs) | median 3.2 s (first token 2.7 s), p90 5.0 s (1,732 turns); a request is done in a median 2 turns, 12.5 s |
+| A terra turn, in the app (logs) | median 3.2 s (first token 2.7 s), p90 5.0 s (1,732 turns); a request is done in a median 2 turns, 12.5 s |
 | gpt-live saying a result it is handed | first audio after 1.6 s (1.2–1.8) |
 
 So the steps in between are silent in every direction and only the result is spoken. Several steps stay with terra: the time goes into terra's turns (~3 s each), and speaking its result adds about 1.6 s.
@@ -187,7 +200,7 @@ On a suite of 100 everyday macOS tasks (96 scored, see below) (Mail, browser, Fi
 | Questions it did not need to ask | **1**: typing a command into Terminal |
 | Cases handed to Codex | 5 / 96 |
 | By app | Mail 15/15, multi-app 10/10, System Settings 9/9, Notes 13/13, Finder 13/13, Calendar 9/9, code editor 10/10, task list 1/1, Safari 16/16 |
-| The router, in the app | 37 requests: 33 to the planner loop, 4 to gpt-realtime (1 sent up a level); a decision takes a median 0.50 s (at most 0.65 s) |
+| The router, in the app | 37 requests: 33 to terra, 4 to gpt-realtime (1 sent up a level); a decision takes a median 0.50 s (at most 0.65 s) |
 
 safari-002 (a follow-up while the first page is opening) passes for the first time. 26 of the 96 cases ran on 0.2.10.x (the typical set and safari-002); the other 70 count from 0.2.9.0 and 0.2.8.0. Of the 100, 4 are not scored: 3 depend on this account's own files, and calendar-009 is never run (it would send a real invitation). Still slow: finder-005 (move the photos from a full Downloads) passes, but through Codex in about 170 s.
 
@@ -195,7 +208,7 @@ Round-by-round records and the reason for each case: [test results](docs/TEST-RE
 
 ## Install
 
-1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy `gpt-live-1.2` and the planner model (default `gpt-6.1-terra`) on the same Azure resource; `gpt-realtime-2.1` on the same resource does one-step requests. Optional: export `TYPESAFE_API_KEY` for the decision model that routes requests and checks they are done (Settings → SkyLive → Planner and done check, where the model, its address and a connection test are). Codex's file access is read-only by default (Settings → Codex → File access); Full access lets Codex run commands and change files without approvals.
+1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy on the same Azure resource: `gpt-live-1.2`; `gpt-6.1-terra` for simple operations and `gpt-6.3-astra` for harder ones (Settings → SkyLive, both can be changed); `gpt-realtime-2.1` for what is done in one go. Optional: export `TYPESAFE_API_KEY` for the decision model that routes requests and checks they are done (Settings → SkyLive → Planner and done check, where the model, its address and a connection test are). Codex's file access is read-only by default (Settings → Codex → File access); Full access lets Codex run commands and change files without approvals.
 2. **Build**:
 
    ```bash
@@ -225,7 +238,7 @@ Tests touch only their own data: new files are moved to `~/E2E/quarantine` (neve
 - With Stage Manager, windows of background apps are only thumbnails and can't be captured; then it relies only on UI elements and on-screen text.
 - In windows with a very large number of UI elements (such as Finder's Recents), reading is cut off at 2.5 s and the list may be incomplete.
 - Pressing Esc twice stops SkyLive in any app (including in Calculator, where Esc twice clears the display).
-- The decision model sees text only (the request, the lines that ran, the text on screen), never the screenshot; the planner model looks at the screenshot.
+- The decision model sees text only (the request, the lines that ran, the text on screen), never the screenshot; the planner model looks at the screenshot, and when it confirms a task is done, that stands.
 - Azure's response time varies: the planner model's first token takes 1–4.5 s, so a turn is 2–6 s.
 - Most of the cost is GPT-Live: billed by duration, about $0.07 per minute with video, far more than the planner model.
 

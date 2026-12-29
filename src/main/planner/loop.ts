@@ -106,6 +106,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
   // 2026-12-29: all three photos moved, then the limit, then Codex reported nothing done). Only a confirmed check
   // turns the limit into done; otherwise it goes on to Codex as before.
   const atLimit = async (text: string, turns: number): Promise<PlannerResult> => {
+    d.log("planner.limit", { turns, ms: Date.now() - t0, check: Boolean(d.check), ran, stopped: d.stopped() });
     if (d.check && ran > 0 && !d.stopped()) {
       const now = await d.list().catch(() => null);
       if (now) {

@@ -134,7 +134,10 @@ export async function checkTiered(c: CheckInput, model: Stream, decide?: Decide)
   if (p !== null && p >= DONE_P) return { verdict: { done: true, missing: "", unsure: false }, ms: Date.now() - t0, usage: null, by: "decider", p };
   const m = await checkDone(model, c);
   if (p !== null && p < NOT_P) {
-    // Clearly not done: keep that, with the model's words for what is missing when it agrees.
+    // The decision model reads text only; the planner model also sees the screenshot. When it confirms done, done
+    // stands (owner, 2026-12-29: finder-005 had moved all three photos and listed them, the decision model gave
+    // 0.25 and 0.33 and sent it back twice).
+    if (m.verdict?.done) return { ...m, ms: Date.now() - t0, by: "both", p };
     const missing = m.verdict && !m.verdict.done && m.verdict.missing ? m.verdict.missing : "the check found nothing that shows it";
     return { verdict: { done: false, missing, unsure: false }, ms: Date.now() - t0, usage: m.usage, by: "both", p, error: m.error };
   }

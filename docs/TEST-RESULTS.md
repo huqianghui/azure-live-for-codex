@@ -262,6 +262,28 @@ What finder-005 showed, and what changed (0.2.10.2):
 | After reinstalling, macOS asked again for the Downloads folder; nobody answered, every script timed out | allowed; a reinstall can ask again |
 | The suite's cleanup had moved 14 of the owner's screenshots and 6 other files of theirs into quarantine | all put back; screenshots and what they put in the Trash are no longer touched |
 
+## Round 7b — harder steps to gpt-6.3-astra (2026-12-29)
+
+The router's fifth choice, strong (gpt-6.3-astra), tried on the kinds of request where terra took many turns or gave
+up in the logs. 8 cases chosen, 5 run (the owner stopped the run; the 3 left are of the same kind: an email used in
+another app). The build is the 0.2.11.0 code, packaged before the version was bumped.
+
+| Case | Routed | Result | terra before |
+|---|---|---|---|
+| editor-005-new-file | strong (p 0.91) | pass, 14.8 s (2 turns, 10.6 s) | trouble 5 of 8 runs |
+| editor-010-heading | strong (p 0.90) | pass, 11.1 s (3 turns, 10.2 s) | trouble 6 of 6 |
+| finder-005-photos | strong | pass, 35.9 s | 160–190 s and Codex; trouble 18 of 19 |
+| mail-012-read-kickoff | strong | pass, 21.2 s | trouble 3 of 5 |
+| mail-015-who-sent | strong | pass, 20.2 s | trouble 4 of 4 |
+
+Not run: multi-004-kickoff-event, multi-006-list-to-mail, multi-007-code-to-login. astra costs about 8 times terra per
+token ($0.13–0.17 a case here).
+
+Before this, finder-005 with gpt-6.2-sol as the planner passed in 49 s, sent back twice by the done check after it had
+moved and listed all three photos: the decision model's "clearly not" now gives way when the planner model confirms.
+(A run reported earlier as gpt-6.3-astra was in fact gpt-6.2-sol: the suite reuses a running app, which still had sol
+loaded.)
+
 ## Standing — 0.2.10.2, each case by its latest result (2026-12-29)
 
 Aggregated from every run since round 4: each case counted by its latest result, harness errors skipped, the 3

@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1958" width="1200" height="1958" role="img">
-<title>Decision map: who takes a request, and how</title><desc>With SkyLive on, the app checks fixed phrases and heavy-work words, then jev-latest picks one of four; how each is done, what goes up a level, and what can't be undone asks first.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1586" width="1200" height="1586" role="img">
+<title>Decision map: the decision model picks who does it</title><desc>The app's rules take a few requests first; jev-latest picks one of five for the rest: gpt-live, gpt-realtime, terra, astra or Codex; later it judges once more whether the task is done.</desc>
 <style>.flow{stroke-dasharray:7 7;animation:flow 1.1s linear infinite}.slow{animation-duration:2.6s}.pulse{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes flow{to{stroke-dashoffset:-28}}@keyframes pulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}@media (prefers-reduced-motion:reduce){.flow,.pulse{animation:none}.dot{display:none}}</style>
 <defs>
 <linearGradient id="gaz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0078d4"/><stop offset="1" stop-color="#50e6ff"/></linearGradient>
@@ -17,280 +17,191 @@
 <marker id="mgr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7a8594"/></marker>
 <marker id="mts" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b0306a"/></marker>
 </defs>
-<rect width="1200" height="1958" rx="18" fill="url(#bg)"/>
-<text x="40" y="50" font-size="24" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Decision map: who takes a request, and how</text>
-<text x="40" y="76" font-size="14" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Diamonds are decisions, numbered as in the table below; the columns are the four directions (scenes 1, 2, 3, 5); what can't be undone asks first (scene 4)</text>
-<g filter="url(#sh)"><rect x="40" y="108" width="250" height="94" rx="14" fill="#ffffff"/></g>
-<rect x="40" y="108" width="250" height="6" rx="3" fill="#c26a00"/>
+<rect width="1200" height="1586" rx="18" fill="url(#bg)"/>
+<text x="40" y="50" font-size="24" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Decision map: the decision model picks who does it</text>
+<text x="40" y="76" font-size="14" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">With SkyLive on, a request meets the app's rules first; for the rest the decision model decides up front who does it, and later whether it is done</text>
+<g filter="url(#sh)"><rect x="40" y="108" width="230" height="110" rx="14" fill="#ffffff"/></g>
+<rect x="40" y="108" width="230" height="6" rx="3" fill="#c26a00"/>
 <path d="M4 5h16v11H9l-5 4z" transform="translate(52,124) scale(0.8333333333333334)" fill="none" stroke="#c26a00" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="80" y="140" font-size="15" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Your request</text>
 <text x="54" y="164" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">spoken or typed</text>
-<text x="54" y="184" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">with a shared screen or camera</text>
-<g filter="url(#sh)"><polygon points="600,107.0 730.0,155 600,203.0 470.0,155" fill="#ffffff"/></g>
-<polygon points="600,107.0 730.0,155 600,203.0 470.0,155" fill="#f2f4f7" stroke="#7a8594" stroke-width="2"/>
-<text x="600" y="153" font-size="13.5" font-weight="800" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">SkyLive on?</text>
-<text x="600" y="171" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">your switch</text>
-<circle class="pulse" cx="450" cy="125" r="15" fill="#7a8594" opacity="0.18"/>
-<circle cx="450" cy="125" r="11" fill="#7a8594"/>
-<text x="450" y="129.5" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">1</text>
-<path d="M290,155 H470" fill="none" stroke="#c26a00" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M290,155 H470" fill="none" stroke="#c26a00" stroke-width="2" marker-end="url(#mor)"/>
-<g filter="url(#sh)"><rect x="830" y="108" width="330" height="94" rx="14" fill="#ffffff"/></g>
-<rect x="830" y="108" width="330" height="6" rx="3" fill="#0078d4"/>
-<text x="844" y="140" font-size="15" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Off: gpt-live decides</text>
-<text x="844" y="164" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">answers what it can → scene 1</text>
-<text x="844" y="184" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">work, or typed → Codex (scene 5)</text>
-<circle class="pulse" cx="1145" cy="120" r="15" fill="#0078d4" opacity="0.18"/>
-<circle cx="1145" cy="120" r="11" fill="#0078d4"/>
-<text x="1145" y="124.5" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">8</text>
-<path d="M730,155 H830" fill="none" stroke="#0078d4" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M730,155 H830" fill="none" stroke="#0078d4" stroke-width="2" marker-end="url(#maz)"/>
-<rect x="765" y="129" width="30" height="20" rx="10" fill="#ffffff" stroke="#0078d4" stroke-opacity="0.35"/>
-<text x="780" y="143.5" font-size="12" font-weight="700" fill="#0078d4" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">no</text>
-<g filter="url(#sh)"><polygon points="600,242.0 730.0,290 600,338.0 470.0,290" fill="#ffffff"/></g>
-<polygon points="600,242.0 730.0,290 600,338.0 470.0,290" fill="#fff4e2" stroke="#c26a00" stroke-width="2"/>
-<text x="600" y="279" font-size="13.5" font-weight="800" fill="#c26a00" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">A fixed phrase?</text>
-<text x="600" y="297" font-size="13.5" font-weight="800" fill="#c26a00" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">"open X" …</text>
-<text x="600" y="315" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the app, no model</text>
-<circle class="pulse" cx="450" cy="260" r="15" fill="#c26a00" opacity="0.18"/>
-<circle cx="450" cy="260" r="11" fill="#c26a00"/>
-<text x="450" y="264.5" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">2</text>
-<path d="M600,203 V242" fill="none" stroke="#7a8594" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M600,203 V242" fill="none" stroke="#7a8594" stroke-width="2" marker-end="url(#mgr)"/>
-<rect x="604" y="210" width="37" height="20" rx="10" fill="#ffffff" stroke="#7a8594" stroke-opacity="0.35"/>
-<text x="622" y="224.5" font-size="12" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">yes</text>
-<g filter="url(#sh)"><rect x="830" y="250" width="330" height="80" rx="14" fill="#ffffff"/></g>
-<rect x="830" y="250" width="330" height="6" rx="3" fill="#c26a00"/>
-<path d="M13 3L5 13h6l-1 8 8-10h-6z" transform="translate(842,266) scale(0.8333333333333334)" fill="none" stroke="#c26a00" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="870" y="282" font-size="15" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Instant command: done</text>
-<text x="844" y="306" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">no model, ~0.3 s</text>
-<path d="M730,290 H830" fill="none" stroke="#c26a00" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M730,290 H830" fill="none" stroke="#c26a00" stroke-width="2" marker-end="url(#mor)"/>
-<rect x="762" y="264" width="37" height="20" rx="10" fill="#ffffff" stroke="#c26a00" stroke-opacity="0.35"/>
-<text x="780" y="278.5" font-size="12" font-weight="700" fill="#c26a00" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">yes</text>
-<g filter="url(#sh)"><polygon points="600,377.0 730.0,425 600,473.0 470.0,425" fill="#ffffff"/></g>
-<polygon points="600,377.0 730.0,425 600,473.0 470.0,425" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
-<text x="600" y="414" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Heavy-work words?</text>
-<text x="600" y="432" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">code, tests, the web</text>
-<text x="600" y="450" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the app's rules</text>
-<circle class="pulse" cx="450" cy="395" r="15" fill="#b0306a" opacity="0.18"/>
-<circle cx="450" cy="395" r="11" fill="#b0306a"/>
-<text x="450" y="399.5" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">3</text>
-<path d="M600,338 V377" fill="none" stroke="#c26a00" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M600,338 V377" fill="none" stroke="#c26a00" stroke-width="2" marker-end="url(#mor)"/>
-<rect x="607" y="346" width="30" height="20" rx="10" fill="#ffffff" stroke="#c26a00" stroke-opacity="0.35"/>
-<text x="622" y="360.5" font-size="12" font-weight="700" fill="#c26a00" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">no</text>
-<g filter="url(#sh)"><polygon points="600,515.0 770.0,575 600,635.0 430.0,575" fill="#ffffff"/></g>
-<polygon points="600,515.0 770.0,575 600,635.0 430.0,575" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
-<text x="600" y="573" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Who takes it? One of four</text>
-<text x="600" y="591" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">jev-latest (no key: several)</text>
-<circle class="pulse" cx="410" cy="540" r="15" fill="#b0306a" opacity="0.18"/>
-<circle cx="410" cy="540" r="11" fill="#b0306a"/>
-<text x="410" y="544.5" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">4</text>
-<path d="M600,473 V515" fill="none" stroke="#b0306a" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M600,473 V515" fill="none" stroke="#b0306a" stroke-width="2" marker-end="url(#mts)"/>
-<rect x="607" y="482" width="30" height="20" rx="10" fill="#ffffff" stroke="#b0306a" stroke-opacity="0.35"/>
-<text x="622" y="496.5" font-size="12" font-weight="700" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">no</text>
-<path d="M730,425 H1120 V720" fill="none" stroke="#13804c" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M730,425 H1120 V720" fill="none" stroke="#13804c" stroke-width="2" marker-end="url(#mcx)"/>
-<rect x="895" y="399" width="169" height="20" rx="10" fill="#ffffff" stroke="#13804c" stroke-opacity="0.35"/>
-<text x="980" y="413.5" font-size="12" font-weight="700" fill="#13804c" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">yes: straight to Codex</text>
-<path d="M155,670 H1025" stroke="#b0306a" stroke-width="2" fill="none"/>
-<path d="M600,635 V670" fill="none" stroke="#b0306a" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M600,635 V670" fill="none" stroke="#b0306a" stroke-width="2" marker-end="url(#mts)"/>
-<path d="M155,670 V720" fill="none" stroke="#0078d4" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M155,670 V720" fill="none" stroke="#0078d4" stroke-width="2" marker-end="url(#maz)"/>
-<rect x="116" y="682" width="79" height="20" rx="10" fill="#ffffff" stroke="#0078d4" stroke-opacity="0.35"/>
-<text x="155" y="696.5" font-size="12" font-weight="700" fill="#0078d4" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">an answer</text>
-<path d="M445,670 V720" fill="none" stroke="#7a8594" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M445,670 V720" fill="none" stroke="#7a8594" stroke-width="2" marker-end="url(#mgr)"/>
-<rect x="406" y="682" width="79" height="20" rx="10" fill="#ffffff" stroke="#7a8594" stroke-opacity="0.35"/>
-<text x="445" y="696.5" font-size="12" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">in one go</text>
-<path d="M735,670 V720" fill="none" stroke="#6d3fd6" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M735,670 V720" fill="none" stroke="#6d3fd6" stroke-width="2" marker-end="url(#msk)"/>
-<rect x="682" y="682" width="106" height="20" rx="10" fill="#ffffff" stroke="#6d3fd6" stroke-opacity="0.35"/>
-<text x="735" y="696.5" font-size="12" font-weight="700" fill="#6d3fd6" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">several steps</text>
-<path d="M1025,670 V720" fill="none" stroke="#13804c" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M1025,670 V720" fill="none" stroke="#13804c" stroke-width="2" marker-end="url(#mcx)"/>
-<rect x="982" y="682" width="86" height="20" rx="10" fill="#ffffff" stroke="#13804c" stroke-opacity="0.35"/>
-<text x="1025" y="696.5" font-size="12" font-weight="700" fill="#13804c" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">heavy work</text>
-<g filter="url(#sh)"><rect x="40" y="720" width="230" height="120" rx="14" fill="#ffffff"/></g>
-<rect x="40" y="720" width="230" height="6" rx="3" fill="#0078d4"/>
-<text x="54" y="752" font-size="15" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">1 · Ask</text>
-<text x="54" y="776" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live-1.2 reads the screen</text>
-<text x="54" y="796" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">and answers; nothing pressed</text>
-<rect x="54" y="808" width="106" height="22" rx="11" fill="#e8f3fc" stroke="#0078d4" stroke-opacity="0.45"/>
-<text x="65" y="823.5" font-size="12" font-weight="700" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live-1.2</text>
-<g filter="url(#sh)"><rect x="330" y="720" width="230" height="120" rx="14" fill="#ffffff"/></g>
-<rect x="330" y="720" width="230" height="6" rx="3" fill="#7a8594"/>
-<text x="344" y="752" font-size="15" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">2 · In one go</text>
-<text x="344" y="776" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the element list only</text>
-<text x="344" y="796" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">silent, text only</text>
-<rect x="344" y="808" width="133" height="22" rx="11" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.45"/>
-<text x="355" y="823.5" font-size="12" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-realtime-2.1</text>
-<g filter="url(#sh)"><rect x="620" y="720" width="230" height="120" rx="14" fill="#ffffff"/></g>
-<rect x="620" y="720" width="230" height="6" rx="3" fill="#6d3fd6"/>
-<text x="634" y="752" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">3 · Several steps</text>
-<text x="634" y="776" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">screenshot + elements</text>
-<text x="634" y="796" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">also what one go can't do</text>
-<rect x="634" y="808" width="112" height="22" rx="11" fill="#f2edff" stroke="#6d3fd6" stroke-opacity="0.45"/>
-<text x="645" y="823.5" font-size="12" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-6.1-terra</text>
-<g filter="url(#sh)"><rect x="910" y="720" width="230" height="120" rx="14" fill="#ffffff"/></g>
-<rect x="910" y="720" width="230" height="6" rx="3" fill="#13804c"/>
-<text x="924" y="752" font-size="15" font-weight="800" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">5 · Heavy work</text>
-<text x="924" y="776" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">code, commands, several apps</text>
-<text x="924" y="796" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Codex with its own models</text>
-<rect x="924" y="808" width="133" height="22" rx="11" fill="#eaf8f0" stroke="#13804c" stroke-opacity="0.45"/>
-<text x="935" y="823.5" font-size="12" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">codex app-server</text>
-<g filter="url(#sh)"><rect x="330" y="870" width="230" height="84" rx="14" fill="#ffffff"/></g>
-<rect x="330" y="870" width="230" height="6" rx="3" fill="#7a8594"/>
-<text x="344" y="902" font-size="15" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">All the steps at once</text>
-<text x="344" y="926" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">press, type, menu, keys</text>
-<text x="344" y="946" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">names must be on the list</text>
-<g filter="url(#sh)"><rect x="620" y="870" width="230" height="84" rx="14" fill="#ffffff"/></g>
-<rect x="620" y="870" width="230" height="6" rx="3" fill="#6d3fd6"/>
-<text x="634" y="902" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">A few lines a turn (≤ 6)</text>
-<text x="634" y="926" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">click / type / key / open</text>
-<text x="634" y="946" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">or one shortcut action</text>
-<g filter="url(#sh)"><rect x="910" y="870" width="230" height="84" rx="14" fill="#ffffff"/></g>
-<rect x="910" y="870" width="230" height="6" rx="3" fill="#13804c"/>
-<text x="924" y="902" font-size="15" font-weight="800" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The app builds the task</text>
-<text x="924" y="926" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">what Live hasn't answered</text>
-<text x="924" y="946" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">a screenshot, the open file</text>
-<g filter="url(#sh)"><rect x="330" y="984" width="230" height="84" rx="14" fill="#ffffff"/></g>
-<rect x="330" y="984" width="230" height="6" rx="3" fill="#c26a00"/>
-<text x="344" y="1016" font-size="15" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The gate → the Operator</text>
-<text x="344" y="1040" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">irreversible → asks (scene 4)</text>
-<text x="344" y="1060" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">by element, pointer untouched</text>
-<g filter="url(#sh)"><rect x="620" y="984" width="230" height="84" rx="14" fill="#ffffff"/></g>
-<rect x="620" y="984" width="230" height="6" rx="3" fill="#c26a00"/>
-<text x="634" y="1016" font-size="15" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The gate → the Operator</text>
-<text x="634" y="1040" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">irreversible → asks (scene 4)</text>
-<text x="634" y="1060" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">by element, pointer untouched</text>
-<g filter="url(#sh)"><rect x="910" y="984" width="230" height="84" rx="14" fill="#ffffff"/></g>
-<rect x="910" y="984" width="230" height="6" rx="3" fill="#13804c"/>
-<text x="924" y="1016" font-size="15" font-weight="800" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Codex does it</text>
-<text x="924" y="1040" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">its own file and shell tools</text>
-<text x="924" y="1060" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Computer Use only for an app</text>
-<path d="M445,840 V870" fill="none" stroke="#7a8594" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M445,840 V870" fill="none" stroke="#7a8594" stroke-width="2" marker-end="url(#mgr)"/>
-<path d="M445,954 V984" fill="none" stroke="#7a8594" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M445,954 V984" fill="none" stroke="#7a8594" stroke-width="2" marker-end="url(#mgr)"/>
-<path d="M735,840 V870" fill="none" stroke="#6d3fd6" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M735,840 V870" fill="none" stroke="#6d3fd6" stroke-width="2" marker-end="url(#msk)"/>
-<path d="M735,954 V984" fill="none" stroke="#6d3fd6" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M735,954 V984" fill="none" stroke="#6d3fd6" stroke-width="2" marker-end="url(#msk)"/>
-<path d="M1025,840 V870" fill="none" stroke="#13804c" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M1025,840 V870" fill="none" stroke="#13804c" stroke-width="2" marker-end="url(#mcx)"/>
-<path d="M1025,954 V984" fill="none" stroke="#13804c" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M1025,954 V984" fill="none" stroke="#13804c" stroke-width="2" marker-end="url(#mcx)"/>
-<g filter="url(#sh)"><polygon points="445,1098.0 545.0,1148 445,1198.0 345.0,1148" fill="#ffffff"/></g>
-<polygon points="445,1098.0 545.0,1148 445,1198.0 345.0,1148" fill="#fff4e2" stroke="#c26a00" stroke-width="2"/>
-<text x="445" y="1146" font-size="13.5" font-weight="800" fill="#c26a00" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Did it change?</text>
-<text x="445" y="1164" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the app, no model</text>
-<circle class="pulse" cx="344" cy="1104" r="15" fill="#c26a00" opacity="0.18"/>
-<circle cx="344" cy="1104" r="11" fill="#c26a00"/>
-<text x="344" y="1108.5" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">5</text>
-<g filter="url(#sh)"><polygon points="735,1098.0 835.0,1148 735,1198.0 635.0,1148" fill="#ffffff"/></g>
-<polygon points="735,1098.0 835.0,1148 735,1198.0 635.0,1148" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
-<text x="735" y="1146" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Is it done?</text>
-<text x="735" y="1164" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">jev-latest → terra</text>
-<circle class="pulse" cx="836" cy="1104" r="15" fill="#b0306a" opacity="0.18"/>
-<circle cx="836" cy="1104" r="11" fill="#b0306a"/>
-<text x="836" y="1108.5" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">6</text>
-<g filter="url(#sh)"><rect x="910" y="1108" width="230" height="80" rx="14" fill="#ffffff"/></g>
-<rect x="910" y="1108" width="230" height="6" rx="3" fill="#13804c"/>
-<text x="924" y="1140" font-size="15" font-weight="800" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Result back to Live</text>
-<text x="924" y="1164" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">cut to 500 tokens</text>
-<path d="M445,1068 V1098" fill="none" stroke="#c26a00" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M445,1068 V1098" fill="none" stroke="#c26a00" stroke-width="2" marker-end="url(#mor)"/>
-<path d="M735,1068 V1098" fill="none" stroke="#c26a00" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M735,1068 V1098" fill="none" stroke="#c26a00" stroke-width="2" marker-end="url(#mor)"/>
-<path d="M1025,1068 V1108" fill="none" stroke="#13804c" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M1025,1068 V1108" fill="none" stroke="#13804c" stroke-width="2" marker-end="url(#mcx)"/>
-<path d="M545,1148 H566 V780 H620" fill="none" stroke="#6d3fd6" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M545,1148 H566 V780 H620" fill="none" stroke="#6d3fd6" stroke-width="2" marker-end="url(#msk)"/>
-<rect x="551" y="1134" width="30" height="20" rx="10" fill="#ffffff" stroke="#6d3fd6" stroke-opacity="0.35"/>
-<text x="566" y="1148.5" font-size="12" font-weight="700" fill="#6d3fd6" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">no</text>
-<path d="M635,1148 H610 V912 H620" fill="none" stroke="#6d3fd6" stroke-width="1.8" stroke-dasharray="5 5" marker-end="url(#msk)"/>
-<rect x="571" y="1100" width="79" height="20" rx="10" fill="#ffffff" stroke="#6d3fd6" stroke-opacity="0.35"/>
-<text x="610" y="1114.5" font-size="12" font-weight="700" fill="#6d3fd6" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">next turn</text>
-<path d="M835,1148 H880 V912 H910" fill="none" stroke="#13804c" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M835,1148 H880 V912 H910" fill="none" stroke="#13804c" stroke-width="2" marker-end="url(#mcx)"/>
-<rect x="830" y="1054" width="100" height="20" rx="10" fill="#ffffff" stroke="#13804c" stroke-opacity="0.35"/>
-<text x="880" y="1068.5" font-size="12" font-weight="700" fill="#13804c" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">can't finish</text>
-<g filter="url(#sh)"><rect x="40" y="1268" width="1120" height="70" rx="14" fill="#ffffff"/></g>
-<rect x="40" y="1268" width="1120" height="6" rx="3" fill="#0078d4"/>
-<path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11" transform="translate(52,1284) scale(0.8333333333333334)" fill="none" stroke="#0078d4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="80" y="1300" font-size="15" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live-1.2 tells you the result in one sentence</text>
-<text x="54" y="1324" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">also on the capsule and in the chat: who confirmed, how long, what it cost</text>
-<path d="M155,840 V1268" fill="none" stroke="#0078d4" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M155,840 V1268" fill="none" stroke="#0078d4" stroke-width="2" marker-end="url(#maz)"/>
-<path d="M445,1198 V1268" fill="none" stroke="#0078d4" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M445,1198 V1268" fill="none" stroke="#0078d4" stroke-width="2" marker-end="url(#maz)"/>
-<rect x="450" y="1206" width="37" height="20" rx="10" fill="#ffffff" stroke="#0078d4" stroke-opacity="0.35"/>
-<text x="468" y="1220.5" font-size="12" font-weight="700" fill="#0078d4" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">yes</text>
-<path d="M735,1198 V1268" fill="none" stroke="#0078d4" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M735,1198 V1268" fill="none" stroke="#0078d4" stroke-width="2" marker-end="url(#maz)"/>
-<rect x="740" y="1206" width="37" height="20" rx="10" fill="#ffffff" stroke="#0078d4" stroke-opacity="0.35"/>
-<text x="758" y="1220.5" font-size="12" font-weight="700" fill="#0078d4" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">yes</text>
-<path d="M1025,1188 V1268" fill="none" stroke="#0078d4" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
-<path class="flow" d="M1025,1188 V1268" fill="none" stroke="#0078d4" stroke-width="2" marker-end="url(#maz)"/>
-<g filter="url(#sh)"><rect x="40" y="1358" width="1120" height="92" rx="14" fill="#ffffff"/></g>
-<rect x="40" y="1358" width="1120" height="6" rx="3" fill="#c26a00"/>
-<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" transform="translate(52,1374) scale(0.8333333333333334)" fill="none" stroke="#c26a00" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="80" y="1390" font-size="15" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">4 · A step that can't be undone: asks first in every direction</text>
-<text x="54" y="1414" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">send, delete, pay, log in: it stops at the last step and asks on the capsule; it runs only on Run / "confirm"; "cancel" or 30 s: nothing</text>
-<text x="54" y="1434" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">messages: a 3 s countdown; a request for Codex is asked once before it goes; passwords are never typed</text>
-<circle class="pulse" cx="1140" cy="1380" r="15" fill="#c26a00" opacity="0.18"/>
-<circle cx="1140" cy="1380" r="11" fill="#c26a00"/>
-<text x="1140" y="1384.5" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">7</text>
-<g filter="url(#sh)"><rect x="40" y="1470" width="1120" height="322" rx="14" fill="#ffffff"/></g>
-<text x="60" y="1500" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Who decides, and how</text>
-<text x="330" y="1500" font-size="12" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Who, by what</text>
-<text x="760" y="1500" font-size="12" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Then</text>
-<rect x="56" y="1510" width="1088" height="26" rx="6" fill="#ffffff"/>
-<text x="66" y="1528" font-size="12.5" font-weight="700" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">① SkyLive on?</text>
-<text x="330" y="1528" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">you: the shortcut or the tray</text>
-<text x="760" y="1528" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">off: gpt-live decides (⑧)</text>
-<rect x="56" y="1540" width="1088" height="26" rx="6" fill="#f6f8fb"/>
-<text x="66" y="1558" font-size="12.5" font-weight="700" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">② A fixed phrase?</text>
-<text x="330" y="1558" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the app, no model: the whole sentence</text>
-<text x="760" y="1558" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">done at once, ~0.3 s</text>
-<rect x="56" y="1570" width="1088" height="26" rx="6" fill="#ffffff"/>
-<text x="66" y="1588" font-size="12.5" font-weight="700" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">③ Heavy-work words?</text>
-<text x="330" y="1588" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the app's rules: code, tests, git, the web</text>
-<text x="760" y="1588" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">straight to Codex</text>
-<rect x="56" y="1600" width="1088" height="26" rx="6" fill="#f6f8fb"/>
-<text x="66" y="1618" font-size="12.5" font-weight="700" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">④ Who takes it?</text>
-<text x="330" y="1618" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">jev-latest, one of four, ~0.3 s, text only</text>
-<text x="760" y="1618" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">no key or an error: several steps</text>
-<rect x="56" y="1630" width="1088" height="26" rx="6" fill="#ffffff"/>
-<text x="66" y="1648" font-size="12.5" font-weight="700" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">⑤ Did it change?</text>
-<text x="330" y="1648" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the app: the window before and after</text>
-<text x="760" y="1648" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">no: up to the planner loop</text>
-<rect x="56" y="1660" width="1088" height="26" rx="6" fill="#f6f8fb"/>
-<text x="66" y="1678" font-size="12.5" font-weight="700" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">⑥ Is it done?</text>
-<text x="330" y="1678" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">jev-latest: p ≥ 0.65 done, &lt; 0.35 not</text>
-<text x="760" y="1678" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">in between, terra looks</text>
-<rect x="56" y="1690" width="1088" height="26" rx="6" fill="#ffffff"/>
-<text x="66" y="1708" font-size="12.5" font-weight="700" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">⑥ Can't finish</text>
-<text x="330" y="1708" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra's handoff, or 12 turns / 110 s</text>
-<text x="760" y="1708" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">to Codex</text>
-<rect x="56" y="1720" width="1088" height="26" rx="6" fill="#f6f8fb"/>
-<text x="66" y="1738" font-size="12.5" font-weight="700" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">⑦ Can it be undone?</text>
-<text x="330" y="1738" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the app: words, button names, keys</text>
-<text x="760" y="1738" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">asks you first</text>
-<rect x="56" y="1750" width="1088" height="26" rx="6" fill="#ffffff"/>
-<text x="66" y="1768" font-size="12.5" font-weight="700" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">⑧ With SkyLive off</text>
-<text x="330" y="1768" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live-1.2: answer, or delegate</text>
-<text x="760" y="1768" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">delegated work goes to Codex</text>
-<g filter="url(#sh)"><rect x="40" y="1812" width="1120" height="126" rx="14" fill="#ffffff"/></g>
-<text x="60" y="1842" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">What matters</text>
-<circle cx="66" cy="1867" r="4" fill="#b0306a"/>
-<text x="80" y="1872" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">"The app" is this app's own code: no model, fixed rules.</text>
-<circle cx="66" cy="1893" r="4" fill="#b0306a"/>
-<text x="80" y="1898" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Router eval (model only): 94.6 % of 148 labelled, 94.1 % of 34 held out, median 0.29 s; rules alone 74.3 %.</text>
-<circle cx="66" cy="1919" r="4" fill="#b0306a"/>
-<text x="80" y="1924" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">App logs: gpt-realtime decides in 0.78 s, a terra turn takes 3.2 s, gpt-live speaks 1.6 s after the result; silent in between.</text>
+<text x="54" y="184" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">SkyLive off: gpt-live decides</text>
+<g filter="url(#sh)"><rect x="310" y="108" width="850" height="110" rx="14" fill="#ffffff"/></g>
+<rect x="310" y="108" width="850" height="6" rx="3" fill="#c26a00"/>
+<path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01" transform="translate(322,124) scale(0.8333333333333334)" fill="none" stroke="#c26a00" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="350" y="140" font-size="15" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The app's rules first (no model; the first match wins)</text>
+<text x="324" y="164" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">a yes / no while a step waits → that step  ·  "in the background" → Codex  ·  log-in → asks</text>
+<text x="324" y="184" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">a fixed phrase ("open X") → done at once, ~0.3 s  ·  code, tests, git, the web → Codex</text>
+<path d="M270,163 H310" fill="none" stroke="#c26a00" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M270,163 H310" fill="none" stroke="#c26a00" stroke-width="2" marker-end="url(#mor)"/>
+<path d="M600,218 V258" fill="none" stroke="#b0306a" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M600,218 V258" fill="none" stroke="#b0306a" stroke-width="2" marker-end="url(#mts)"/>
+<rect x="597" y="226" width="106" height="20" rx="10" fill="#ffffff" stroke="#b0306a" stroke-opacity="0.35"/>
+<text x="650" y="240.5" font-size="12" font-weight="700" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">none of these</text>
+<g filter="url(#sh)"><rect x="40" y="258" width="1120" height="300" rx="16" fill="#ffffff"/></g>
+<path d="M40,274 a16,16 0 0 1 16,-16 h1088 a16,16 0 0 1 16,16 v28 h-1120 z" fill="url(#gts)"/>
+<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" transform="translate(54,268) scale(1.0)" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="88" y="287" font-size="16" font-weight="700" fill="#ffffff" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The decision model jev-latest: who takes this request?</text>
+<g filter="url(#sh)"><rect x="60" y="318" width="340" height="110" rx="14" fill="#ffffff"/></g>
+<rect x="60" y="318" width="340" height="6" rx="3" fill="#b0306a"/>
+<text x="74" y="350" font-size="15" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">What it sees</text>
+<text x="74" y="374" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the request + the app in front</text>
+<text x="74" y="394" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">text only, no screenshot</text>
+<text x="74" y="414" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">~0.3 s (0.50 s in the app)</text>
+<g filter="url(#sh)"><rect x="430" y="318" width="340" height="110" rx="14" fill="#ffffff"/></g>
+<rect x="430" y="318" width="340" height="6" rx="3" fill="#b0306a"/>
+<text x="444" y="350" font-size="15" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">How it is asked</text>
+<text x="444" y="374" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">one choice question, five options</text>
+<text x="444" y="394" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">each with one line (below)</text>
+<text x="444" y="414" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">it answers which, how sure</text>
+<g filter="url(#sh)"><rect x="800" y="318" width="340" height="110" rx="14" fill="#ffffff"/></g>
+<rect x="800" y="318" width="340" height="6" rx="3" fill="#7a8594"/>
+<text x="814" y="350" font-size="15" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Without it</text>
+<text x="814" y="374" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">no key, an error, 3 s timeout</text>
+<text x="814" y="394" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→ terra</text>
+<text x="814" y="414" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">or set to always the loop</text>
+<g filter="url(#sh)"><polygon points="600,446.0 790.0,494 600,542.0 410.0,494" fill="#ffffff"/></g>
+<polygon points="600,446.0 790.0,494 600,542.0 410.0,494" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
+<text x="600" y="492" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Who takes it? One of five</text>
+<text x="600" y="510" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">jev-latest</text>
+<path d="M144,580 H1056" stroke="#b0306a" stroke-width="2" fill="none"/>
+<path d="M600,542 V580" fill="none" stroke="#b0306a" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M600,542 V580" fill="none" stroke="#b0306a" stroke-width="2" marker-end="url(#mts)"/>
+<path d="M144,580 V630" fill="none" stroke="#0078d4" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M144,580 V630" fill="none" stroke="#0078d4" stroke-width="2" marker-end="url(#maz)"/>
+<rect x="105" y="592" width="79" height="20" rx="10" fill="#ffffff" stroke="#0078d4" stroke-opacity="0.35"/>
+<text x="144" y="606.5" font-size="12" font-weight="700" fill="#0078d4" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">an answer</text>
+<g filter="url(#sh)"><rect x="40" y="630" width="208" height="160" rx="14" fill="#ffffff"/></g>
+<rect x="40" y="630" width="208" height="6" rx="3" fill="#0078d4"/>
+<text x="54" y="662" font-size="15" font-weight="800" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">an answer</text>
+<text x="54" y="686" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">what it sees or hears</text>
+<text x="54" y="706" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">says it, presses nothing</text>
+<text x="54" y="726" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">speaks in ~1.6 s</text>
+<text x="54" y="746" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">scene 1</text>
+<rect x="54" y="758" width="106" height="22" rx="11" fill="#e8f3fc" stroke="#0078d4" stroke-opacity="0.45"/>
+<text x="65" y="773.5" font-size="12" font-weight="700" fill="#0078d4" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live-1.2</text>
+<path d="M372,580 V630" fill="none" stroke="#7a8594" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M372,580 V630" fill="none" stroke="#7a8594" stroke-width="2" marker-end="url(#mgr)"/>
+<rect x="333" y="592" width="79" height="20" rx="10" fill="#ffffff" stroke="#7a8594" stroke-opacity="0.35"/>
+<text x="372" y="606.5" font-size="12" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">in one go</text>
+<g filter="url(#sh)"><rect x="268" y="630" width="208" height="160" rx="14" fill="#ffffff"/></g>
+<rect x="268" y="630" width="208" height="6" rx="3" fill="#7a8594"/>
+<text x="282" y="662" font-size="15" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">in one go</text>
+<text x="282" y="686" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">a few actions on the list</text>
+<text x="282" y="706" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">all steps in one reply</text>
+<text x="282" y="726" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">~1–2 s</text>
+<text x="282" y="746" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">scene 2</text>
+<rect x="282" y="758" width="133" height="22" rx="11" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.45"/>
+<text x="293" y="773.5" font-size="12" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-realtime-2.1</text>
+<path d="M600,580 V630" fill="none" stroke="#6d3fd6" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M600,580 V630" fill="none" stroke="#6d3fd6" stroke-width="2" marker-end="url(#msk)"/>
+<rect x="547" y="592" width="106" height="20" rx="10" fill="#ffffff" stroke="#6d3fd6" stroke-opacity="0.35"/>
+<text x="600" y="606.5" font-size="12" font-weight="700" fill="#6d3fd6" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">several steps</text>
+<g filter="url(#sh)"><rect x="496" y="630" width="208" height="160" rx="14" fill="#ffffff"/></g>
+<rect x="496" y="630" width="208" height="6" rx="3" fill="#6d3fd6"/>
+<text x="510" y="662" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">several steps</text>
+<text x="510" y="686" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">simple, known target</text>
+<text x="510" y="706" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">an event, a note, an email</text>
+<text x="510" y="726" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">median 2 turns, 12.5 s</text>
+<text x="510" y="746" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">scene 3</text>
+<rect x="510" y="758" width="112" height="22" rx="11" fill="#f2edff" stroke="#6d3fd6" stroke-opacity="0.45"/>
+<text x="521" y="773.5" font-size="12" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-6.1-terra</text>
+<path d="M828,580 V630" fill="none" stroke="#6d3fd6" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M828,580 V630" fill="none" stroke="#6d3fd6" stroke-width="2" marker-end="url(#msk)"/>
+<rect x="778" y="592" width="100" height="20" rx="10" fill="#ffffff" stroke="#6d3fd6" stroke-opacity="0.35"/>
+<text x="828" y="606.5" font-size="12" font-weight="700" fill="#6d3fd6" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">harder steps</text>
+<g filter="url(#sh)"><rect x="724" y="630" width="208" height="160" rx="14" fill="#ffffff"/></g>
+<rect x="724" y="630" width="208" height="6" rx="3" fill="#6d3fd6"/>
+<text x="738" y="662" font-size="15" font-weight="800" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">harder steps</text>
+<text x="738" y="686" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">an email used, two apps</text>
+<text x="738" y="706" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">files, a project file</text>
+<text x="738" y="726" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">11–36 s measured (5 cases)</text>
+<text x="738" y="746" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">scene 3</text>
+<rect x="738" y="758" width="112" height="22" rx="11" fill="#f2edff" stroke="#6d3fd6" stroke-opacity="0.45"/>
+<text x="749" y="773.5" font-size="12" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-6.3-astra</text>
+<path d="M1056,580 V630" fill="none" stroke="#13804c" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M1056,580 V630" fill="none" stroke="#13804c" stroke-width="2" marker-end="url(#mcx)"/>
+<rect x="1013" y="592" width="86" height="20" rx="10" fill="#ffffff" stroke="#13804c" stroke-opacity="0.35"/>
+<text x="1056" y="606.5" font-size="12" font-weight="700" fill="#13804c" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">heavy work</text>
+<g filter="url(#sh)"><rect x="952" y="630" width="208" height="160" rx="14" fill="#ffffff"/></g>
+<rect x="952" y="630" width="208" height="6" rx="3" fill="#13804c"/>
+<text x="966" y="662" font-size="15" font-weight="800" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">heavy work</text>
+<text x="966" y="686" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">code, commands, long work</text>
+<text x="966" y="706" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Codex with its own models</text>
+<text x="966" y="726" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">1–3 minutes</text>
+<text x="966" y="746" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">scene 5</text>
+<rect x="966" y="758" width="57" height="22" rx="11" fill="#eaf8f0" stroke="#13804c" stroke-opacity="0.45"/>
+<text x="977" y="773.5" font-size="12" font-weight="700" fill="#13804c" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Codex</text>
+<g filter="url(#sh)"><rect x="40" y="810" width="1120" height="66" rx="14" fill="#ffffff"/></g>
+<rect x="40" y="810" width="1120" height="6" rx="3" fill="#7a8594"/>
+<text x="54" y="842" font-size="15" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">What one can't finish goes on</text>
+<text x="54" y="866" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-realtime fails → terra  ·  terra or astra hands off or hits the limit (12 turns / 110 s) → Codex  ·  Codex can't → it says so</text>
+<g filter="url(#sh)"><rect x="40" y="906" width="1120" height="200" rx="16" fill="#ffffff"/></g>
+<path d="M40,922 a16,16 0 0 1 16,-16 h1088 a16,16 0 0 1 16,16 v28 h-1120 z" fill="url(#gts)"/>
+<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" transform="translate(54,916) scale(1.0)" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="88" y="935" font-size="16" font-weight="700" fill="#ffffff" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Its second question: is it done? (when terra or astra writes done)</text>
+<g filter="url(#sh)"><rect x="60" y="966" width="340" height="120" rx="14" fill="#ffffff"/></g>
+<rect x="60" y="966" width="340" height="6" rx="3" fill="#b0306a"/>
+<text x="74" y="998" font-size="15" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">What it sees</text>
+<text x="74" y="1022" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the task, every line and result</text>
+<text x="74" y="1042" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the text on screen (no image)</text>
+<g filter="url(#sh)"><polygon points="600,976.0 750.0,1026 600,1076.0 450.0,1026" fill="#ffffff"/></g>
+<polygon points="600,976.0 750.0,1026 600,1076.0 450.0,1026" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
+<text x="600" y="1024" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">How sure: p</text>
+<text x="600" y="1042" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">jev-latest</text>
+<g filter="url(#sh)"><rect x="800" y="966" width="340" height="120" rx="14" fill="#ffffff"/></g>
+<rect x="800" y="966" width="340" height="6" rx="3" fill="#b0306a"/>
+<text x="814" y="998" font-size="15" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Then</text>
+<text x="814" y="1022" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">p ≥ 0.65 → done</text>
+<text x="814" y="1042" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">else the model doing it looks</text>
+<text x="814" y="1062" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">its done stands; else it goes on</text>
+<path d="M400,1026 H450" fill="none" stroke="#b0306a" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M400,1026 H450" fill="none" stroke="#b0306a" stroke-width="2" marker-end="url(#mts)"/>
+<path d="M750,1026 H800" fill="none" stroke="#b0306a" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M750,1026 H800" fill="none" stroke="#b0306a" stroke-width="2" marker-end="url(#mts)"/>
+<path d="M600,790 V810" fill="none" stroke="#b0306a" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M600,790 V810" fill="none" stroke="#b0306a" stroke-width="2" marker-end="url(#mts)"/>
+<path d="M828,790 V810" fill="none" stroke="#b0306a" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M828,790 V810" fill="none" stroke="#b0306a" stroke-width="2" marker-end="url(#mts)"/>
+<path d="M600,876 V906" fill="none" stroke="#b0306a" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
+<path class="flow" d="M600,876 V906" fill="none" stroke="#b0306a" stroke-width="2" marker-end="url(#mts)"/>
+<rect x="602" y="878" width="197" height="20" rx="10" fill="#ffffff" stroke="#b0306a" stroke-opacity="0.35"/>
+<text x="700" y="892.5" font-size="12" font-weight="700" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra or astra writes done</text>
+<g filter="url(#sh)"><rect x="40" y="1126" width="1120" height="72" rx="14" fill="#ffffff"/></g>
+<rect x="40" y="1126" width="1120" height="6" rx="3" fill="#c26a00"/>
+<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" transform="translate(52,1142) scale(0.8333333333333334)" fill="none" stroke="#c26a00" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="80" y="1158" font-size="15" font-weight="800" fill="#c26a00" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">A step that can't be undone asks you first, whoever does it; gpt-live-1.2 tells you the result</text>
+<text x="54" y="1182" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">send, delete, pay, log in: only on Run / "confirm"; "cancel" or 30 s: nothing; passwords never typed</text>
+<g filter="url(#sh)"><rect x="40" y="1218" width="1120" height="202" rx="14" fill="#ffffff"/></g>
+<text x="60" y="1248" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The five options it is given</text>
+<text x="330" y="1248" font-size="12" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Pick it when</text>
+<text x="760" y="1248" font-size="12" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Not it when</text>
+<rect x="56" y="1258" width="1088" height="26" rx="6" fill="#ffffff"/>
+<text x="66" y="1276" font-size="12.5" font-weight="700" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">answer</text>
+<text x="330" y="1276" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">talk, knowledge, or what is visible now</text>
+<text x="760" y="1276" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">nothing changes, no app data</text>
+<rect x="56" y="1288" width="1088" height="26" rx="6" fill="#f6f8fb"/>
+<text x="66" y="1306" font-size="12.5" font-weight="700" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">realtime</text>
+<text x="330" y="1306" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">one action on what is visible in front</text>
+<text x="760" y="1306" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">a second action, a new window: not this</text>
+<rect x="56" y="1318" width="1088" height="26" rx="6" fill="#ffffff"/>
+<text x="66" y="1336" font-size="12.5" font-weight="700" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">planner</text>
+<text x="330" y="1336" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">one or two steps with a known target</text>
+<text x="760" y="1336" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">send, delete, pay, log in too (asked)</text>
+<rect x="56" y="1348" width="1088" height="26" rx="6" fill="#f6f8fb"/>
+<text x="66" y="1366" font-size="12.5" font-weight="700" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">strong</text>
+<text x="330" y="1366" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">an email used, two apps, files, a project file</text>
+<text x="760" y="1366" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">one named email to reply to: not this</text>
+<rect x="56" y="1378" width="1088" height="26" rx="6" fill="#ffffff"/>
+<text x="66" y="1396" font-size="12.5" font-weight="700" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">codex</text>
+<text x="330" y="1396" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">a project, commands, tests, the web, long work</text>
+<text x="760" y="1396" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">editing one known file: not this</text>
+<g filter="url(#sh)"><rect x="40" y="1440" width="1120" height="126" rx="14" fill="#ffffff"/></g>
+<text x="60" y="1470" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">What matters</text>
+<circle cx="66" cy="1495" r="4" fill="#b0306a"/>
+<text x="80" y="1500" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">"The app" is this app's own code, no model; the decision model reads text, the model doing it sees the screen.</text>
+<circle cx="66" cy="1521" r="4" fill="#b0306a"/>
+<text x="80" y="1526" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Router eval (model only, five ways): 89.9 % of 148, 94.1 % of 34 held out, median 0.29 s; rules alone 62.2 %.</text>
+<circle cx="66" cy="1547" r="4" fill="#b0306a"/>
+<text x="80" y="1552" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">In the app: 37 routes, all by the decision model, 0.50 s; 5 cases sent to astra all pass (photos: terra 160–190 s, astra 36 s).</text>
 </svg>

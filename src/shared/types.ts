@@ -45,6 +45,9 @@ export interface Settings {
   skydivePlanner: boolean;
   /** Azure deployment for the planner (Responses API with images). */
   skydivePlannerModel: string;
+  /** Azure deployment for harder app work the router sends to the planner loop (router.ts "strong"): reading an app's
+   *  data and acting on it, two apps, several files, editing a project file — where terra took many turns. */
+  skydiveStrongModel: string;
   /** The check before the planner's done is believed (src/main/planner/checker.ts): "decider" asks the decision model
    *  first and the planner model only when it is not clear (the planner model alone when no decider key is set);
    *  "model" the planner model only; "off" no check. */

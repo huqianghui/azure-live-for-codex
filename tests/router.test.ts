@@ -32,6 +32,10 @@ describe("jevChoose", () => {
     expect(Object.keys(sent.questions.route.criteria)).toEqual(Object.keys(ROUTER_OPTIONS));
     expect(sent.state.text).toBe("Request: 你好\nApp in front: Finder");
   });
+  it("strong (harder app work, the stronger planner model) is one of the choices and comes through", async () => {
+    expect(Object.keys(ROUTER_OPTIONS)).toEqual(["answer", "realtime", "planner", "strong", "codex"]);
+    expect(await jevChoose("k", { fetchImpl: reply({ answers: { route: { choice: "strong", confidence: 0.8 } } }) })("Move all the photos from Downloads into Photos", "Finder")).toEqual({ choice: "strong", confidence: 0.8 });
+  });
   it("an unknown choice, an error status or a bad body is no answer", async () => {
     expect(await jevChoose("k", { fetchImpl: reply({ answers: { route: { choice: "instant" } } }) })("x", "y")).toBeNull();
     expect(await jevChoose("k", { fetchImpl: reply({}, 500) })("x", "y")).toBeNull();
