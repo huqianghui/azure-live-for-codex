@@ -25,6 +25,12 @@ type Share = { kind: ShareKind; label: string | null; track: MediaStreamTrack | 
 export function App() {
   const [s, setS] = useState<AppState | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // A message goes away by itself after 10 s; it stayed until clicked, and one from a failed share sat there for hours.
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 10000);
+    return () => clearTimeout(id);
+  }, [toast]);
   const [micMuted, setMicMuted] = useState(false);
   const [share, setShare] = useState<Share>({ kind: "none", label: null, track: null });
   const [picker, setPicker] = useState<{ kind: "window" | "screen"; sources: CaptureSource[] } | null>(null);

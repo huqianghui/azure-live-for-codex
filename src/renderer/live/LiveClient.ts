@@ -243,8 +243,20 @@ export class LiveClient {
   async shareSource(kind: "window" | "screen", sourceId: string, label: string): Promise<void> {
     if (!this.requireVideo()) return;
     try {
-      await this.api.selectCaptureSource(sourceId);
-      const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15 } }, audio: false });
+      // "Could not start video source" when the previous capture has not let go yet (Skydive started and stopped
+      // again and again in the suite, 2026-12-29): ask once more after a second before telling the user.
+      const capture = async () => {
+        await this.api.selectCaptureSource(sourceId);
+        return navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15 } }, audio: false });
+      };
+      let s: MediaStream;
+      try {
+        s = await capture();
+      } catch (first) {
+        this.reportError(`share-${kind}`, first);
+        await new Promise((r) => setTimeout(r, 1000));
+        s = await capture();
+      }
       const track = s.getVideoTracks()[0]!;
       // With the system picker the user may pick a window or a display; report what was chosen.
       const surface = (track.getSettings() as { displaySurface?: string }).displaySurface;
@@ -252,6 +264,7 @@ export class LiveClient {
       const actualLabel = sourceId === "system" ? (track.label && !/^(screen|window):/.test(track.label) ? track.label : actualKind === "window" ? tr("所选窗口", "Selected window") : tr("整个桌面", "Whole desktop")) : label;
       await this.useVideo(track, actualKind, actualLabel);
     } catch (e) {
+      this.reportError(`share-${kind}-retry`, e);
       this.ev.onError(tr(`无法共享${kind === "window" ? "窗口" : "桌面"}：${(e as Error).message}。如果是首次使用，请在“系统设置 → 隐私与安全性 → 屏幕与系统录音”里允许本应用并重启。`, `Could not share the ${kind === "window" ? "window" : "desktop"}: ${(e as Error).message}. On first use, allow this app in System Settings → Privacy & Security → Screen & System Audio Recording and restart it.`));
     }
   }
