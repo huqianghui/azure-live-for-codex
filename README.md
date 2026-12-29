@@ -157,17 +157,18 @@ More on routes and the timing of a voice task: [architecture and routing](docs/A
 
 ## Test results
 
-On a 100-case suite of everyday macOS tasks (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.8.0**, each case counted by its latest result:
+On a 100-case suite of everyday macOS tasks (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.9.0**, each case counted by its latest result:
 
 | | Result |
 |---|---|
-| Pass (96 scored cases) | **96 / 96 (100 %)** |
-| Time of a passing case | median **17.1 s**, p90 76 s |
+| Pass (96 scored cases) | **95 / 96** |
+| Time of a passing case | median **16.5 s**, p90 57 s |
 | Cases that must ask you first (send, delete, buy, enter a password) | **14 / 14** |
-| Cases handed to Codex | 10 / 96 |
-| By app | Mail 15/15, multi-app 10/10, System Settings 9/9, Safari 16/16, Notes 13/13, Finder 13/13, Calendar 9/9, code editor 10/10, task list 1/1 |
+| Questions it did not need to ask | **2** (was 26 in 0.2.8.0): Codex checking which day was meant, and typing a command into Terminal |
+| Cases handed to Codex | 6 / 96 |
+| By app | Mail 15/15, multi-app 10/10, System Settings 9/9, Notes 13/13, Finder 13/13, Calendar 9/9, code editor 10/10, task list 1/1, Safari 15/16 |
 
-What is still weak: 26 questions the app did not need to ask, in 11 cases, most of them from tasks handed to Codex (its tool calls ask for approval: 7 in one mail draft, 6 in one web search), and closing a window (cmd+w) asks too. 3 cases depend on this account's own files and are not scored (29 files in Downloads where the suite expects 6; twenty screenshots on the Desktop where it expects one).
+Still failing: safari-002 (a follow-up "then open its About page" while the first page is opening). 3 cases depend on this account's own files and are not scored. 91 of the 96 cases ran on 0.2.9.0, the other 5 count from 0.2.8.0.
 
 Round-by-round records and the reason for each case: [test results](docs/TEST-RESULTS.md).
 

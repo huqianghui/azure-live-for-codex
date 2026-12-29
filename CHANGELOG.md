@@ -3,6 +3,11 @@
 ## 0.2.9.0 (2026-12-28)
 
 Fewer questions: round 5 asked 26 times where nothing needed asking, in 11 cases (none from the prompt).
+Round 6: 95 of 96 scored cases pass, over-asks 26 → 2 (docs/TEST-RESULTS.md).
+
+### Added (after round 6 started)
+- `file.replace` / `file.removeLines`, `mail.find`; logging in is asked before a request goes on; a failed desktop
+  share is tried once more; messages hide after 10 s.
 
 ### Changed
 - Codex's computer use: reading the screen (`get_app_state` and the like) never asks; a call Codex marks high risk asks

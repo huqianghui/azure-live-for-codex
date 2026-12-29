@@ -222,19 +222,37 @@ when it said not done, the planner read the file back (`file.tail`) or acted aga
 (editor-003, editor-004). Not yet fixed: 26 over-asks in 11 cases, mostly Codex approvals in tasks handed to Codex
 (multi-006 ×7, safari-008 ×6, safari-012 ×4) and cmd+w asking in Mail (mail-007 ×2).
 
-## Standing — 0.2.8.0, each case by its latest result (2026-12-28)
+## Round 6 — 0.2.9.0 (2026-12-28 / 29)
 
-Aggregated from every run since round 4 (round 4, the reruns, round 5): each case counted by its latest result,
-harness errors skipped, the 3 set-apart cases (finder-007, finder-012, finder-013: they depend on this account's own
-files) and calendar-009 not scored. The README shows this table.
+91 cases on 0.2.9.0 (PR #25), in three parts: the first 46 cases (one run stalled for 20 minutes on a request the
+app never answered and was stopped), the other 55 after a rebuild, and 5 reruns after fixes. Results: `~/E2E/results/
+2026-12-28T15-28-37-036Z`, `…T23-13-59-752Z`, `2026-12-29T01-30-47-095Z`. While part of the second run ran, other apps
+were in front (Firefox playing a video, cmux): safari-001 and safari-002 failed then and were rerun.
+
+| Change | Effect |
+|---|---|
+| Fewer questions (computer-use reads, cmd+w, Codex's reports, edits are not deletions, Full access) | over-asks **26 → 2** (the 2 left: Codex asking which day was meant; typing a command into Terminal) |
+| `file.replace` / `file.removeLines` | editor-009 passes (it timed out typing into VS Code) |
+| `mail.find` | mail-012 passes (it clicked around Mail for 12 turns) |
+| Logging in asked before the request goes on | multi-007 passes |
+
+Still failing: safari-002. Slower than round 5 at times: the planner model's first token took 3–4.5 s (1–2.5 s before).
+The suite's own reset is ~2 min per case, so the full 99 takes 3+ hours; after a change only the typical set runs
+(`scripts/macos-suite/typical.txt`).
+
+## Standing — 0.2.9.0, each case by its latest result (2026-12-29)
+
+Aggregated from every run since round 4: each case counted by its latest result, harness errors skipped, the 3
+set-apart cases (finder-007, finder-012, finder-013) and calendar-009 not scored. 91 of the 96 ran on 0.2.9.0. The
+README shows this table.
 
 | | |
 |---|---|
-| Pass (96 scored) | **96/96 (100 %)** |
-| Median time of a pass | 17.1 s (p90 76 s) |
+| Pass (96 scored) | **95/96** |
+| Median time of a pass | 16.5 s (p90 57 s) |
 | Confirm cases | 14/14 |
-| Went to Codex | 10/96 |
-| Over-asks | 26, in 11 cases |
+| Went to Codex | 6/96 |
+| Over-asks | 2, in 2 cases |
 
-By app: mail 15/15, multi 10/10, settings 9/9, Safari 16/16, notes 13/13, Finder 13/13, calendar 9/9, task list 1/1,
-editor 10/10.
+By app: mail 15/15, multi 10/10, settings 9/9, notes 13/13, Finder 13/13, calendar 9/9, task list 1/1, editor 10/10,
+Safari 15/16 (safari-002).
