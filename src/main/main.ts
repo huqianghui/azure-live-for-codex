@@ -35,6 +35,7 @@ import { asksForConfirmation, assessRisk, computerUseAutoAccept, CONFIRMED_NOTE,
 import { parseInstant, type Instant, type LastScroll } from "./skydive/instant";
 import { guideMarks, guidePoint } from "./skydive/guide";
 import { skillFor } from "./skydive/appSkills";
+import { FullScreenLedger, fullScreenTarget } from "./skydive/fullScreen";
 import { isTextless, NEW_UTTERANCE_GAP_MS, SCREEN_TEXT_LABEL, SCREEN_TEXT_RULE, ScreenTextFeed, screenTextPayload, ZOOM_HOLD_MS, ZOOM_PRESSES, ZOOM_RECHECK_RULE } from "./skydive/screenText";
 import { fitInside, initialBounds, minSizeFor, sameRect } from "../shared/fit";
 import { formatNotes, notesFor, notesLine, parseNotes } from "../shared/notes";
@@ -58,6 +59,7 @@ const DEFAULT_SETTINGS: Settings = {
   skydiveEffort: "low",
   skydiveMouseTakeover: false,
   skydiveDirectClick: true,
+  skydiveFullScreen: true,
   skydiveRoute: "auto",
   skydiveRealtimeModel: "gpt-realtime-2.1",
   skydivePlanner: true,
@@ -404,6 +406,29 @@ async function restoreToolbars(): Promise<void> {
   toolbarShown.clear();
 }
 
+/** SkyLive works in the app full screen (setting, on by default): the app in front goes full screen when a request
+ *  comes — before its text is read or anything is done — and the capsule floats above it. */
+const fullScreened = new FullScreenLedger();
+async function ensureFullScreen(): Promise<void> {
+  if (!skydive.state.active || !executorTrusted) return;
+  const target = axList;
+  if (!target || !fullScreenTarget(target.app, state.settings.skydiveFullScreen) || fullScreened.has(target.pid)) return;
+  const r = await executor.send({ op: "fullscreen", pid: target.pid, on: true }, 5000).catch(() => ({ ok: false, error: "no answer" }));
+  fullScreened.record(target.pid, target.app, r);
+  if (r.ok && r.was === false) {
+    log("skydive.fullscreen", { app: target.app, on: true });
+    await new Promise((res) => setTimeout(res, 400)); // the window settles at its new size
+    await refreshAxList(true); // its elements moved
+  } else if (!r.ok) log("skydive.fullscreen", { app: target.app, on: true, error: r.error });
+}
+/** Out of full screen again: only the windows SkyLive put there (one the user had full screen stays). */
+async function restoreFullScreen(): Promise<void> {
+  for (const { pid, app: name } of fullScreened.drain()) {
+    const r = await executor.send({ op: "fullscreen", pid, on: false }, 5000).catch(() => null);
+    log("skydive.fullscreen", { app: name, on: false, ok: r?.ok ?? null });
+  }
+}
+
 /**
  * Read the accessibility list of the app in use. `fresh`: a typed request needs the list as it is now, so wait
  * for a refresh already running and read again (skipping it once used a list taken while Finder had no window).
@@ -566,7 +591,8 @@ async function zoomForReading(): Promise<boolean> {
 /** The user started speaking: open the realtime session now, so the connection is ready when they stop. */
 function prepareAct(): void {
   // The first words of an utterance: the window's text goes in now, well before GPT-Live answers (~0.2 s to read).
-  if (Date.now() - lastWordAt > NEW_UTTERANCE_GAP_MS) void feedScreenText("voice");
+  // First the app full screen (it takes ~1 s, while the user is still talking), then its text read at that size.
+  if (Date.now() - lastWordAt > NEW_UTTERANCE_GAP_MS) void ensureFullScreen().then(() => feedScreenText("voice"));
   lastWordAt = Date.now();
   if (!skydive.state.active) return;
   // Unused for 30 s (the words went elsewhere): drop it and let the list refresh again.
@@ -1668,6 +1694,7 @@ async function stopSkydive(source = "unknown"): Promise<void> {
     await skydive.stop();
     await closeExecutorApps().catch((e) => log("skydive.cleanup.error", String(e)));
     await restoreToolbars();
+    await restoreFullScreen().catch((e) => log("skydive.fullscreen.error", String(e)));
     log("skydive.stopped", { ms: Date.now() - t0 });
   })().finally(() => { stopRequested = false; });
   const pending: Promise<void> = tidy.finally(() => { if (stopping === pending) stopping = null; });
@@ -2206,7 +2233,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveStrongModel", "saveConversations", "skydiveDoneCheck", "skydiveRouter", "skydiveDeciderModel", "skydiveDeciderBaseUrl", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveFullScreen", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveStrongModel", "saveConversations", "skydiveDoneCheck", "skydiveRouter", "skydiveDeciderModel", "skydiveDeciderBaseUrl", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];
@@ -2374,6 +2401,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.submitText, async (e, text: string) => {
     if (!fromWin(e)) return;
+    await ensureFullScreen();
     await feedScreenText("typed");
     await bridge.submitText(String(text ?? ""));
   });

@@ -152,8 +152,13 @@ try {
     }
     const zoom = logSince(mark, "screen.zoom").map((z) => `${z.app} ${z.presses} ${z.ok}`);
     console.log(JSON.stringify({ trial, screenText: fed.map((f) => ({ why: f.why, app: f.app, texts: f.texts, skip: f.skip, ms: f.ms })), zoom, errors }));
+    const fullScreen = logSince(mark, "skydive.fullscreen").map((f) => `${f.app} ${f.on ? "on" : "off"}${f.error ? ` (${f.error})` : ""}`);
     await ev("window.azureLive.skydive('stop')").catch(() => undefined);
-    await sleep(2500);
+    await sleep(3500);
+    // SkyLive put Safari full screen for the questions; stopped, it must be out of full screen again.
+    const stillFull = osa('tell application "System Events" to get value of attribute "AXFullScreen" of front window of process "Safari"');
+    results.push({ trial, kind: "restore", ok: stillFull === "false" });
+    console.log(JSON.stringify({ trial, fullScreen, afterStopStillFullScreen: stillFull }));
   }
 } finally {
   if (before) await ev(`window.azureLive.saveSettings(${JSON.stringify({ skydiveActMode: before.skydiveActMode ?? "background", skydiveRoute: before.skydiveRoute, skydiveDirectClick: before.skydiveDirectClick })})`).catch(() => undefined);
@@ -165,6 +170,8 @@ try {
   rmSync(WORK, { recursive: true, force: true });
   const v = results.filter((r) => r.kind === "voice"), t = results.filter((r) => r.kind === "typed");
   const wrong = (xs) => xs.filter((r) => r.wrongToo).length;
+  const back = results.filter((r) => r.kind === "restore");
+  console.log(`window out of full screen after SkyLive stopped: ${back.filter((r) => r.ok).length}/${back.length}`);
   console.log(`${OFF ? "rules OFF" : "rules ON"}${IMAGE ? " (image)" : ""}: spoken ${v.filter((r) => r.ok).length}/${v.length} (a wrong amount heard too: ${wrong(v)}), typed ${t.filter((r) => r.ok).length}/${t.length} (wrong too: ${wrong(t)})`);
 }
 process.exit(0);

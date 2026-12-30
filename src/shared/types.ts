@@ -34,6 +34,9 @@ export interface Settings {
   skydiveMouseTakeover: boolean;
   /** Skydive fast channel: GPT-Live says where to click and the app clicks (needs Accessibility). */
   skydiveDirectClick: boolean;
+  /** SkyLive works in the app full screen (on by default): the app it works in goes full screen when a request comes,
+   *  the capsule floats above it, and the window is put back when SkyLive stops (docs/SPIKE-screen-reading.md). */
+  skydiveFullScreen: boolean;
   /** Global shortcut that starts and stops Skydive (Control+Space as in Codex; it is also macOS's input-source switch). */
   skydiveShortcut: string;
   /** Skydive routing: auto (code decides, docs/MODEL-CHOICE.md §5), always GPT-Live pointing, or always Codex. */

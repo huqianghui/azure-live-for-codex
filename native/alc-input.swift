@@ -353,6 +353,27 @@ func fitWindow(_ w: AXUIElement) -> [String: Any]? {
 
 extension CGRect { var area: CGFloat { isNull ? 0 : width * height } }
 
+/// fullscreen: the front window of app `pid` into (on) or out of macOS full screen, waiting for the animation (≤ 2.5 s).
+/// SkyLive works in the app full screen by default (owner, 2026-12-30): what the person sees and what GPT-Live sees
+/// are the same picture, with nothing else beside it, and the capsule floats above. `was` is the state before.
+func setFullScreen(_ pid: pid_t, _ on: Bool) -> [String: Any] {
+  let root = AXUIElementCreateApplication(pid)
+  guard let wv = attr(root, "AXFocusedWindow") ?? (attr(root, "AXWindows") as? [AXUIElement])?.first.map({ $0 as CFTypeRef }) else { return ["ok": false, "error": "no window"] }
+  let w = wv as! AXUIElement
+  let was = (attr(w, "AXFullScreen") as? Bool) == true
+  if was == on { return ["ok": true, "was": was, "now": was] }
+  if (attr(w, "AXMinimized") as? Bool) == true { return ["ok": false, "error": "minimised", "was": was] }
+  guard settable(w, "AXFullScreen") else { return ["ok": false, "error": "no full screen for this window", "was": was] }
+  AXUIElementSetAttributeValue(w, "AXFullScreen" as CFString, (on ? kCFBooleanTrue : kCFBooleanFalse) as CFTypeRef)
+  let until = Date().addingTimeInterval(2.5)
+  while Date() < until {
+    if ((attr(w, "AXFullScreen") as? Bool) == true) == on { break }
+    Thread.sleep(forTimeInterval: 0.1)
+  }
+  let now = (attr(w, "AXFullScreen") as? Bool) == true
+  return ["ok": now == on, "was": was, "now": now]
+}
+
 /// winframe: the front window of app `pid` set to `to` (accessibility points), or with `to` nil to the visible area
 /// of the display that holds most of it (no full-screen Space, the menu bar and Dock left free). Before content is
 /// zoomed to be read, so the zoomed content still fits (zoomed in a smaller window, an invoice's prices and total
@@ -1438,6 +1459,8 @@ func handle(_ op: String, _ cmd: [String: Any]) {
     var r = axAct((cmd["steps"] as? [[String: Any]]) ?? [], activate: (cmd["activate"] as? Bool) ?? true, pid: pid_t((cmd["pid"] as? Int) ?? 0), verify: (cmd["verify"] as? Bool) ?? true)
     if let m = lastMove { r["moved"] = m }
     reply(r)
+  case "fullscreen":  // {pid, on}: the front window into / out of full screen; {was, now}
+    reply(setFullScreen(pid_t((cmd["pid"] as? Int) ?? 0), (cmd["on"] as? Bool) ?? true))
   case "winframe":  // {pid, to?:[x,y,w,h]}: the front window set to `to`, or to its display's visible area; {from, to}
     let t = (cmd["to"] as? [Int]).flatMap { $0.count == 4 ? CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) : nil }
     reply(DispatchQueue.main.sync { setWindowFrame(pid_t((cmd["pid"] as? Int) ?? 0), t) })
