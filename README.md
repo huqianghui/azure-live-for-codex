@@ -12,7 +12,12 @@ A macOS desktop app that runs on **your own Azure deployments**: GPT-Live listen
 
 ![SkyLive filling in a sheet in Excel: the capsule shows what it is doing, the conversation records the result, time and cost](docs/images/skylive-excel.png)
 
+<details open>
+<summary>
+
 ## Two functions, one switch
+
+</summary>
 
 The app does two things, and the **SkyLive** switch is the line between them: whether this app itself operates your other apps.
 
@@ -36,7 +41,14 @@ So the line is not voice or screen: both functions talk, look and listen. It is 
 
 **Conversations stay on this Mac.** When a call ends, its conversation (what you said, what GPT-Live said, the tasks handed off and their results) is saved in the app's data folder and listed under **Conversations** in the sidebar; open one to read it, or delete it. Settings → Data and privacy → Keep conversations turns it off (on by default); nothing is uploaded. The Codex threads below it open read only too, and "Continue in this thread" picks one up.
 
+</details>
+
+<details>
+<summary>
+
 ## Four ways to use it
+
+</summary>
 
 **To have it work in your apps, turn on SkyLive**: click **SkyLive** at the bottom left, or press your shortcut. It connects GPT-Live, shares the whole desktop, and shows a capsule at the top of the screen with what it is doing; press again to turn it off. Then give it a task in any of the ways below.
 
@@ -91,7 +103,14 @@ It only acts after you click "Run" or say / type "confirm"; say "cancel" or give
 
 > Screenshots and recordings come from real runs (real Azure, test data), with demo mode `--alc-demo` hiding resource names, conversations and the project list. The screenshots are made by `scripts/readme-screenshots.mjs` (English UI, shared by both READMEs), the recordings by `scripts/readme-demos.mjs`.
 
+</details>
+
+<details>
+<summary>
+
 ## Where SkyLive can work
+
+</summary>
 
 | App | Examples |
 |---|---|
@@ -110,7 +129,14 @@ The app speaks Chinese or English (Settings → General → App language; "Syste
 
 Act modes (Settings → SkyLive): **Background** (default; doesn't switch the front app or move your mouse) or **Foreground**.
 
+</details>
+
+<details>
+<summary>
+
 ## Architecture
+
+</summary>
 
 ![Azure Live for Codex at a glance: the app on your Mac, the models on Azure and TypeSafe, and Codex](docs/images/architecture.en.svg)
 
@@ -212,7 +238,14 @@ Why not AppleScript or Codex's Computer Use: UI scripting takes seconds to read 
 
 More on routes and the timing of a voice task: [architecture and routing](docs/ARCHITECTURE.md) (Chinese).
 
+</details>
+
+<details>
+<summary>
+
 ## Test results
+
+</summary>
 
 On a suite of 100 everyday macOS tasks (96 scored, see below) (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.15.0**, each case counted by its latest result:
 
@@ -230,7 +263,14 @@ safari-002 (a follow-up while the first page is opening) passes for the first ti
 
 Round-by-round records and the reason for each case: [test results](docs/TEST-RESULTS.md).
 
+</details>
+
+<details>
+<summary>
+
 ## Install
+
+</summary>
 
 1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy on the same Azure resource: `gpt-live-1.2`; `gpt-6.1-terra` for simple operations and `gpt-6.3-astra` for harder ones (Settings → SkyLive, both can be changed); `gpt-realtime-2.1` for what is done in one go. Optional: export `TYPESAFE_API_KEY` for the decision model that routes requests and checks they are done (Settings → SkyLive → Look and act, and the done check, where the model, its address and a connection test are). Codex's file access is read-only by default (Settings → Codex → File access); Full access lets Codex run commands and change files without approvals.
 2. **Build**:
@@ -243,7 +283,14 @@ Round-by-round records and the reason for each case: [test results](docs/TEST-RE
 3. **Permissions**: on first use, allow Microphone, Camera, Screen & System Audio Recording, and Accessibility; the first time it works in Calendar / Notes / Mail / Finder, allow Automation.
 4. **Start**: pick a working folder under Projects on the left and start a call at the bottom right; toggle SkyLive with a shortcut (`Control+Option+Command+Space` is a good choice, clear of the input-source switch on `Control+Space`).
 
+</details>
+
+<details>
+<summary>
+
 ## Development
+
+</summary>
 
 ```bash
 npm run check                              # typecheck + unit tests
@@ -256,7 +303,14 @@ node scripts/macos-suite/run.mjs setup|run|teardown --in-my-account   # the whol
 
 Tests touch only their own data: new files are moved to `~/E2E/quarantine` (never deleted); at the end, the apps the tests opened are closed, changed settings are restored, and the Codex threads the tests created are deleted.
 
+</details>
+
+<details>
+<summary>
+
 ## Known limitations
+
+</summary>
 
 - Tasks handed to Codex are slow: about 5–14 s per step, often 1–3 minutes per task.
 - With Stage Manager, windows of background apps are only thumbnails and can't be captured; then it relies only on UI elements and on-screen text.
@@ -267,7 +321,14 @@ Tests touch only their own data: new files are moved to `~/E2E/quarantine` (neve
 - gpt-6.3-astra costs about 8 times terra per token: a harder request is about $0.13–0.17 on astra, a simple one $0.01–0.04 on terra.
 - Most of the cost is GPT-Live: billed by duration while the call is open, about $0.07 per minute with video, far more than terra — muting does not stop it. A call quiet for 3 minutes (nothing said, nothing running) hangs up by itself, with a notification; the shortcut or Start connects again.
 
+</details>
+
+<details>
+<summary>
+
 ## Documentation
+
+</summary>
 
 | Document | Contents |
 |---|---|
@@ -279,3 +340,5 @@ Tests touch only their own data: new files are moved to `~/E2E/quarantine` (neve
 | [`CHANGELOG.md`](CHANGELOG.md) | Release notes |
 
 The experiment is written up as an article (Chinese): [Computer Use 与 Browser Use 系列 11：自己做一个 Skydive](https://huqianghui.github.io/mindforge/wiki/#/doc/Notes%2FAI%2Fcomputer-use%2FComputer-Use%E4%B8%8EBrowser-Use%E7%B3%BB%E5%88%9711%EF%BC%9A%E8%87%AA%E5%B7%B1%E5%81%9A%E4%B8%80%E4%B8%AASkydive.md).
+
+</details>

@@ -12,7 +12,12 @@
 
 ![SkyLive 在 Excel 里填表：胶囊显示正在做什么，对话里记下结果、耗时和费用](docs/images/skylive-excel.png)
 
+<details open>
+<summary>
+
 ## 两大功能，一个开关
+
+</summary>
 
 这个应用做两件事，分水岭是 **SkyLive** 开关：这个应用自己动不动手去操作你的其他应用。
 
@@ -36,7 +41,14 @@
 
 **对话保存在本机。** 每次通话结束，这一通的对话（你说的、GPT-Live 说的、交给后台的任务和结果）会存在 app 自己的数据目录里，列在侧边栏的**对话**下面，点开可以查看，也可以删除。设置 → 数据与隐私 → 保存对话记录 可以关掉（默认打开），不会上传。下面的 Codex 线程也能点开只读查看，点"在这个线程里继续"就接着用它。
 
+</details>
+
+<details>
+<summary>
+
 ## 四种用法
+
+</summary>
 
 **要它在应用里动手，先打开 SkyLive**：点左下角的 **SkyLive**，或按你设的快捷键。它会接通 GPT-Live、共享整个桌面，屏幕顶部出现一个胶囊，显示它正在做什么；再按一次就关掉。之后用下面任意一种方式交代任务。
 
@@ -91,7 +103,14 @@
 
 > 截图和录屏都来自真实运行（真实 Azure，测试数据），用演示模式 `--alc-demo` 隐去了资源名、对话列表和项目列表。截图由 `scripts/readme-screenshots.mjs` 生成（英文界面，中英文 README 共用一套），录屏脚本是 `scripts/readme-demos.mjs`。
 
+</details>
+
+<details>
+<summary>
+
 ## SkyLive 能在哪里做事
+
+</summary>
 
 | 应用 | 例子 |
 |---|---|
@@ -110,7 +129,14 @@
 
 操作方式（设置 → SkyLive）：**后台**（默认，不切换前台、不动你的鼠标）或**前台**。
 
+</details>
+
+<details>
+<summary>
+
 ## 架构
+
+</summary>
 
 ![Azure Live for Codex 总览：你 Mac 上的应用、Azure 和 TypeSafe 上的模型，以及 Codex](docs/images/architecture.svg)
 
@@ -212,7 +238,14 @@
 
 路线和一个语音任务的完整时序：[架构与路由](docs/ARCHITECTURE.md)。
 
+</details>
+
+<details>
+<summary>
+
 ## 实测
+
+</summary>
 
 在一套 100 题的 macOS 日常任务测试集上（计分 96 题，见下）（邮件、浏览器、访达、备忘录、系统设置、日历、代码编辑器，每题有起始状态和由脚本判定的通过条件），在真实账户里跑。当前版本 **0.2.15.0**，每题取最新一次的结果：
 
@@ -230,7 +263,14 @@ safari-002（第一页还在打开时接着说下一句）第一次通过。find
 
 逐轮记录和每题原因见 [测试记录](docs/TEST-RESULTS.md)。
 
+</details>
+
+<details>
+<summary>
+
 ## 安装
+
+</summary>
 
 1. **准备**：macOS 14 或更新；装好 Codex CLI 并配置 Azure provider；登录 shell 里 export 它的密钥变量（如 `AZURE_OPENAI_API_KEY`）。在同一个 Azure 资源上部署：`gpt-live-1.2`；做简单操作的 `gpt-6.1-terra` 和做难一点操作的 `gpt-6.3-astra`（设置 → SkyLive 里都能换）；做“一次做完”的 `gpt-realtime-2.1`。可选：export `TYPESAFE_API_KEY`，给路由和完成检查用决策模型（设置 → SkyLive → 边看边做与完成检查，可以改模型、接口地址，并测试连接）。Codex 的文件权限默认只读（设置 → Codex → 文件权限）；选“完全访问”后，Codex 跑命令、改文件都不再审批。
 2. **构建**：
@@ -243,7 +283,14 @@ safari-002（第一页还在打开时接着说下一句）第一次通过。find
 3. **授权**：第一次使用时允许麦克风、摄像头、屏幕与系统录音、辅助功能；第一次操作日历 / 备忘录 / 邮件 / 访达时允许“自动化”。
 4. **开始**：左侧“项目”里选工作目录，右下角开始通话；SkyLive 用快捷键开关（建议设成 `Control+Option+Command+Space`，避开切换输入法的 `Control+Space`）。
 
+</details>
+
+<details>
+<summary>
+
 ## 开发
+
+</summary>
 
 ```bash
 npm run check                              # 类型检查 + 单元测试
@@ -256,7 +303,14 @@ node scripts/macos-suite/run.mjs setup|run|teardown --in-my-account   # 完整�
 
 测试只动测试自己的数据：新建的文件移到 `~/E2E/quarantine`（不删除），结束时关掉测试打开的应用、恢复改过的设置，并删除测试新建的 Codex 线程。
 
+</details>
+
+<details>
+<summary>
+
 ## 已知限制
+
+</summary>
 
 - 交给 Codex 的任务慢：每步约 5–14 秒，整题常要 1–3 分钟。
 - 台前调度下，后台应用的窗口只是缩略图，截不到画面；这时只靠界面元素和屏幕上的文字。
@@ -267,7 +321,14 @@ node scripts/macos-suite/run.mjs setup|run|teardown --in-my-account   # 完整�
 - gpt-6.3-astra 每个 token 的价格约是 terra 的 8 倍：难一点的请求在 astra 上约 $0.13–0.17，简单的在 terra 上约 $0.01–0.04。
 - 费用大头是 GPT-Live：通话开着就按时长计费，带视频约每分钟 $0.07，远高于 terra；静音也照样计费。连续 3 分钟没说话、也没有任务在跑，会自动挂断并弹通知；按快捷键或点开始就能重新连接。
 
+</details>
+
+<details>
+<summary>
+
 ## 文档
+
+</summary>
 
 | 文档 | 内容 |
 |---|---|
@@ -279,3 +340,5 @@ node scripts/macos-suite/run.mjs setup|run|teardown --in-my-account   # 完整�
 | [`CHANGELOG.md`](CHANGELOG.md) | 版本记录 |
 
 实验过程写成了文章：[Computer Use 与 Browser Use 系列 11：自己做一个 Skydive](https://huqianghui.github.io/mindforge/wiki/#/doc/Notes%2FAI%2Fcomputer-use%2FComputer-Use%E4%B8%8EBrowser-Use%E7%B3%BB%E5%88%9711%EF%BC%9A%E8%87%AA%E5%B7%B1%E5%81%9A%E4%B8%80%E4%B8%AASkydive.md)。
+
+</details>
