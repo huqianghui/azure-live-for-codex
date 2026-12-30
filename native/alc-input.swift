@@ -353,6 +353,35 @@ func fitWindow(_ w: AXUIElement) -> [String: Any]? {
 
 extension CGRect { var area: CGFloat { isNull ? 0 : width * height } }
 
+/// winframe: the front window of app `pid` set to `to` (accessibility points), or with `to` nil to the visible area
+/// of the display that holds most of it (no full-screen Space, the menu bar and Dock left free). Before content is
+/// zoomed to be read, so the zoomed content still fits (zoomed in a smaller window, an invoice's prices and total
+/// were pushed out of view, 2026-12-30); `from` is what it was, to put it back. Full-screen and minimised windows
+/// are left alone.
+func setWindowFrame(_ pid: pid_t, _ to: CGRect?) -> [String: Any] {
+  let root = AXUIElementCreateApplication(pid)
+  guard let wv = attr(root, "AXFocusedWindow") ?? (attr(root, "AXWindows") as? [AXUIElement])?.first.map({ $0 as CFTypeRef }) else { return ["ok": false, "error": "no window"] }
+  let w = wv as! AXUIElement
+  if (attr(w, "AXFullScreen") as? Bool) == true || (attr(w, "AXMinimized") as? Bool) == true { return ["ok": false, "error": "full screen or minimised"] }
+  guard settable(w, "AXPosition"), settable(w, "AXSize") else { return ["ok": false, "error": "not resizable"] }
+  let f = frame(w)
+  var target = to ?? .null
+  if to == nil {
+    guard let primary = NSScreen.screens.first else { return ["ok": false, "error": "no display"] }
+    let h = primary.frame.height
+    let areas = NSScreen.screens.map { s in CGRect(x: s.visibleFrame.minX, y: h - s.visibleFrame.maxY, width: s.visibleFrame.width, height: s.visibleFrame.height) }
+    let full = NSScreen.screens.map { s in CGRect(x: s.frame.minX, y: h - s.frame.maxY, width: s.frame.width, height: s.frame.height) }
+    guard let i = full.indices.max(by: { full[$0].intersection(f).area < full[$1].intersection(f).area }) else { return ["ok": false, "error": "no display"] }
+    target = areas[i]
+  }
+  var o = target.origin, z = target.size
+  if let v = AXValueCreate(.cgPoint, &o) { AXUIElementSetAttributeValue(w, "AXPosition" as CFString, v) }
+  if let v = AXValueCreate(.cgSize, &z) { AXUIElementSetAttributeValue(w, "AXSize" as CFString, v) }
+  if let v = AXValueCreate(.cgPoint, &o) { AXUIElementSetAttributeValue(w, "AXPosition" as CFString, v) }
+  let r: (CGRect) -> [Int] = { [Int($0.minX), Int($0.minY), Int($0.width), Int($0.height)] }
+  return ["ok": true, "from": r(f), "to": r(frame(w))]
+}
+
 /// The window the list was read from: a key that presses what has focus checks it is still the one in front.
 var cacheWindow: (title: String, subrole: String) = ("", "")
 
@@ -1409,6 +1438,9 @@ func handle(_ op: String, _ cmd: [String: Any]) {
     var r = axAct((cmd["steps"] as? [[String: Any]]) ?? [], activate: (cmd["activate"] as? Bool) ?? true, pid: pid_t((cmd["pid"] as? Int) ?? 0), verify: (cmd["verify"] as? Bool) ?? true)
     if let m = lastMove { r["moved"] = m }
     reply(r)
+  case "winframe":  // {pid, to?:[x,y,w,h]}: the front window set to `to`, or to its display's visible area; {from, to}
+    let t = (cmd["to"] as? [Int]).flatMap { $0.count == 4 ? CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) : nil }
+    reply(DispatchQueue.main.sync { setWindowFrame(pid_t((cmd["pid"] as? Int) ?? 0), t) })
   case "frontmost":  // read-only, for tests: which app has the focus now
     var p: pid_t = 0
     if let fa = attr(AXUIElementCreateSystemWide(), "AXFocusedApplication") { AXUIElementGetPid(fa as! AXUIElement, &p) }

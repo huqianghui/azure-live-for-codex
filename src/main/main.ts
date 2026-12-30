@@ -508,7 +508,8 @@ async function feedScreenText(why: "voice" | "typed"): Promise<void> {
 // ---- rule 2: a window without text of its own (an image, a scanned PDF): its content zoomed in to read it --------
 let lastScreenRead: { app: string; pid: number; textless: boolean; at: number } | null = null;
 /** due: the zoom-out time has come but the app was not in front; it is done when the app is in front again. */
-let zoomed: { pid: number; app: string; presses: number; timer: NodeJS.Timeout | null; due: boolean } | null = null;
+/** frameFrom: the window's place and size before it was made to fill its display, to put it back. */
+let zoomed: { pid: number; app: string; presses: number; timer: NodeJS.Timeout | null; due: boolean; frameFrom: number[] | null } | null = null;
 /** ⌘+ / ⌘- for the app `pid` only, and only while it is the app in front. The keys go to that process alone
  *  (activate false): with activate true they went to whatever was in front — SkyLive's own window zoomed to 197 %,
  *  2026-12-30 — and acting on a window that is not in front brings it forward over what the user is doing. */
@@ -527,7 +528,9 @@ async function unzoom(): Promise<void> {
   const r = await zoomKeys(z.pid, "-", z.presses);
   if (r === "not-front") { z.due = true; log("screen.zoom", { app: z.app, presses: -z.presses, result: "waits until it is in front" }); return; }
   if (zoomed === z) zoomed = null;
-  log("screen.zoom", { app: z.app, presses: -z.presses, result: r });
+  // The window back where and as large as it was.
+  const back = z.frameFrom ? await executor.send({ op: "winframe", pid: z.pid, to: z.frameFrom }, 4000).catch(() => null) : null;
+  log("screen.zoom", { app: z.app, presses: -z.presses, result: r, frameBack: back?.ok ?? null });
 }
 /** A question GPT-Live answers from the picture, about a window with no text of its own, in an app whose ⌘+ steps are
  *  known: its content is zoomed to about 2× (from 21 pt and below misread to 24 pt and above read, SPIKE-screen-reading
@@ -539,10 +542,20 @@ async function zoomForReading(): Promise<boolean> {
   if (!presses || !read.pid) return false;
   if (zoomed && zoomed.pid === read.pid) { if (zoomed.timer) clearTimeout(zoomed.timer); zoomed.due = false; zoomed.timer = setTimeout(() => void unzoom(), ZOOM_HOLD_MS); return true; }
   if (zoomed) return false; // another app is still zoomed (waiting to be zoomed back): one at a time
+  // First the window fills its display (no full-screen Space), so the zoomed content still fits in it: zoomed in a
+  // smaller window, an invoice's prices and total went out of view and GPT-Live said it could not see them.
+  const front = await executor.send({ op: "axlist", skipPid: process.pid }, 4000).catch(() => null);
+  if (!front?.ok || Number(front.pid) !== read.pid) return false;
+  const fill = await executor.send({ op: "winframe", pid: read.pid }, 4000).catch(() => null);
+  const frameFrom = fill?.ok && Array.isArray(fill.from) ? (fill.from as number[]) : null;
+  if (frameFrom) await new Promise((res) => setTimeout(res, 300));
   const r = await zoomKeys(read.pid, "=", presses);
-  log("screen.zoom", { app: read.app, presses, result: r });
-  if (r !== "ok") return false;
-  zoomed = { pid: read.pid, app: read.app, presses, due: false, timer: setTimeout(() => void unzoom(), ZOOM_HOLD_MS) };
+  log("screen.zoom", { app: read.app, presses, result: r, filled: Boolean(frameFrom) });
+  if (r !== "ok") {
+    if (frameFrom) await executor.send({ op: "winframe", pid: read.pid, to: frameFrom }, 4000).catch(() => null);
+    return false;
+  }
+  zoomed = { pid: read.pid, app: read.app, presses, due: false, frameFrom, timer: setTimeout(() => void unzoom(), ZOOM_HOLD_MS) };
   await new Promise((res) => setTimeout(res, 700)); // the next video frames show it
   return true;
 }
