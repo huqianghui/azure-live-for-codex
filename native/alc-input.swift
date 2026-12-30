@@ -440,9 +440,12 @@ func windowShot(_ pid: pid_t, maxW: Int) -> [String: Any] {
 
 /// The window's static text (labels, values of read-only fields), for the planner's "Text on screen": what a
 /// question is answered from when there is no usable screenshot (Stage Manager thumbnails).
+/// Only what is inside the window's frame (a long page's text scrolled away is not on screen), and a repeated text
+/// is kept unless it is at the same place (an invoice's "$200" price and "$200" amount are two cells, 2026-12-30).
 func screenTexts(_ win: AXUIElement, max: Int = 60) -> [[String: Any]] {
   var out: [[String: Any]] = [], visited = 0, seen = Set<String>()
   let until = Date().addingTimeInterval(1.0)
+  let wf = frame(win)
   func walk(_ e: AXUIElement, _ d: Int) {
     visited += 1
     if d > 30 || visited > 1500 || out.count >= max { return }
@@ -451,7 +454,9 @@ func screenTexts(_ win: AXUIElement, max: Int = 60) -> [[String: Any]] {
     if role == "AXStaticText" || role == "AXHeading" {
       let t = str(e, "AXValue").isEmpty ? str(e, "AXTitle") : str(e, "AXValue")
       let f = frame(e)
-      if !t.isEmpty && t.count <= 300 && !seen.contains(t) && f.width > 0 { seen.insert(t); out.append(["text": t, "x": Int(f.minX), "y": Int(f.minY)]) }
+      let key = "\(t)@\(Int(f.minX)),\(Int(f.minY))"
+      let visible = wf.width <= 0 || f.intersects(wf)
+      if !t.isEmpty && t.count <= 300 && !seen.contains(key) && f.width > 0 && visible { seen.insert(key); out.append(["text": t, "x": Int(f.minX), "y": Int(f.minY)]) }
     }
     for c in kids(e) { walk(c, d + 1) }
   }

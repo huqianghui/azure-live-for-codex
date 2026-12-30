@@ -35,6 +35,7 @@ import { asksForConfirmation, assessRisk, computerUseAutoAccept, CONFIRMED_NOTE,
 import { parseInstant, type Instant, type LastScroll } from "./skydive/instant";
 import { guideMarks, guidePoint } from "./skydive/guide";
 import { skillFor } from "./skydive/appSkills";
+import { isTextless, NEW_UTTERANCE_GAP_MS, SCREEN_TEXT_LABEL, SCREEN_TEXT_RULE, ScreenTextFeed, screenTextPayload, ZOOM_HOLD_MS, ZOOM_PRESSES, ZOOM_RECHECK_RULE } from "./skydive/screenText";
 import { fitInside, initialBounds, minSizeFor, sameRect } from "../shared/fit";
 import { formatNotes, notesFor, notesLine, parseNotes } from "../shared/notes";
 import { maskFractions, PASSWORD_APP_BUNDLES, PASSWORD_PROCESS_NAMES, sameMasks, type MaskRect } from "../shared/masks";
@@ -432,6 +433,8 @@ async function refreshAxList(fresh = false, texts = false): Promise<void> {
       // sees, go to it — what the person watches, what GPT-Live sees and where SkyLive acts are one (2026-12-29).
       if (r.ok && skydive.state.active && Array.isArray(r.frame) && r.frame.length === 4) followWindow(r.frame as number[]);
       if (r.ok && (fresh || !axBusy)) axList = { app: String(r.app), pid: Number(r.pid), window: String(r.window ?? ""), document: r.document ? String(r.document) : undefined, focusedEditable: Boolean(r.focusedEditable), focusedSecure: Boolean(r.focusedSecure), elements: Array.isArray(r.elements) ? r.elements : [] };
+      // A zoom-out that waited for its app to be in front again (rule 2).
+      if (r.ok && zoomed?.due && Number(r.pid) === zoomed.pid) setTimeout(() => void unzoom(), 0);
     } finally {
       axInFlight = false;
       axRefreshing = null;
@@ -447,6 +450,8 @@ function startAxWatch(): void {
 }
 
 function stopAxWatch(): void {
+  void unzoom();
+  lastScreenRead = null;
   answered = [];
   bgTarget = null;
   lastScroll = null;
@@ -475,8 +480,77 @@ function newActSession(list: AxList, rt: Route): ActSession {
   return new ActSession(nodeWs(realtimeUrl(codexCfg!.baseUrl!, state.settings.skydiveRealtimeModel), apiKey!), { ...list, notes, menus: menusByPid.get(list.pid) ?? [], skill: skillFor(list.app) }, realtimeTools(rt));
 }
 
+// ---- rule 1 (docs/SPIKE-screen-reading.md): the front window's text goes to GPT-Live before it answers ----------
+const screenFeed = new ScreenTextFeed();
+let screenFeedSession: string | null = null;
+/** The front window's own text into GPT-Live's context, when it changed: numbers, names and dates on the screen are
+ *  then read from it, not from the video (18 pt on a shared desktop was misread at every video size; with the text
+ *  24/24). Only while the whole desktop is shared (a shared window may not be the front app). Never from a password
+ *  app or field; the log has counts and times, not the text. */
+async function feedScreenText(why: "voice" | "typed"): Promise<void> {
+  const sid = bridge.currentSessionId;
+  if (!sid || state.live.status !== "connected" || bridge.shareState.kind !== "screen" || !executorTrusted) return;
+  // --alc-no-screen-text: the end-to-end comparison runs without it (scripts/e2e-screen-text.mjs --off).
+  if (app.commandLine.hasSwitch("alc-no-screen-text")) return;
+  if (sid !== screenFeedSession) { screenFeed.reset(); screenFeedSession = sid; }
+  const t0 = Date.now();
+  const r = await executor.send({ op: "axlist", skipPid: process.pid, texts: true }, 3000).catch(() => ({ ok: false }));
+  const read = r as Parameters<typeof screenTextPayload>[0];
+  const p = screenTextPayload(read);
+  const front = String((r as { app?: string }).app ?? "");
+  lastScreenRead = read.ok ? { app: front, pid: Number((r as { pid?: number }).pid ?? 0), textless: isTextless(read), at: Date.now() } : null;
+  if ("skip" in p) { log("screen.text", { why, app: front, skip: p.skip, ms: Date.now() - t0 }); return; }
+  if (!screenFeed.take(p.payload)) return;
+  bridge.instructWithData(SCREEN_TEXT_LABEL, p.payload, SCREEN_TEXT_RULE, false);
+  log("screen.text", { why, app: front, texts: ((r as { texts?: unknown[] }).texts ?? []).length, chars: p.payload.length, ms: Date.now() - t0 });
+}
+
+// ---- rule 2: a window without text of its own (an image, a scanned PDF): its content zoomed in to read it --------
+let lastScreenRead: { app: string; pid: number; textless: boolean; at: number } | null = null;
+/** due: the zoom-out time has come but the app was not in front; it is done when the app is in front again. */
+let zoomed: { pid: number; app: string; presses: number; timer: NodeJS.Timeout | null; due: boolean } | null = null;
+/** ⌘+ / ⌘- for the app `pid` only, and only while it is the app in front. The keys go to that process alone
+ *  (activate false): with activate true they went to whatever was in front — SkyLive's own window zoomed to 197 %,
+ *  2026-12-30 — and acting on a window that is not in front brings it forward over what the user is doing. */
+async function zoomKeys(pid: number, key: "=" | "-", presses: number): Promise<"ok" | "not-front" | "failed"> {
+  const front = await executor.send({ op: "axlist", skipPid: process.pid }, 4000).catch(() => null);
+  if (!front?.ok || Number(front.pid) !== pid) return "not-front";
+  const r = await executor.send({ op: "axact", pid, activate: false, verify: false, steps: Array.from({ length: presses }, () => ({ key, mods: ["cmd"] })) }, 8000).catch(() => ({ ok: false }));
+  return (r as { ok?: boolean }).ok ? "ok" : "failed";
+}
+/** Zoom back out: ⌘- as many times as ⌘+ was pressed — now if the app is in front, else when it is in front again. */
+async function unzoom(): Promise<void> {
+  const z = zoomed;
+  if (!z) return;
+  if (z.timer) clearTimeout(z.timer);
+  z.timer = null;
+  const r = await zoomKeys(z.pid, "-", z.presses);
+  if (r === "not-front") { z.due = true; log("screen.zoom", { app: z.app, presses: -z.presses, result: "waits until it is in front" }); return; }
+  if (zoomed === z) zoomed = null;
+  log("screen.zoom", { app: z.app, presses: -z.presses, result: r });
+}
+/** A question GPT-Live answers from the picture, about a window with no text of its own, in an app whose ⌘+ steps are
+ *  known: its content is zoomed to about 2× (from 21 pt and below misread to 24 pt and above read, SPIKE-screen-reading
+ *  result three) and back after ZOOM_HOLD_MS. True when it is zoomed now. */
+async function zoomForReading(): Promise<boolean> {
+  const read = lastScreenRead;
+  if (!read || !read.textless || Date.now() - read.at > 30000 || app.commandLine.hasSwitch("alc-no-screen-text")) return false;
+  const presses = ZOOM_PRESSES[read.app];
+  if (!presses || !read.pid) return false;
+  if (zoomed && zoomed.pid === read.pid) { if (zoomed.timer) clearTimeout(zoomed.timer); zoomed.due = false; zoomed.timer = setTimeout(() => void unzoom(), ZOOM_HOLD_MS); return true; }
+  if (zoomed) return false; // another app is still zoomed (waiting to be zoomed back): one at a time
+  const r = await zoomKeys(read.pid, "=", presses);
+  log("screen.zoom", { app: read.app, presses, result: r });
+  if (r !== "ok") return false;
+  zoomed = { pid: read.pid, app: read.app, presses, due: false, timer: setTimeout(() => void unzoom(), ZOOM_HOLD_MS) };
+  await new Promise((res) => setTimeout(res, 700)); // the next video frames show it
+  return true;
+}
+
 /** The user started speaking: open the realtime session now, so the connection is ready when they stop. */
 function prepareAct(): void {
+  // The first words of an utterance: the window's text goes in now, well before GPT-Live answers (~0.2 s to read).
+  if (Date.now() - lastWordAt > NEW_UTTERANCE_GAP_MS) void feedScreenText("voice");
   lastWordAt = Date.now();
   if (!skydive.state.active) return;
   // Unused for 30 s (the words went elsewhere): drop it and let the list refresh again.
@@ -1185,7 +1259,10 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
       if (pick.handler === "answer" && (input === "voice" || state.live.status === "connected")) {
         prepared?.session.close(); prepared = null; axBusy = false;
         // Spoken: GPT-Live heard it and answers by itself. Typed: GPT-Live never heard it, so it gets the words.
-        if (input === "voice") answered.push({ text, at: Date.now() });
+        // A window without text of its own is zoomed first (rule 2): typed, before GPT-Live has the question; spoken,
+        // it has already answered from the small picture, so it is asked to look again and correct itself.
+        const zoomedNow = await zoomForReading();
+        if (input === "voice") { answered.push({ text, at: Date.now() }); if (zoomedNow) bridge.instruct(ZOOM_RECHECK_RULE); }
         else bridge.instructWithData(TYPED_LABEL, text, "用户刚在输入框里打了一段字，内容在上一条补充信息里。把它当作用户的话：是问题就直接用语音回答；");
         skydive.acting(tr("Live 来回答", "Live answers"));
         return true;
@@ -1664,6 +1741,7 @@ function createCapsule(): void {
     type: "panel",
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
   });
+  lockZoom(capsule);
   capsule.setAlwaysOnTop(true, "screen-saver");
   capsule.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   // Keep our own controls out of the desktop video GPT-Live sees. --alc-record (README recordings, with --alc-demo)
@@ -2003,6 +2081,19 @@ async function discoverEnvironment(): Promise<void> {
 
 // ---- window ------------------------------------------------------------------------------------
 
+/** SkyLive's own windows never zoom: ⌘+ / ⌘- / ⌘0 do nothing in them, and every load is 100 %. A ⌘+ meant for the app
+ *  in front reached SkyLive once and Chromium kept it (197 % for the page both windows load, 2026-12-30): the main
+ *  window and the capsule came up too large, the capsule cut off. */
+function lockZoom(w: BrowserWindow): void {
+  const wc = w.webContents;
+  const reset = () => { wc.setZoomFactor(1); void wc.setVisualZoomLevelLimits(1, 1); };
+  wc.on("did-finish-load", reset);
+  wc.on("before-input-event", (e, i) => {
+    if (i.type === "keyDown" && (i.meta || i.control) && ["=", "+", "-", "_", "0"].includes(i.key)) e.preventDefault();
+  });
+  reset();
+}
+
 function nativeThemeBackground(): string {
   return nativeTheme.shouldUseDarkColors ? "#212121" : "#ffffff";
 }
@@ -2028,6 +2119,7 @@ function createWindow(): void {
       backgroundThrottling: false,
     },
   });
+  lockZoom(win);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) void shell.openExternal(url);
     return { action: "deny" };
@@ -2265,7 +2357,9 @@ function registerIpc(): void {
   });
 
   ipcMain.handle(IPC.submitText, async (e, text: string) => {
-    if (fromWin(e)) await bridge.submitText(String(text ?? ""));
+    if (!fromWin(e)) return;
+    await feedScreenText("typed");
+    await bridge.submitText(String(text ?? ""));
   });
 
   ipcMain.handle(IPC.respondApproval, (e, id: string | number, decision: ApprovalDecision) => {
