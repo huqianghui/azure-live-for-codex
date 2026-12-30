@@ -462,3 +462,13 @@ describe("mail.find (mail-012: reading an email by clicking around ran out of tu
     expect(s).not.toMatch(/\b(delete|move|send|set flagged|set read)\b/);
   });
 });
+
+describe("script actions in the log (R22: what is written never goes to the log)", async () => {
+  const { scriptForLog } = await import("../src/main/planner/loop");
+  it("a read keeps what it looked for; a write keeps only its name", () => {
+    expect(scriptForLog('script {"do":"mail.find","text":"Carol"}')).toBe("mail.find text=Carol");
+    expect(scriptForLog('script {"do":"mail.reply","subject":"Lunch","text":"Friday works"}')).toBe("mail.reply");
+    expect(scriptForLog('script {"do":"file.append","path":"~/notes.md","text":"secret line"}')).toBe("file.append");
+    expect(scriptForLog("script not json")).toBe("(unreadable)");
+  });
+});

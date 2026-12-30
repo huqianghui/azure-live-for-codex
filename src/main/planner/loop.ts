@@ -181,7 +181,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
         const out = await runCommand(p, list, table.byNumber, shot, d, { risky, quits, sleep });
         history.push(`${p.raw} → ${out.note}`);
         if (p.verb !== "done" && p.verb !== "say") ran++;
-        d.log("planner.line", { turn, verb: p.verb, ok: out.ok, note: out.note.slice(0, 80), ...(p.verb === "script" ? { action: p.raw.slice(0, 160) } : {}) });
+        d.log("planner.line", { turn, verb: p.verb, ok: out.ok, note: out.note.slice(0, 80), ...(p.verb === "script" ? { action: scriptForLog(p.raw) } : {}) });
         if (out.final) {
           // done right after acting in the same turn: look at the result first (freefall's step check).
           // A script's own result is the evidence ("ok: made"); only UI steps are checked on the next screenshot.
@@ -235,6 +235,20 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
     }
   }
   return atLimit(tr("步数到了上限，还没做完", "Reached the step limit before it was done"), MAX_TURNS);
+}
+
+/** A script action for the log: its name and what a read looked for (the words a search used), never the text it
+ *  writes — a reply's body or a line added to a file stays out of the log, as typed text does (R22). */
+export function scriptForLog(raw: string): string {
+  const m = /\{[\s\S]*\}/.exec(raw);
+  try {
+    const a = JSON.parse(m ? m[0] : raw) as Record<string, unknown>;
+    const name = String(a.do ?? "?");
+    const looked = READ_ONLY_ACTIONS.has(name) ? ["text", "path", "subject", "title", "name"].filter((k) => typeof a[k] === "string").map((k) => `${k}=${String(a[k]).slice(0, 60)}`) : [];
+    return [name, ...looked].join(" ");
+  } catch {
+    return "(unreadable)";
+  }
 }
 
 type Outcome = { ok: boolean; note: string; acted?: boolean; changesScreen?: boolean; stop?: boolean; final?: { status: PlannerResult["status"]; text: string } };

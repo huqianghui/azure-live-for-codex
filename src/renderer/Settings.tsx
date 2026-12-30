@@ -143,7 +143,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           </Row>
         </Section>
         <Section title={tr("诊断", "Diagnostics")}>
-          <Row title={tr("日志", "Log")} desc={tr("~/Library/Logs/Azure Live for Codex/main.log；不含密钥，也不记录输入的文字", "~/Library/Logs/Azure Live for Codex/main.log; no keys, and typed text is never logged")} />
+          <Row title={tr("日志", "Log")} desc={tr("~/Library/Logs/Azure Live for Codex/main.log：排查问题用，记下每一步做了什么、用了多久；里面会有你的请求文字（说的和打的），不含密钥。和“对话记录”是分开的两份", "~/Library/Logs/Azure Live for Codex/main.log: for tracing problems, what each step did and how long it took; it has the text of your requests (spoken and typed), no keys. Separate from the kept conversations")} />
         </Section>
       </>
     ),
@@ -361,7 +361,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           <Row title={tr("涂黑密码管理器", "Black out password managers")} desc={tr("共享整个桌面时，把 1Password、Bitwarden、KeePassXC、钥匙串访问、“密码”等窗口和系统的密码对话框涂黑，不发给 Live 和 Codex", "When sharing the whole desktop, windows of 1Password, Bitwarden, KeePassXC, Keychain Access, Passwords and the system's password dialogs are blacked out and never sent to Live or Codex")}>
             <Switch label={tr("涂黑密码管理器", "Black out password managers")} checked={st.maskPasswordApps ?? true} onChange={(v) => save({ maskPasswordApps: v })} />
           </Row>
-          <Row title={tr("日志", "Log")} desc={tr("不记录输入的文字，只记长度；不含密钥", "Typed text is never logged, only its length; no keys")} />
+          <Row title={tr("日志", "Log")} desc={tr("本机的排查日志会记下请求文字（路由、执行的每个动作），不含密钥；对话记录另外存放，上面可以关掉", "The log on this Mac has the text of requests (routing, each action run), no keys; conversations are kept separately and can be turned off above")} />
         </Section>
       </>
     ),

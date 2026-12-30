@@ -351,6 +351,8 @@ html.capsule-window, html.capsule-window body, html.capsule-window #root { backg
 
 /* Saved conversations and Codex threads, looked at instead of the current conversation (2026-12-30). */
 .side-label { padding: 6px 10px 2px; color: var(--muted); font-size: 12px; }
+/* Only as tall as its rows (it took the free space like the projects list and pushed the folders down, 2026-12-30). */
+.recents.conversations { flex: none; max-height: 34vh; margin-bottom: 8px; }
 .nav-item.recent .when { margin-left: auto; color: var(--muted); font-size: 11.5px; flex: none; padding-left: 8px; }
 .view-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 4px 0 14px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
 .view-title { font-size: 16px; font-weight: 650; }

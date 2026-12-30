@@ -266,16 +266,9 @@ export function App() {
           <button className="nav-item" onClick={() => setSettingsOpen(true)}><Icon name="sliders" />{tr("设置", "Settings")}</button>
         </nav>
 
-        <div className="side-section row-between">
-          <span>{tr("项目", "Projects")}</span>
-          <button className="icon-btn small" title={tr("添加项目（选择工作目录）", "Add a project (choose a working folder)")} onClick={() => void api.pickWorkspace()}><Icon name="plus" size={15} /></button>
-        </div>
-        {s.settings.workspace && /\/(Documents|Downloads|Desktop)(\/|$)/.test(s.settings.workspace) && (
-          <p className="side-hint">{tr("当前项目在受 macOS 隐私保护的目录里。请点“+”重新选择一次，或在“系统设置 → 隐私与安全性 → 文件与文件夹”里允许本应用。", "This project is in a folder protected by macOS privacy. Click \"+\" to choose it again, or allow this app in System Settings → Privacy & Security → Files and Folders.")}</p>
-        )}
         {!s.env.demo && convs.length > 0 && (
           <div className="recents conversations">
-            <div className="side-label">{tr("对话", "Conversations")}</div>
+            <div className="side-section"><span>{tr("对话", "Conversations")}</span></div>
             {convs.slice(0, 8).map((c) => (
               <button key={c.id} className={`nav-item recent ${viewing?.id === c.id ? "active" : ""}`} title={c.title}
                 onClick={() => { setViewing({ kind: "conversation", id: c.id, title: c.title, when: c.startedAt, entries: null }); void api.readConversation(c.id).then((r) => setViewing((v) => (v?.id === c.id ? { ...v, entries: r?.entries ?? [] } : v))); }}>
@@ -284,6 +277,13 @@ export function App() {
               </button>
             ))}
           </div>
+        )}
+        <div className="side-section row-between">
+          <span>{tr("项目", "Projects")}</span>
+          <button className="icon-btn small" title={tr("添加项目（选择工作目录）", "Add a project (choose a working folder)")} onClick={() => void api.pickWorkspace()}><Icon name="plus" size={15} /></button>
+        </div>
+        {s.settings.workspace && /\/(Documents|Downloads|Desktop)(\/|$)/.test(s.settings.workspace) && (
+          <p className="side-hint">{tr("当前项目在受 macOS 隐私保护的目录里。请点“+”重新选择一次，或在“系统设置 → 隐私与安全性 → 文件与文件夹”里允许本应用。", "This project is in a folder protected by macOS privacy. Click \"+\" to choose it again, or allow this app in System Settings → Privacy & Security → Files and Folders.")}</p>
         )}
         <div className="recents">
           {/* Presentation mode: the owner's project and thread titles stay off recordings. */}
@@ -359,7 +359,7 @@ export function App() {
                   {viewing.kind === "conversation" && (
                     <button className="pill-btn" onClick={() => void api.deleteConversation(viewing.id).then(() => { setViewing(null); void api.listConversations().then(setConvs); })}>{tr("删除", "Delete")}</button>
                   )}
-                  <button className="pill-btn primary" onClick={() => setViewing(null)}>{tr("回到当前对话", "Back to the current one")}</button>
+                  <button className="pill-btn primary" onClick={() => { setViewing(null); requestAnimationFrame(() => { const el = scrollRef.current; if (el) el.scrollTop = el.scrollHeight; }); }}>{tr("回到当前对话", "Back to the current one")}</button>
                 </div>
               </div>
               {viewing.entries === null && <div className="sys">{tr("读取中…", "Loading…")}</div>}

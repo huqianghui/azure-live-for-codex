@@ -2,6 +2,14 @@
 
 ## 0.2.15.0 (2026-12-30)
 
+### Fixed
+- Settings said the log never has typed text; it has the text of requests (routing, actions run). It now says so, and
+  that the log and the kept conversations are separate.
+- The log line for a script action keeps its name and what a read looked for, never the text it writes (a reply's
+  body, a line added to a file), as with typed text (R22).
+- Conversations sit above Projects at their own height (they pushed the folders down); "Back to the current one"
+  goes to its newest line.
+
 ### Added
 - Conversations are kept on this Mac: when a call ends, what was said and the tasks handed off (with their results)
   are saved in the app's data folder, listed under Conversations in the sidebar, opened read only and deletable.
