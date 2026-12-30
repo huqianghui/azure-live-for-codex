@@ -12,7 +12,7 @@
 
 ![SkyLive 在 Excel 里填表：胶囊显示正在做什么，对话里记下结果、耗时和费用](docs/images/skylive-excel.png)
 
-<details open>
+<details>
 <summary>
 
 ## 两大功能，一个开关

@@ -12,7 +12,7 @@ A macOS desktop app that runs on **your own Azure deployments**: GPT-Live listen
 
 ![SkyLive filling in a sheet in Excel: the capsule shows what it is doing, the conversation records the result, time and cost](docs/images/skylive-excel.png)
 
-<details open>
+<details>
 <summary>
 
 ## Two functions, one switch
