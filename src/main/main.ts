@@ -529,8 +529,8 @@ async function unzoom(): Promise<void> {
   if (r === "not-front") { z.due = true; log("screen.zoom", { app: z.app, presses: -z.presses, result: "waits until it is in front" }); return; }
   if (zoomed === z) zoomed = null;
   // The window back where and as large as it was.
-  const back = z.frameFrom ? await executor.send({ op: "winframe", pid: z.pid, to: z.frameFrom }, 4000).catch(() => null) : null;
-  log("screen.zoom", { app: z.app, presses: -z.presses, result: r, frameBack: back?.ok ?? null });
+  const back = z.frameFrom ? await executor.send({ op: "winframe", pid: z.pid, to: z.frameFrom }, 8000).catch(() => null) : null;
+  log("screen.zoom", { app: z.app, presses: -z.presses, result: r, frameBack: back?.ok ?? null, ...(back && !back.ok ? { frameError: back.error } : {}) });
 }
 /** A question GPT-Live answers from the picture, about a window with no text of its own, in an app whose ⌘+ steps are
  *  known: its content is zoomed to about 2× (from 21 pt and below misread to 24 pt and above read, SPIKE-screen-reading
@@ -546,11 +546,14 @@ async function zoomForReading(): Promise<boolean> {
   // smaller window, an invoice's prices and total went out of view and GPT-Live said it could not see them.
   const front = await executor.send({ op: "axlist", skipPid: process.pid }, 4000).catch(() => null);
   if (!front?.ok || Number(front.pid) !== read.pid) return false;
-  const fill = await executor.send({ op: "winframe", pid: read.pid }, 4000).catch(() => null);
+  const fill = await executor.send({ op: "winframe", pid: read.pid }, 8000).catch(() => null);
   const frameFrom = fill?.ok && Array.isArray(fill.from) ? (fill.from as number[]) : null;
+  // Not filled and not already full screen (which fills the display): zoomed in a small window the content goes out
+  // of view, so no zoom at all.
+  if (!frameFrom && !/full screen/.test(String(fill?.error ?? ""))) { log("screen.zoom", { app: read.app, presses: 0, result: "not filled", frameError: fill?.error ?? null }); return false; }
   if (frameFrom) await new Promise((res) => setTimeout(res, 300));
   const r = await zoomKeys(read.pid, "=", presses);
-  log("screen.zoom", { app: read.app, presses, result: r, filled: Boolean(frameFrom) });
+  log("screen.zoom", { app: read.app, presses, result: r, filled: Boolean(frameFrom), ...(fill && !fill.ok ? { frameError: fill.error } : {}) });
   if (r !== "ok") {
     if (frameFrom) await executor.send({ op: "winframe", pid: read.pid, to: frameFrom }, 4000).catch(() => null);
     return false;
