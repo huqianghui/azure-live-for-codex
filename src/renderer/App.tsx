@@ -282,9 +282,6 @@ export function App() {
           <span>{tr("项目", "Projects")}</span>
           <button className="icon-btn small" title={tr("添加项目（选择工作目录）", "Add a project (choose a working folder)")} onClick={() => void api.pickWorkspace()}><Icon name="plus" size={15} /></button>
         </div>
-        {s.settings.workspace && /\/(Documents|Downloads|Desktop)(\/|$)/.test(s.settings.workspace) && (
-          <p className="side-hint">{tr("当前项目在受 macOS 隐私保护的目录里。请点“+”重新选择一次，或在“系统设置 → 隐私与安全性 → 文件与文件夹”里允许本应用。", "This project is in a folder protected by macOS privacy. Click \"+\" to choose it again, or allow this app in System Settings → Privacy & Security → Files and Folders.")}</p>
-        )}
         <div className="recents">
           {/* Presentation mode: the owner's project and thread titles stay off recordings. */}
           {!s.env.demo && projects(threads, s.settings.workspace).map((p) => (
@@ -297,6 +294,13 @@ export function App() {
               >
                 <Icon name="folder" />
                 <span className="ellipsis">{p.name}</span>
+                {/* A folder macOS protects: a mark with the advice as its tip, a click to choose it again (the
+                    advice as a paragraph crowded the sidebar, 2026-12-30). */}
+                {p.cwd === s.settings.workspace && /\/(Documents|Downloads|Desktop)(\/|$)/.test(p.cwd) && (
+                  <span className="warn-mark" role="button" tabIndex={0}
+                    title={tr("当前项目在受 macOS 隐私保护的目录里。点这里重新选择一次，或在“系统设置 → 隐私与安全性 → 文件与文件夹”里允许本应用。", "This project is in a folder protected by macOS privacy. Click here to choose it again, or allow this app in System Settings → Privacy & Security → Files and Folders.")}
+                    onClick={(e) => { e.stopPropagation(); void api.pickWorkspace(); }}>!</span>
+                )}
               </button>
               {p.threads.slice(0, p.cwd === s.settings.workspace ? 8 : 3).map((t) => (
                 <button

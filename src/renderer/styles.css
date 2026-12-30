@@ -362,3 +362,6 @@ html.capsule-window, html.capsule-window body, html.capsule-window #root { backg
 .pill-btn:hover:not(:disabled) { border-color: var(--accent); }
 .pill-btn:disabled { opacity: 0.5; cursor: default; }
 .pill-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.warn-mark { margin-left: auto; flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #e8a33a; color: #fff; font-size: 11px; font-weight: 800; cursor: pointer; }
+.warn-mark:hover { background: #d18a1f; }
