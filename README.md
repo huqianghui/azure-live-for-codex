@@ -10,7 +10,7 @@
 
 A macOS desktop app that runs on **your own Azure deployments**: GPT-Live listens, watches and talks in real time; **SkyLive** (Skydive-style desktop acting, built on your own Azure models) works directly in Excel, Calendar, Mail, Finder and your code editor; heavy work such as reading code or running commands goes to **Codex on your Mac**. Anything that can't be undone asks you first, step by step, and passwords are never typed for you.
 
-![SkyLive filling in a sheet in Excel: the capsule shows what it is doing, the conversation records the result, time and cost](docs/images/skydive-excel.png)
+![SkyLive filling in a sheet in Excel: the capsule shows what it is doing, the conversation records the result, time and cost](docs/images/skylive-excel.png)
 
 ## Two functions, one switch
 
@@ -85,11 +85,11 @@ Screen, window and camera are only different inputs: GPT-Live answers the same w
 
 | Before buying, sending, deleting or logging in, the capsule shows "Run / Cancel" | Every step goes into the conversation: who confirmed, how long it took, what it cost |
 |---|---|
-| ![Confirming a purchase](docs/images/skydive-confirm-buy.png) | ![Conversation record](docs/images/conversation-outcomes.png) |
+| ![Confirming a purchase](docs/images/skylive-confirm-buy.png) | ![Conversation record](docs/images/conversation-outcomes.png) |
 
 It only acts after you click "Run" or say / type "confirm"; say "cancel" or give no answer for 30 seconds, and nothing happens. Passwords are never typed for you. Everything else runs without a question — reading the screen, clicking, typing, closing a window. Every branch: scene 4 under [Architecture](#architecture).
 
-> Screenshots and recordings come from real runs (real Azure, test data), with demo mode `--alc-demo` hiding resource names and the project list; the recording script is `scripts/readme-demos.mjs`.
+> Screenshots and recordings come from real runs (real Azure, test data), with demo mode `--alc-demo` hiding resource names, conversations and the project list. The screenshots are made by `scripts/readme-screenshots.mjs` (English UI, shared by both READMEs), the recordings by `scripts/readme-demos.mjs`.
 
 ## Where SkyLive can work
 

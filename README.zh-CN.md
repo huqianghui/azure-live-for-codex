@@ -10,7 +10,7 @@
 
 一个 macOS 桌面应用，用**你自己的 Azure 部署**：GPT-Live 负责实时听、看、说；**SkyLive**（仿照 Skydive 的桌面操作，建在你自己的 Azure 模型上）在 Excel、日历、邮件、访达、代码编辑器里直接动手；读代码、跑命令这类重活交给**本机的 Codex**。撤不回的操作每一步都先问你，密码从不代填。
 
-![SkyLive 在 Excel 里填表：胶囊显示正在做什么，对话里记下结果、耗时和费用](docs/images/skydive-excel.png)
+![SkyLive 在 Excel 里填表：胶囊显示正在做什么，对话里记下结果、耗时和费用](docs/images/skylive-excel.png)
 
 ## 两大功能，一个开关
 
@@ -83,11 +83,11 @@
 
 | 购买、发送、删除、登录前，胶囊上出现“执行 / 取消” | 每一步都写进对话：谁确认的、用了多久、花了多少 |
 |---|---|
-| ![确认购买](docs/images/skydive-confirm-buy.png) | ![对话记录](docs/images/conversation-outcomes.png) |
+| ![确认购买](docs/images/skylive-confirm-buy.png) | ![对话记录](docs/images/conversation-outcomes.png) |
 
 点“执行”或说 / 打字“确认”才会做；说“取消”或 30 秒不回答，就什么都不做。密码从不代填。其余的都不再问：读屏幕、点击、输入、关窗口。所有分支见[架构](#架构)里的场景 4。
 
-> 截图和录屏都来自真实运行（真实 Azure，测试数据），用演示模式 `--alc-demo` 隐去了资源名和项目列表；录屏脚本是 `scripts/readme-demos.mjs`。
+> 截图和录屏都来自真实运行（真实 Azure，测试数据），用演示模式 `--alc-demo` 隐去了资源名、对话列表和项目列表。截图由 `scripts/readme-screenshots.mjs` 生成（英文界面，中英文 README 共用一套），录屏脚本是 `scripts/readme-demos.mjs`。
 
 ## SkyLive 能在哪里做事
 

@@ -1,4 +1,4 @@
-"""One README use-case picture: the Skydive capsule above the target app's window, on a soft background,
+"""One README use-case picture: the SkyLive capsule above the target app's window, on a soft background,
 with a one-line caption. Used by scripts/readme-screenshots.mjs.
 
     python3 -I scripts/compose-shot.py out.png capsule.png window.png "caption"
@@ -32,7 +32,9 @@ if capsule.width > max_cap_w:
     capsule = capsule.resize((max_cap_w, round(capsule.height * max_cap_w / capsule.width)), Image.Resampling.LANCZOS)
 
 font = None
-for f in ["/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/STHeiti Medium.ttc", "/System/Library/Fonts/Hiragino Sans GB.ttc"]:
+# An English caption in the system's Latin font (PingFang sets curly quotes full width); Chinese in PingFang.
+latin = all(ord(c) < 0x2E80 for c in caption)
+for f in (["/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Helvetica.ttc"] if latin else []) + ["/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/STHeiti Medium.ttc", "/System/Library/Fonts/Hiragino Sans GB.ttc"]:
     try:
         font = ImageFont.truetype(f, 34)
         break
