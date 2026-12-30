@@ -212,7 +212,7 @@ More on routes and the timing of a voice task: [architecture and routing](docs/A
 
 ## Test results
 
-On a suite of 100 everyday macOS tasks (96 scored, see below) (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.13.0**, each case counted by its latest result:
+On a suite of 100 everyday macOS tasks (96 scored, see below) (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.14.0**, each case counted by its latest result:
 
 | | Result |
 |---|---|
@@ -263,7 +263,7 @@ Tests touch only their own data: new files are moved to `~/E2E/quarantine` (neve
 - The decision model sees text only (the request, the lines that ran, the text on screen), never the screenshot; the model doing the work (terra or astra) looks at the screenshot, and when it confirms a task is done, that stands.
 - Azure's response time varies: terra's first token takes 1–4.5 s, so a turn is 2–6 s.
 - gpt-6.3-astra costs about 8 times terra per token: a harder request is about $0.13–0.17 on astra, a simple one $0.01–0.04 on terra.
-- Most of the cost is GPT-Live: billed by duration, about $0.07 per minute with video, far more than terra.
+- Most of the cost is GPT-Live: billed by duration while the call is open, about $0.07 per minute with video, far more than terra — muting does not stop it. A call quiet for 3 minutes (nothing said, nothing running) hangs up by itself, with a notification; the shortcut or Start connects again.
 
 ## Documentation
 

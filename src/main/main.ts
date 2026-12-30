@@ -1,6 +1,7 @@
 // Electron main process: owns credentials, the Live session request, the codex app-server child,
 // and the delegation bridge. The renderer handles media and UI only.
-import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, screen, session, shell, systemPreferences, Tray } from "electron";
+import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, Notification, screen, session, shell, systemPreferences, Tray } from "electron";
+import { IDLE_HANGUP_MS, shouldHangUp } from "../shared/idle";
 import { ClaudeBackend, chooseBackend } from "./claude/claudeBackend";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, statSync } from "node:fs";
@@ -269,7 +270,8 @@ const bridge = new DelegationBridge({
   readOnly: () => state.settings.sandbox === "readOnly",
   computerUse: () => state.settings.allowComputerUse,
   sendKeyframes: () => state.settings.sendKeyframes,
-  onChange: pushState,
+  // Anything said, heard or done counts as activity for the idle hang-up.
+  onChange: () => { lastActivity = Date.now(); pushState(); },
   now: () => Date.now(),
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   newId: () => randomUUID(),
@@ -1479,6 +1481,28 @@ function layoutCommand(text: string): boolean {
 let layoutTimer: NodeJS.Timeout | null = null;
 let layoutDone = 0;
 
+/** The last time anything was said, heard or done in the call (the idle hang-up counts from it). */
+let lastActivity = Date.now();
+/** Every 15 s: a call quiet for 3 minutes, with nothing running or waiting, is ended so it stops being billed (owner,
+ *  2026-12-30). With SkyLive on, SkyLive stops too (they go together). A system notification says so: with SkyLive on
+ *  the window is hidden. */
+function watchIdleCall(): void {
+  setInterval(() => {
+    const t = bridge.task;
+    const busy = Boolean(t && (t.status === "running" || t.status === "preparing")) || plannerRunning || Boolean(pendingConfirm);
+    if (state.live.status !== "connected" || busy) { lastActivity = Date.now(); return; }
+    if (!shouldHangUp({ connected: true, busy, quietMs: Date.now() - lastActivity })) return;
+    log("live.idle", { quietS: Math.round((Date.now() - lastActivity) / 1000), skylive: skydive.state.active });
+    lastActivity = Date.now();
+    if (skydive.state.active) void stopSkydive("idle 3 min");
+    else uiCommand({ type: "endVoice" });
+    if (Notification.isSupported()) new Notification({
+      title: tr("已自动挂断", "Hung up"),
+      body: tr(`${Math.round(IDLE_HANGUP_MS / 60000)} 分钟没有说话，已挂断，不再计费。按快捷键或点开始可以重新连接。`, `${Math.round(IDLE_HANGUP_MS / 60000)} minutes without a word: the call ended and is no longer billed. Press the shortcut or Start to connect again.`),
+    }).show();
+  }, 15_000);
+}
+
 /** A stop still tidying up (cancel the task, release the desktop, close what the executor opened). */
 let stopping: Promise<void> | null = null;
 /** A stop has been asked for: the call it ends must not stop SkyLive a second time. */
@@ -2317,6 +2341,8 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     installMediaHandlers();
     createWindow();
+    // Not in test runs and README recordings (--alc-e2e-audio): a suite sits quiet for minutes between cases.
+    if (!app.commandLine.hasSwitch("alc-e2e-audio")) watchIdleCall();
     // As in Codex: Control+Space starts Skydive, and the same shortcut stops it (configurable).
     registerSkydiveShortcut();
     startMaskWatch();

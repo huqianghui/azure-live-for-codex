@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.14.0 (2026-12-30)
+
+### Added
+- An idle call hangs up by itself: 3 minutes with nothing said or heard, no task running and no confirmation waiting
+  end the call (and SkyLive with it), with a system notification. A call is billed by the minute even in silence (the
+  app keeps sending silence to keep it open). Not in test runs (`--alc-e2e-audio`).
+
+### Changed
+- README, the diagrams and Settings say "look and act" (terra for simple steps, astra for harder ones) instead of "the
+  planner"; Settings → SkyLive: "Simple steps use" next to "Harder requests use".
+
 ## 0.2.13.0 (2026-12-30)
 
 ### Added
