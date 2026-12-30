@@ -15,6 +15,10 @@ const MAX_TEXT = 1000;
 
 /** Lines that say nothing about the request (the log writes them all the time). */
 const NOISE = /^(conv\.|capsule\.|share\.|window\.|keyframe|live\.(stats|audio)|request\.)/;
+/** Lines of SkyLive or the call ending: kept, but not the request's work (stopping SkyLive 23 s after Calculator had
+ *  opened in 1.8 s made the request look 25 s long, installed app 2026-12-30). */
+const WRAP_UP = /^(skydive\.(stop|stopped|cleanup|emergencyStop)|live\.(ended|session\.closed|error|connection))$/;
+const isWork = (e: RequestEvent) => !WRAP_UP.test(e.e) && !(e.e === "skydive.phase" && /"phase":"idle"/.test(e.d ?? ""));
 
 export interface RequestStart {
   text: string;
@@ -61,6 +65,8 @@ export function redact(s: string): string {
 
 export class RequestJournal {
   private open: (RequestRecord & { _at: number }) | null = null;
+  /** Requests already marked: a second click on the same one writes nothing more. */
+  private marked = new Set<string>();
   /** The last closed request, for a mark made after it closed. */
   private last: { id: string; at: number } | null = null;
   /** Which request started which task, for the task's own line. */
@@ -122,6 +128,9 @@ export class RequestJournal {
     const t = this.now();
     const target = this.open ? { id: this.open.id, at: this.open._at } : this.last;
     if (!target) return false;
+    if (this.marked.has(target.id)) return true;
+    this.marked.add(target.id);
+    if (this.marked.size > 200) this.marked.delete(this.marked.values().next().value!);
     this.write({ type: "mark", v: 1, request: target.id, verdict: "wrong", at: iso(t), sinceRequestMs: t - target.at });
     return true;
   }
@@ -140,7 +149,7 @@ export class RequestJournal {
     this.open = null;
     const { _at, ...rec } = o;
     rec.closedBy = why;
-    rec.activeMs = Math.max(rec.events.at(-1)?.t ?? 0, rec.firstReplyMs ?? 0);
+    rec.activeMs = Math.max([...rec.events].reverse().find(isWork)?.t ?? 0, rec.firstReplyMs ?? 0);
     rec.nextGapMs = why === "next" ? Math.max(0, at - _at) : null;
     this.last = { id: rec.id, at: _at };
     this.write(rec);

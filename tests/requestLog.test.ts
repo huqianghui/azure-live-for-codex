@@ -66,9 +66,26 @@ describe("RequestJournal", () => {
     at(1000);
     expect(j.markWrong()).toBe(true);
     const marks = lines.filter((l) => l.type === "mark");
-    expect(marks).toHaveLength(2);
-    expect(marks.every((m) => m.type === "mark" && m.request === id)).toBe(true);
-    expect(marks[0]).toMatchObject({ sinceRequestMs: 3000 });
+    // One mark per request, however often it is clicked (6 lines for 2 marks in the installed app, 2026-12-30).
+    expect(marks).toHaveLength(1);
+    expect(marks[0]).toMatchObject({ request: id, sinceRequestMs: 3000 });
+    j.begin({ ...start, text: "下一个" });
+    expect(j.markWrong()).toBe(true);
+    expect(lines.filter((l) => l.type === "mark")).toHaveLength(2);
+  });
+
+  it("stopping SkyLive and the call ending are kept but not counted as the request's work", () => {
+    const { j, lines, at } = setup();
+    j.begin({ ...start, input: "text", sinceLastWordMs: null, text: "打开计算器" });
+    at(3); j.note("skydive.instant", { kind: "open" });
+    at(1760); j.note("skydive.phase", { phase: "ready", message: "已打开" });
+    at(21000); j.note("skydive.stop", { source: "capsule-button" });
+    at(300); j.note("skydive.phase", { phase: "idle" });
+    at(1700); j.note("live.ended", { reason: "close_requested" });
+    j.close("callEnd");
+    const r = lines[0] as RequestRecord;
+    expect(r.events).toHaveLength(5);
+    expect(r.activeMs).toBe(1763);
   });
 
   it("never writes a password", () => {
