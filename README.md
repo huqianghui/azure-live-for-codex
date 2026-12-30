@@ -10,7 +10,7 @@
 
 A macOS desktop app that runs on **your own Azure deployments**: GPT-Live listens, watches and talks in real time; **SkyLive** (Skydive-style desktop acting, built on your own Azure models) works directly in Excel, Calendar, Mail, Finder and your code editor; heavy work such as reading code or running commands goes to **Codex on your Mac**. Anything that can't be undone asks you first, step by step, and passwords are never typed for you.
 
-![SkyLive filling in a sheet in Excel: the capsule shows what it is doing, the conversation records the result, time and cost](docs/images/skylive-excel.png)
+![SkyLive in full-screen Excel: one spoken sentence, seven cells and the sum filled in; the capsule floats on top and says what it is doing](docs/images/demo-excel.gif)
 
 <details>
 <summary>

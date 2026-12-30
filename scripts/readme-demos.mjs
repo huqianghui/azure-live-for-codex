@@ -1,5 +1,6 @@
 // README demo recordings (GIF) from REAL runs of the installed app: real Azure, test data only.
-//   node scripts/readme-demos.mjs [typing] [voice] [share]   → docs/images/demo-*.gif (look at every one before committing)
+//   node scripts/readme-demos.mjs [excel] [typing] [voice] [share]   → docs/images/demo-*.gif (look at every one before committing)
+// excel (the README's top picture): Excel full screen, nothing of the desktop, the capsule floating on it as it is.
 // --alc-demo hides the resource name; --alc-record lets the capsule show in a screen recording. English UI and English
 // requests: one set for both READMEs (owner, 2026-12-30). Voice requests are synthesized English speech (macOS `say`)
 // played as the microphone; the recording has no sound.
@@ -147,9 +148,18 @@ function record(file) {
   const exited = new Promise((r) => p.once("exit", r));
   return { stop: async () => { if (p.exitCode === null && p.signalCode === null) p.kill("SIGINT"); await Promise.race([exited, sleep(15000)]); } };
 }
+/** Record the whole screen with ffmpeg, no pointer. `screencapture -v` stopped by itself 15 s into the full-screen
+ *  Excel scene, right as SkyLive began acting (2026-12-30); ffmpeg is stopped with "q" on its stdin. */
+function recordScreen(file) {
+  const list = (() => { try { execFileSync("ffmpeg", ["-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""], { encoding: "utf8", stdio: "pipe" }); return ""; } catch (e) { return String(e.stderr ?? ""); } })();
+  const dev = list.match(/\[(\d+)\] Capture screen 0/)?.[1] ?? "1";
+  const p = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "avfoundation", "-capture_cursor", "0", "-framerate", "30", "-pixel_format", "nv12", "-i", `${dev}:none`, "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", file], { stdio: ["pipe", "ignore", "inherit"] });
+  const exited = new Promise((r) => p.once("exit", r));
+  return { stop: async () => { if (p.exitCode === null && p.signalCode === null) { p.stdin.write("q"); p.stdin.end(); } await Promise.race([exited, sleep(15000)]); } };
+}
 /** MOV → GIF: `speed`× faster, 7 frames a second, 1000 px wide, its own palette. */
-function toGif(mov, gif, speed = 1.5) {
-  sh("ffmpeg", ["-y", "-loglevel", "error", "-i", mov, "-vf", `${maskBoxes()},setpts=PTS/${speed},fps=7,scale=1000:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff:max_colors=160[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, gif], 300000);
+function toGif(mov, gif, speed = 1.5, masks = true) {
+  sh("ffmpeg", ["-y", "-loglevel", "error", "-i", mov, "-vf", `${masks ? `${maskBoxes()},` : ""}setpts=PTS/${speed},fps=7,scale=1000:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff:max_colors=160[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, gif], 300000);
   return Math.round(statSync(gif).size / 1024);
 }
 
@@ -232,6 +242,63 @@ try {
   }
   // Done: the planner's outcome, or a one-go step (gpt-realtime / a direct click) timed in skydive.timing.
   const untilPlanner = async (m, ms = 90000) => { const r = await waitFor(async () => logSince(m, "skydive.planner")[0] || logSince(m, "skydive.timing")[0], ms); if (r) await sleep(5000); return r; };
+
+  if (want("excel")) {
+    // Excel full screen (its own space: no desktop, no other window), a new blank workbook at 200 %; the request is
+    // spoken. The capsule is filmed exactly as the app shows it (owner, 2026-12-30: never restyled for a recording);
+    // only its preview is folded, with its own Hide button, and opened again after.
+    const X = (s) => osa(`tell application "Microsoft Excel" to ${s}`);
+    const excelWasRunning = osa('application "Microsoft Excel" is running') === "true";
+    let book = null, full = false;
+    speech("In A1 type Customer, B1 Amount, A2 Alice, B2 300, A3 Bob, B3 120, and put the sum in B4.", 14);
+    await launch();
+    try {
+      sh("open", ["-a", "Microsoft Excel"]);
+      await waitFor(async () => osa('application "Microsoft Excel" is running') === "true", 20000);
+      await sleep(3000);
+      if (!excelWasRunning) { X("close every workbook saving no"); await sleep(800); }
+      const had = X("get name of every workbook").split(", ").filter(Boolean);
+      X("make new workbook");
+      await sleep(1500);
+      book = X("get name of every workbook").split(", ").find((n) => n && !had.includes(n)) ?? null;
+      if (!book) throw new Error("no new workbook");
+      minimizeOthers("Microsoft Excel", book);
+      X("activate");
+      await sleep(800);
+      osa(`tell application "System Events" to tell process "Microsoft Excel" to set value of attribute "AXFullScreen" of window ${JSON.stringify(book)} to true`);
+      full = true;
+      await sleep(2500); // the full-screen animation
+      X("set zoom of active window to 200");
+      await sleep(800);
+      void ev("window.azureLive.skydive('start')");
+      await waitFor(async () => { const s = await state(); return s.skydive.active && s.live.status === "connected"; }, 45000);
+      await sleep(2500);
+      if (await ev("(()=>{ if(!document.querySelector('.cap-preview img')) return false; document.querySelector('.cap-preview-head button.link').click(); return true; })()", CAP).catch(() => false)) previewFolded = true;
+      X("activate");
+      await sleep(1500);
+      const mov = path.join(WORK, "excel.mp4");
+      const rec = recordScreen(mov);
+      try {
+        await sleep(1000);
+        // Done: the app's "Done: …" line in the conversation (a log line from before the request ended it early).
+        await waitFor(async () => (await state()).transcript.some((t) => t.role === "system" && /^Done: /.test(t.text)), 150000);
+        await waitFor(async () => (await state()).skydive.phase !== "acting", 15000);
+        await sleep(4000);
+      } finally {
+        await rec.stop();
+        await skydiveOff();
+        silence();
+      }
+      made.push(`demo-excel.gif ${toGif(mov, path.join(OUT, "demo-excel.gif"), 2, false)} KB`);
+    } finally {
+      // A dialog the planner opened (Go To, once) blocks closing the workbook and quitting: cancelled first.
+      osa('tell application "System Events" to tell process "Microsoft Excel" to repeat with d in (every window whose subrole is "AXDialog")', 'if exists button "Cancel" of d then click button "Cancel" of d', 'end repeat');
+      if (full && osa(`tell application "System Events" to tell process "Microsoft Excel" to get value of attribute "AXFullScreen" of window ${JSON.stringify(book)}`) === "true") { osa(`tell application "System Events" to tell process "Microsoft Excel" to set value of attribute "AXFullScreen" of window ${JSON.stringify(book)} to false`); await sleep(2500); }
+      if (book) X(`close workbook ${JSON.stringify(book)} saving no`);
+      restoreMinimized();
+      if (!excelWasRunning) X("quit saving no");
+    }
+  }
 
   let finderSidebarHidden = false;
   if (want("typing")) {

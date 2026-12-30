@@ -10,7 +10,7 @@
 
 一个 macOS 桌面应用，用**你自己的 Azure 部署**：GPT-Live 负责实时听、看、说；**SkyLive**（仿照 Skydive 的桌面操作，建在你自己的 Azure 模型上）在 Excel、日历、邮件、访达、代码编辑器里直接动手；读代码、跑命令这类重活交给**本机的 Codex**。撤不回的操作每一步都先问你，密码从不代填。
 
-![SkyLive 在 Excel 里填表：胶囊显示正在做什么，对话里记下结果、耗时和费用](docs/images/skylive-excel.png)
+![SkyLive 在全屏的 Excel 里：说一句话，填好七个格子和求和；胶囊悬浮在上面，显示正在做什么](docs/images/demo-excel.gif)
 
 <details>
 <summary>
