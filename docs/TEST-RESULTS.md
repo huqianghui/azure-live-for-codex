@@ -238,11 +238,11 @@ were in front (Firefox playing a video, cmux): safari-001 and safari-002 failed 
 
 Still failing: safari-002. Slower than round 5 at times: the planner model's first token took 3–4.5 s (1–2.5 s before).
 The suite's own reset is ~2 min per case, so the full 99 takes 3+ hours; after a change only the typical set runs
-(`scripts/macos-suite/typical.txt`).
+(`dataset/sets/golden.txt`).
 
 ## Round 7 — 0.2.10.x, the router (2026-12-29)
 
-The typical set (`scripts/macos-suite/typical.txt`, 26 cases) and safari-002, on 0.2.10.0–0.2.10.2. The run was paused
+The typical set (`dataset/sets/golden.txt`, 26 cases) and safari-002, on 0.2.10.0–0.2.10.2. The run was paused
 once while the owner used the Mac; the rest ran on 0.2.10.1 and finder-005 again on 0.2.10.2.
 
 | | |

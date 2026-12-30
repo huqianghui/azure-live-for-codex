@@ -15,6 +15,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FF = HERE.parent.parent / "third_party" / "freefall-e2e"
+# The cases live in dataset/cases/: freefall's 100 in freefall/, ours in own/ (same format, dataset/README.md).
+CASES = HERE.parent.parent / "dataset" / "cases"
+
+
+def case_files():
+    return sorted(CASES.glob("*/*.json"), key=lambda f: f.name)
 sys.path.insert(0, str(FF))
 import vocab  # noqa: E402
 
@@ -87,13 +93,13 @@ def main():
             print(json.dumps(step_compat(vocab.guest_step(s))))
     elif op == "cases":
         out = []
-        for f in sorted((FF / "cases").glob("*.json")):
+        for f in case_files():
             c = json.loads(f.read_text())
             out.append({**c, "_steps": [step_compat(vocab.guest_step(s)) for s in c["start"]["steps"]], "_check": check_tree(c["check"]),
                         "_task_checks": [check_tree(t) for t in c.get("task_checks", [])]})
         print(json.dumps(out, ensure_ascii=False))
     elif op == "dump":
-        for f in sorted((FF / "cases").glob("*.json")):
+        for f in case_files():
             c = json.loads(f.read_text())
             print("##", c["id"], "|", c["goal"])
             for s in c["start"]["steps"]:

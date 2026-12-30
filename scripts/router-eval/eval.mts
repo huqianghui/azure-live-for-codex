@@ -1,5 +1,5 @@
 // Router evaluation, model only (no screen): which handler takes a request — instant / answer / realtime / planner /
-// codex — measured on scripts/router-eval/cases.json. Three routers: rules only; rules then the decision model
+// codex — measured on dataset/router/cases.json. Three routers: rules only; rules then the decision model
 // (TypeSafe jev-latest, a choice question, ~0.3 s); rules then gpt-6.1-terra (for comparison).
 //   npx tsx scripts/router-eval/eval.mts [jev|terra|rules] [repeats]
 // Keys from the environment (TYPESAFE_API_KEY, AZURE_OPENAI_API_KEY); nothing is printed of them.
@@ -11,7 +11,7 @@ import { azureStream } from "../../src/main/planner/model";
 import { HEAVY as ROUTER_HEAVY, ROUTER_OPTIONS, ROUTER_QUESTION } from "../../src/main/skydive/router";
 
 type Label = "instant" | "answer" | "realtime" | "planner" | "strong" | "codex";
-const data = JSON.parse(readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), process.env.CASES ?? "cases.json"), "utf8")) as { cases: { id: string; app: string; text: string; label: Label }[] };
+const data = JSON.parse(readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), "../../dataset/router", process.env.CASES ?? "cases.json"), "utf8")) as { cases: { id: string; app: string; text: string; label: Label }[] };
 const mode = process.argv[2] ?? "jev";
 const repeats = Number(process.argv[3] ?? 1);
 

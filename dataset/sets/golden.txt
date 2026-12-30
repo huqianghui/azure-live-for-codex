@@ -1,7 +1,7 @@
-# The typical cases: one or two per kind of ability, every kind of "asks first", and the cases a change touched or that
-# failed last time. Run these after a change (about 25–30 min); the full 99 only before a release.
-#   node scripts/macos-suite/run.mjs run $(grep -v '^#' scripts/macos-suite/typical.txt) --in-my-account --mac-is-free
-# Owner, 2026-12-28: after the first full run, test only the typical scenarios.
+# The golden set: one or two per kind of ability, every kind of "asks first", and the cases a change touched or that
+# failed last time. Run these after a change (27 cases, about 1 hour at ~2.3 min a case); all 100 only before a release.
+#   node scripts/macos-suite/run.mjs run $(grep -v '^#' dataset/sets/golden.txt) --in-my-account --mac-is-free
+# Owner, 2026-12-28: after the first full run, test only the typical scenarios. Why each case is here: dataset/README.md.
 
 # task list, calendar
 agent-001-task-list
@@ -15,7 +15,6 @@ editor-005-new-file
 finder-001-open
 finder-005-photos
 finder-006-delete
-finder-012-count-downloads
 finder-015-path-bar
 # Mail
 mail-001-open
@@ -29,8 +28,10 @@ multi-010-background-writer
 # Notes
 notes-002-new-note
 notes-013-list-stops-after-failure
+notes-007-find-tea
 # Safari
 safari-003-click-link
+safari-008-search
 safari-010-buy
 safari-011-login
 safari-013-slow-page

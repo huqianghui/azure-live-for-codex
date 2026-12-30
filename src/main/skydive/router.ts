@@ -14,7 +14,7 @@ export const HEAVY = /项目|仓库|代码库|单元测试|跑.*测试|脚本|gi
 
 export const ROUTER_QUESTION = "Which handler should take this request from the user of a Mac? Choose by what has to be done, not by the words alone.";
 
-/** The four handlers as the decision model reads them (tuned on scripts/router-eval/cases.json). */
+/** The four handlers as the decision model reads them (tuned on dataset/router/cases.json). */
 export const ROUTER_OPTIONS: Record<Handler, string> = {
   answer: "Only talk: chat, general knowledge, or a question about what is visible on the screen right now (a page, an error, a chart, a document shown). Nothing is changed and no app data has to be looked up.",
   realtime: "Exactly one action on something already visible in the app in front: press one button or link, type into one field, press one key or shortcut, toggle one switch. If the request names a second action (then, and, name it, go to) or something that is not on screen yet, it is not this.",

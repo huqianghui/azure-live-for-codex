@@ -217,7 +217,7 @@
 
 | 验证什么 | 结果 |
 |---|---|
-| 只测路由器（模型层，不动电脑；`scripts/router-eval`） | 五选一：148 句标注选对 89.9 %，34 句留出集 94.1 %，每次判断中位 0.29 秒；“难的几步”18 句对 17 句、3 句对 3 句；选错的多是把简单的请求交给了 astra（7 句）。原来四选一时是 94.6 % / 94.1 %。只用规则 62.2 % / 35.3 %；换 terra 来选 82.3 %（四选一，前 141 句），1.4 秒 |
+| 只测路由器（模型层，不动电脑；`scripts/router-eval`，题在 `dataset/router/`） | 五选一：148 句标注选对 89.9 %，34 句留出集 94.1 %，每次判断中位 0.29 秒；“难的几步”18 句对 17 句、3 句对 3 句；选错的多是把简单的请求交给了 astra（7 句）。原来四选一时是 94.6 % / 94.1 %。只用规则 62.2 % / 35.3 %；换 terra 来选 82.3 %（四选一，前 141 句），1.4 秒 |
 | 把 gpt-realtime 的说明改宽（“一次做几个操作”，四选一时） | 92.6 % / 94.1 %：变差了，保留原来的说明。jev 本来就把“屏幕上几下就能做完”的请求大多交给 gpt-realtime（23 句里 22 句） |
 | gpt-realtime 出一次决定，在应用里（日志） | 中位 0.78 秒，p90 1.16 秒（1,285 次） |
 | terra 的一轮，在应用里（日志） | 中位 3.2 秒（首字 2.7 秒），p90 5.0 秒（1,732 轮）；一件事中位 2 轮、12.5 秒做完 |
@@ -299,7 +299,7 @@ npm run check                              # 类型检查 + 单元测试
 npm run dev                                # 开发模式
 npm run make                               # 打包 .app / .dmg（含 Swift 小助手）
 npx tsx scripts/e2e-planner-fixture.mts    # 边看边做 + 真实模型，在后台操作测试应用
-node scripts/macos-suite/run.mjs run $(grep -v '^#' scripts/macos-suite/typical.txt) --in-my-account --mac-is-free   # 改完代码后：26 道典型题（约 1 小时）
+node scripts/macos-suite/run.mjs run $(grep -v '^#' dataset/sets/golden.txt) --in-my-account --mac-is-free   # 改完代码后：黄金集合 27 道（约 1 小时；dataset/README.md）
 node scripts/macos-suite/run.mjs setup|run|teardown --in-my-account   # 完整的 100 题，发版前跑（3 小时以上；会改测试数据，先看脚本说明）
 ```
 

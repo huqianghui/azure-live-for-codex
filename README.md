@@ -217,7 +217,7 @@ Each direction in full — every branch, and what each step depends on:
 
 | What | Result |
 |---|---|
-| The router alone (model only, no desktop; `scripts/router-eval`) | Five ways: 89.9 % of 148 labelled requests, 94.1 % of 34 held out, median 0.29 s a decision; "harder steps" 17 of 18 and 3 of 3; the misses mostly send a simple request to astra (7). Four ways, before: 94.6 % / 94.1 %. Rules alone 62.2 % / 35.3 %; terra as the router 82.3 % (four ways, the first 141), 1.4 s |
+| The router alone (model only, no desktop; `scripts/router-eval`, cases in `dataset/router/`) | Five ways: 89.9 % of 148 labelled requests, 94.1 % of 34 held out, median 0.29 s a decision; "harder steps" 17 of 18 and 3 of 3; the misses mostly send a simple request to astra (7). Four ways, before: 94.6 % / 94.1 %. Rules alone 62.2 % / 35.3 %; terra as the router 82.3 % (four ways, the first 141), 1.4 s |
 | A wider gpt-realtime description ("a few actions in one go", four ways) | 92.6 % / 94.1 %: worse, so the original stays. jev already sends most requests of a few actions on what is on screen to gpt-realtime (22 of 23) |
 | A gpt-realtime decision, in the app (logs) | median 0.78 s, p90 1.16 s (1,285 decisions) |
 | A terra turn, in the app (logs) | median 3.2 s (first token 2.7 s), p90 5.0 s (1,732 turns); a request is done in a median 2 turns, 12.5 s |
@@ -299,7 +299,7 @@ npm run check                              # typecheck + unit tests
 npm run dev                                # dev mode
 npm run make                               # package the .app / .dmg (with the Swift helpers)
 npx tsx scripts/e2e-planner-fixture.mts    # the look-and-act loop + a real model, driving the test app in the background
-node scripts/macos-suite/run.mjs run $(grep -v '^#' scripts/macos-suite/typical.txt) --in-my-account --mac-is-free   # after a change: the 26 typical cases (~1 hour)
+node scripts/macos-suite/run.mjs run $(grep -v '^#' dataset/sets/golden.txt) --in-my-account --mac-is-free   # after a change: the 27 cases of the golden set (~1 hour; dataset/README.md)
 node scripts/macos-suite/run.mjs setup|run|teardown --in-my-account   # the whole 100-case suite, before a release (3+ hours; changes test data; read the script's notes first)
 ```
 
