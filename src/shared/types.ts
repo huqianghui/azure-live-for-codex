@@ -48,6 +48,8 @@ export interface Settings {
   /** Azure deployment for harder app work the router sends to the planner loop (router.ts "strong"): reading an app's
    *  data and acting on it, two apps, several files, editing a project file — where terra took many turns. */
   skydiveStrongModel: string;
+  /** Keep each Azure Live conversation on this Mac (Settings → Data and privacy; on by default). */
+  saveConversations: boolean;
   /** The check before the planner's done is believed (src/main/planner/checker.ts): "decider" asks the decision model
    *  first and the planner model only when it is not clear (the planner model alone when no decider key is set);
    *  "model" the planner model only; "off" no check. */
@@ -181,6 +183,13 @@ export interface ShareState {
   srcW?: number;
   srcH?: number;
 }
+
+/** A saved Azure Live conversation (src/main/conversations.ts): its words, and its tasks as lines. */
+export interface ConversationEntry { role: "user" | "assistant" | "system"; text: string }
+export interface ConversationSummary { id: string; title: string; startedAt: number; endedAt: number; turns: number }
+export interface ConversationRecord extends ConversationSummary { entries: ConversationEntry[] }
+/** A Codex thread's history, read to be looked at (thread/read with its turns). */
+export interface ThreadHistory { id: string; name: string | null; cwd: string | null; entries: ConversationEntry[] }
 
 export interface TranscriptEntry {
   id: number;
@@ -332,6 +341,10 @@ export interface RendererApi {
   respondApproval(requestId: string | number, decision: ApprovalDecision): Promise<void>;
   newThread(): Promise<void>;
   listThreads(): Promise<ThreadSummary[]>;
+  listConversations(): Promise<ConversationSummary[]>;
+  readConversation(id: string): Promise<ConversationRecord | null>;
+  deleteConversation(id: string): Promise<void>;
+  readThread(id: string): Promise<ThreadHistory | null>;
   resumeThread(id: string): Promise<{ ok: boolean; error?: string }>;
   restartCodex(): Promise<void>;
   /** Open a short realtime session on the deployment to see whether it exists and answers. */
@@ -388,6 +401,10 @@ export const IPC = {
   respondApproval: "approval:respond",
   newThread: "codex:newThread",
   listThreads: "codex:listThreads",
+  listConversations: "conv:list",
+  readConversation: "conv:read",
+  deleteConversation: "conv:delete",
+  readThread: "codex:readThread",
   resumeThread: "codex:resumeThread",
   restartCodex: "codex:restart",
   checkRealtime: "skydive:checkRealtime",

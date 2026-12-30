@@ -4,7 +4,7 @@ import { layoutBadge, layoutName, nextLayout } from "../shared/layout";
 import { pickScreen } from "../shared/displays";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shortcutSymbols } from "../shared/shortcut";
-import { type AppState, type CaptureSource, type Settings, type ShareKind, type TaskView, type ThreadSummary } from "../shared/types";
+import { type AppState, type CaptureSource, type Settings, type ShareKind, type TaskView, type ThreadSummary, type ConversationEntry, type ConversationSummary } from "../shared/types";
 import { LiveClient } from "./live/LiveClient";
 import { Icon } from "./components/Icon";
 import { InlineMarkdown } from "./components/InlineMarkdown";
@@ -40,6 +40,9 @@ export function App() {
   const [picker, setPicker] = useState<{ kind: "window" | "screen"; sources: CaptureSource[] } | null>(null);
   const [videoFallback, setVideoFallback] = useState<string | null>(null);
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
+  /** Saved Azure Live conversations, and what is being looked at instead of the current one (2026-12-30). */
+  const [convs, setConvs] = useState<ConversationSummary[]>([]);
+  const [viewing, setViewing] = useState<null | { kind: "conversation" | "thread"; id: string; title: string; when?: number; entries: ConversationEntry[] | null }>(null);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<"plus" | "effort" | null>(null);
@@ -105,6 +108,7 @@ export function App() {
   const taskStatus = s?.task?.status;
   useEffect(() => {
     if (s?.codex.status === "ready") void api.listThreads().then(setThreads).catch(() => undefined);
+
   }, [s?.codex.status, taskStatus, s?.codex.threadId]);
 
   useEffect(() => {
@@ -112,6 +116,12 @@ export function App() {
     const t = layoutView.both ? client.outputTrack : share.track;
     if (previewRef.current) previewRef.current.srcObject = t ? new MediaStream([t]) : null;
   }, [share.track, layoutView.both]);
+  // The conversations list: at start, and a moment after a call ends (it is saved then).
+  useEffect(() => {
+    if (s?.live.status === "connected" || s?.live.status === "connecting") return;
+    const t = setTimeout(() => void api.listConversations().then(setConvs).catch(() => undefined), 800);
+    return () => clearTimeout(t);
+  }, [s?.live.status]);
   // SkyLive: the window is hidden, so the capsule shows the picture GPT-Live receives (a still twice a second).
   useEffect(() => {
     if (!s?.skydive.active || share.kind === "none") { api.previewFrame(null); return; }
@@ -263,6 +273,18 @@ export function App() {
         {s.settings.workspace && /\/(Documents|Downloads|Desktop)(\/|$)/.test(s.settings.workspace) && (
           <p className="side-hint">{tr("当前项目在受 macOS 隐私保护的目录里。请点“+”重新选择一次，或在“系统设置 → 隐私与安全性 → 文件与文件夹”里允许本应用。", "This project is in a folder protected by macOS privacy. Click \"+\" to choose it again, or allow this app in System Settings → Privacy & Security → Files and Folders.")}</p>
         )}
+        {!s.env.demo && convs.length > 0 && (
+          <div className="recents conversations">
+            <div className="side-label">{tr("对话", "Conversations")}</div>
+            {convs.slice(0, 8).map((c) => (
+              <button key={c.id} className={`nav-item recent ${viewing?.id === c.id ? "active" : ""}`} title={c.title}
+                onClick={() => { setViewing({ kind: "conversation", id: c.id, title: c.title, when: c.startedAt, entries: null }); void api.readConversation(c.id).then((r) => setViewing((v) => (v?.id === c.id ? { ...v, entries: r?.entries ?? [] } : v))); }}>
+                <span className="ellipsis">{c.title || tr("（没有文字）", "(no words)")}</span>
+                <span className="when">{new Date(c.startedAt).toLocaleDateString(undefined, { month: "numeric", day: "numeric" })}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="recents">
           {/* Presentation mode: the owner's project and thread titles stay off recordings. */}
           {!s.env.demo && projects(threads, s.settings.workspace).map((p) => (
@@ -281,8 +303,7 @@ export function App() {
                   key={t.id}
                   className={`nav-item recent ${t.id === s.codex.threadId ? "active" : ""}`}
                   title={t.name ?? ""}
-                  disabled={taskActive}
-                  onClick={() => void api.resumeThread(t.id).then((r) => !r.ok && setToast(r.error ?? tr("恢复失败", "Could not resume")))}
+                  onClick={() => { setViewing({ kind: "thread", id: t.id, title: (t.name ?? t.id.slice(0, 8)).replace(/^Azure Live(：|: )/, ""), entries: null }); void api.readThread(t.id).then((r) => setViewing((v) => (v?.id === t.id ? { ...v, entries: r?.entries ?? [] } : v))); }}
                 >
                   <span className="ellipsis">{(t.name ?? t.id.slice(0, 8)).replace(/^Azure Live(：|: )/, "")}</span>
                   {t.id === s.codex.threadId && taskActive && <span className="spinner" />}
@@ -322,7 +343,36 @@ export function App() {
           </div>
         )}
 
-        <div className="scroll" ref={scrollRef}>
+        {viewing && (
+          <div className="scroll viewing">
+            <div className="thread">
+              <div className="view-head">
+                <div>
+                  <div className="view-title">{viewing.title || tr("（没有文字）", "(no words)")}</div>
+                  <div className="view-sub">{viewing.kind === "conversation" ? `${tr("Azure Live 对话", "Azure Live conversation")}${viewing.when ? ` · ${new Date(viewing.when).toLocaleString()}` : ""}` : tr("Codex 线程（只读查看）", "Codex thread (read only)")}</div>
+                </div>
+                <div className="view-actions">
+                  {viewing.kind === "thread" && (
+                    <button className="pill-btn" disabled={taskActive} title={taskActive ? tr("有任务在运行，做完后才能切换", "A task is running; switch when it is done") : ""}
+                      onClick={() => void api.resumeThread(viewing.id).then((r) => { if (r.ok) setViewing(null); else setToast(r.error ?? tr("恢复失败", "Could not resume")); })}>{tr("在这个线程里继续", "Continue in this thread")}</button>
+                  )}
+                  {viewing.kind === "conversation" && (
+                    <button className="pill-btn" onClick={() => void api.deleteConversation(viewing.id).then(() => { setViewing(null); void api.listConversations().then(setConvs); })}>{tr("删除", "Delete")}</button>
+                  )}
+                  <button className="pill-btn primary" onClick={() => setViewing(null)}>{tr("回到当前对话", "Back to the current one")}</button>
+                </div>
+              </div>
+              {viewing.entries === null && <div className="sys">{tr("读取中…", "Loading…")}</div>}
+              {viewing.entries?.length === 0 && <div className="sys">{tr("这里没有可以显示的内容", "Nothing to show here")}</div>}
+              {viewing.entries?.map((t, i) => (
+                t.role === "system" ? <div key={i} className="sys">{t.text}</div>
+                : t.role === "user" ? <div key={i} className="msg user"><div className="bubble">{t.text}</div></div>
+                : <div key={i} className="msg live"><InlineMarkdown text={t.text} /></div>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="scroll" ref={scrollRef} style={viewing ? { display: "none" } : undefined}>
           <div className="thread">
             {s.transcript.length === 0 && (
               <div className="empty">

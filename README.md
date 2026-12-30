@@ -34,6 +34,8 @@ So the line is not voice or screen: both functions talk, look and listen. It is 
 
 **The screen and the camera at once.** With both on, GPT-Live gets one picture in one of three layouts: picture-in-picture (default: the screen fills it, the camera is a small window bottom right; swap them to see the camera big), side by side, or one alone. Switch with the layout button (in the capsule, and next to **+** in the window; it names the layout) or say "picture in picture", "side by side", "swap", "screen only", "look at the camera" (the whole sentence must be the command, so "what is on the screen?" stays a question). The capsule shows the picture GPT-Live receives and what it is.
 
+**Conversations stay on this Mac.** When a call ends, its conversation (what you said, what GPT-Live said, the tasks handed off and their results) is saved in the app's data folder and listed under **Conversations** in the sidebar; open one to read it, or delete it. Settings → Data and privacy → Keep conversations turns it off (on by default); nothing is uploaded. The Codex threads below it open read only too, and "Continue in this thread" picks one up.
+
 ## Four ways to use it
 
 **To have it work in your apps, turn on SkyLive**: click **SkyLive** at the bottom left, or press your shortcut. It connects GPT-Live, shares the whole desktop, and shows a capsule at the top of the screen with what it is doing; press again to turn it off. Then give it a task in any of the ways below.
@@ -212,7 +214,7 @@ More on routes and the timing of a voice task: [architecture and routing](docs/A
 
 ## Test results
 
-On a suite of 100 everyday macOS tasks (96 scored, see below) (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.14.0**, each case counted by its latest result:
+On a suite of 100 everyday macOS tasks (96 scored, see below) (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.15.0**, each case counted by its latest result:
 
 | | Result |
 |---|---|

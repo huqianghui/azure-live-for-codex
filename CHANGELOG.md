@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.15.0 (2026-12-30)
+
+### Added
+- Conversations are kept on this Mac: when a call ends, what was said and the tasks handed off (with their results)
+  are saved in the app's data folder, listed under Conversations in the sidebar, opened read only and deletable.
+  Settings → Data and privacy → Keep conversations (on by default). Never uploaded.
+- A Codex thread in the sidebar opens read only (its messages, the commands it ran, the files it changed), even while a
+  task runs; "Continue in this thread" resumes it. It used to resume it without showing anything, so it seemed dead.
+
 ## 0.2.14.0 (2026-12-30)
 
 ### Added

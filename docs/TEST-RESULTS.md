@@ -303,7 +303,7 @@ within ~10 s; and read first, then act in the other app.
 The search still timed out once in each multi-007 run; the next runs log the words it was given. Two of these runs
 fell back to terra because the decision model did not answer (now logged as `skydive.router.decider`).
 
-## Standing — 0.2.14.0, each case by its latest result (2026-12-29)
+## Standing — 0.2.15.0, each case by its latest result (2026-12-29)
 
 Aggregated from every run since round 4: each case counted by its latest result, harness errors skipped, the 3
 set-apart cases (finder-007, finder-012, finder-013) and calendar-009 not scored. 30 of the 96 ran on 0.2.10.x–0.2.11.0,

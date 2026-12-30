@@ -2,6 +2,7 @@
 // and the delegation bridge. The renderer handles media and UI only.
 import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, Notification, screen, session, shell, systemPreferences, Tray } from "electron";
 import { IDLE_HANGUP_MS, shouldHangUp } from "../shared/idle";
+import { ConversationStore, titleOf, toEntries, worthKeeping } from "./conversations";
 import { ClaudeBackend, chooseBackend } from "./claude/claudeBackend";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, statSync } from "node:fs";
@@ -38,7 +39,7 @@ import { fitInside, initialBounds, minSizeFor, sameRect } from "../shared/fit";
 import { formatNotes, notesFor, notesLine, parseNotes } from "../shared/notes";
 import { maskFractions, PASSWORD_APP_BUNDLES, PASSWORD_PROCESS_NAMES, sameMasks, type MaskRect } from "../shared/masks";
 import { getLang, resolveLang, setLang, tr } from "../shared/i18n";
-import { IPC, type UiCommand, type AppState, type OverlayMark, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary } from "../shared/types";
+import { IPC, type UiCommand, type AppState, type OverlayMark, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary, type ThreadHistory, type ConversationEntry } from "../shared/types";
 
 const DEFAULT_SETTINGS: Settings = {
   language: "system",
@@ -61,6 +62,7 @@ const DEFAULT_SETTINGS: Settings = {
   skydivePlanner: true,
   skydivePlannerModel: "gpt-6.1-terra",
   skydiveStrongModel: "gpt-6.3-astra",
+  saveConversations: true,
   skydiveDoneCheck: "decider",
   skydiveRouter: "auto",
   skydiveDeciderModel: "jev-latest",
@@ -1481,6 +1483,27 @@ function layoutCommand(text: string): boolean {
 let layoutTimer: NodeJS.Timeout | null = null;
 let layoutDone = 0;
 
+/** Conversations kept on this Mac (src/main/conversations.ts); the call being kept starts here. */
+let convStore: ConversationStore | null = null;
+const conversations = () => (convStore ??= new ConversationStore(path.join(app.getPath("userData"), "conversations")));
+let callStart: { at: number; index: number } | null = null;
+/** The call ended: keep what was said, unless turned off in Settings (owner, 2026-12-30: on by default). */
+function keepConversation(): void {
+  const start = callStart;
+  callStart = null;
+  if (!start || !state.settings.saveConversations) return;
+  const tasks = [...bridge.history, ...(bridge.taskView() ? [bridge.taskView()!] : [])];
+  const entries = toEntries(bridge.transcriptEntries.slice(start.index), tasks);
+  if (!worthKeeping(entries)) return;
+  const id = new Date(start.at).toISOString().replace(/[:.]/g, "-");
+  try {
+    conversations().save({ id, title: titleOf(entries), startedAt: start.at, endedAt: Date.now(), turns: entries.filter((x) => x.role !== "system").length, entries });
+    log("conv.saved", { id, entries: entries.length });
+  } catch (err) {
+    log("conv.save.error", String(err).slice(0, 200));
+  }
+}
+
 /** The last time anything was said, heard or done in the call (the idle hang-up counts from it). */
 let lastActivity = Date.now();
 /** Every 15 s: a call quiet for 3 minutes, with nothing running or waiting, is ended so it stops being billed (owner,
@@ -2055,7 +2078,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveStrongModel", "skydiveDoneCheck", "skydiveRouter", "skydiveDeciderModel", "skydiveDeciderBaseUrl", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveStrongModel", "saveConversations", "skydiveDoneCheck", "skydiveRouter", "skydiveDeciderModel", "skydiveDeciderBaseUrl", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];
@@ -2106,6 +2129,7 @@ function registerIpc(): void {
     if (gen !== liveGen) return r;
     if (r.ok && r.sessionId) {
       state.live = { ...state.live, status: "connected", sessionId: r.sessionId, usageSeconds: 0 };
+      callStart = { at: Date.now(), index: bridge.transcriptEntries.length };
       bridge.sessionStarted(r.sessionId);
     } else {
       state.live = { ...state.live, status: "error", error: r.error ?? tr("创建会话失败", "Could not create the session") };
@@ -2158,6 +2182,7 @@ function registerIpc(): void {
     if (hangUp) liveGen++; // a session still being created is not shown when it arrives
     if (hangUp || sessionId === state.live.sessionId) state.live = { ...state.live, status: "idle", sessionId: null };
     pushState();
+    keepConversation();
     // SkyLive and its call go together (owner, 2026-12-29: the call ended in the window and the capsule stayed, its
     // buttons dead). Hung up by the user: SkyLive stops too. Dropped: one reconnect, then SkyLive stops.
     if (!skydive.state.active || stopRequested || ["superseded", "restart", "app_quit"].includes(reason)) return;
@@ -2234,6 +2259,32 @@ function registerIpc(): void {
     pushState();
   });
 
+  ipcMain.handle(IPC.listConversations, (e) => (fromWin(e) ? conversations().list() : []));
+  ipcMain.handle(IPC.readConversation, (e, id: string) => (fromWin(e) ? conversations().read(String(id)) : null));
+  ipcMain.handle(IPC.deleteConversation, (e, id: string) => { if (fromWin(e)) conversations().remove(String(id)); });
+  // A Codex thread to look at: its turns read, the messages and what it did written out (resuming it is separate).
+  ipcMain.handle(IPC.readThread, async (e, id: string): Promise<ThreadHistory | null> => {
+    if (!fromWin(e) || !codex) return null;
+    try {
+      const r = await codex.request<any>("thread/read", { threadId: String(id), includeTurns: true });
+      const t = r?.thread ?? {};
+      const entries: ConversationEntry[] = [];
+      for (const turn of Array.isArray(t.turns) ? t.turns : []) {
+        for (const it of Array.isArray(turn.items) ? turn.items : []) {
+          if (it?.type === "userMessage") {
+            const text = (Array.isArray(it.content) ? it.content : []).map((c: any) => (c?.type === "text" ? String(c.text ?? "") : "")).join("").trim();
+            if (text) entries.push({ role: "user", text: text.slice(0, 4000) });
+          } else if (it?.type === "agentMessage" && typeof it.text === "string" && it.text.trim()) entries.push({ role: "assistant", text: it.text.trim().slice(0, 8000) });
+          else if (it?.type === "commandExecution" && it.command) entries.push({ role: "system", text: tr(`运行：${String(it.command).slice(0, 200)}`, `Ran: ${String(it.command).slice(0, 200)}`) });
+          else if (it?.type === "fileChange") entries.push({ role: "system", text: tr("改了文件", "Changed files") });
+        }
+      }
+      return { id: String(t.id ?? id), name: t.name ?? null, cwd: t.cwd ?? null, entries };
+    } catch (err) {
+      log("codex.readThread.error", String(err).slice(0, 200));
+      return null;
+    }
+  });
   ipcMain.handle(IPC.listThreads, async (e): Promise<ThreadSummary[]> => {
     if (!fromWin(e) || !codex) return [];
     const res = await codex.request<any>("thread/list", { limit: 30 });

@@ -348,3 +348,15 @@ html.capsule-window, html.capsule-window body, html.capsule-window #root { backg
 /* The layout button in the composer: icon and its name on one line (the name wrapped under the bar, 2026-12-30). */
 .icon-btn.layout-btn { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; white-space: nowrap; border-radius: 16px; font-size: 12.5px; font-weight: 600; }
 .layout-btn .layout-label { white-space: nowrap; }
+
+/* Saved conversations and Codex threads, looked at instead of the current conversation (2026-12-30). */
+.side-label { padding: 6px 10px 2px; color: var(--muted); font-size: 12px; }
+.nav-item.recent .when { margin-left: auto; color: var(--muted); font-size: 11.5px; flex: none; padding-left: 8px; }
+.view-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 4px 0 14px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.view-title { font-size: 16px; font-weight: 650; }
+.view-sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.view-actions { display: flex; gap: 8px; flex: none; }
+.pill-btn { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 14px; padding: 5px 12px; font-size: 12.5px; cursor: pointer; }
+.pill-btn:hover:not(:disabled) { border-color: var(--accent); }
+.pill-btn:disabled { opacity: 0.5; cursor: default; }
+.pill-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }

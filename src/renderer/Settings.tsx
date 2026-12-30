@@ -343,6 +343,9 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
     ),
     privacy: (
       <>
+        <Section title={tr("留在本机的内容", "Kept on this Mac")}>
+          <Row title={tr("保存对话记录", "Keep conversations")} desc={tr("每次通话结束后，把对话（你说的、GPT-Live 说的、交给后台的任务和结果）存在本机的应用数据目录里，侧边栏“对话”里可以查看和删除；只在本机，不上传", "When a call ends, keep its conversation (what you said, what GPT-Live said, the tasks handed off and their results) in the app's data folder on this Mac; see and delete them under Conversations in the sidebar. Only on this Mac, never uploaded")}><Switch label={tr("保存对话记录", "Keep conversations")} checked={st.saveConversations !== false} onChange={(v) => save({ saveConversations: v })} /></Row>
+        </Section>
         <Section title={tr("发给 Azure 的内容", "Sent to Azure")}>
           <Row title="GPT-Live" desc={tr("通话时的麦克风声音；共享时的画面（整个桌面、一个窗口或摄像头），共享期间一直在发", "Your microphone during a call; while sharing, the picture (whole desktop, one window or the camera), sent the whole time")} />
           <Row title={tr("gpt-realtime（静默操作）", "gpt-realtime (silent acting)")} desc={tr("你的请求文字、当前应用的按钮和输入框名字（不含密码框内容）、该应用的备注", "The text of your request, the names of the buttons and fields of the app in use (never password field contents), that app's notes")} />
