@@ -1,11 +1,13 @@
 // README demo recordings (GIF) from REAL runs of the installed app: real Azure, test data only.
-//   node scripts/readme-demos.mjs [excel] [typing] [voice] [share]   → docs/images/demo-*.gif (look at every one before committing)
-// excel (the README's top picture): Excel full screen, nothing of the desktop, the capsule floating on it as it is.
+//   node scripts/readme-demos.mjs [excel] [voice] [share] [typing]   → docs/images/demo-*.gif (look at every one before committing)
+// How they are filmed (owner, 2026-12-30): nothing of the desktop, and the capsule exactly as the app shows it (its
+// preview folded with its own Hide), floating on the work.
+//   excel, voice, share: the target app full screen (its own space); the Azure Live window is not in the picture.
+//   typing: the one that shows the app itself: its window and Finder side by side, filling the screen below the
+//   menu bar, the request typed into its input box.
 // --alc-demo hides the resource name; --alc-record lets the capsule show in a screen recording. English UI and English
-// requests: one set for both READMEs (owner, 2026-12-30). Voice requests are synthesized English speech (macOS `say`)
-// played as the microphone; the recording has no sound.
-// The screen region holds only the app's window, the target app's window and the capsule; other apps are hidden
-// while recording and shown again after. Everything a scene creates is removed after it.
+// requests: one set for both READMEs. Voice requests are synthesized English speech (macOS `say`) played as the
+// microphone; the recording has no sound. Everything a scene creates is removed after it.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -70,29 +72,8 @@ async function typeVisibly(text) {
 // ---- the screen --------------------------------------------------------------------------------------------
 const SCREEN = osa('tell application "Finder" to get bounds of window of desktop').split(", ").map(Number); // 0,0,W,H
 const [SW, SH] = [SCREEN[2], SCREEN[3]];
-// The Dock stays out of the picture: the windows end above it.
-const DOCK_H = (() => { const v = osa('tell application "System Events" to tell process "Dock" to get size of list 1').split(", ").map(Number); return v.length === 2 && v[1] > 0 && v[1] < 200 ? v[1] : 0; })();
-let BOTTOM = SH - DOCK_H - 8; // and inside the work area the app keeps its window in (read once it runs)
-// Below the capsule (top-centre, y 44, 149 high with its preview folded, 2026-12-30); checked once SkyLive runs.
-let TOP = 205;
-// The main window's minimum width is 980; top-left, it also covers the desktop widgets there.
-const mainRect = () => [8, TOP, 980, BOTTOM - TOP];
-const targetRect = () => [996, TOP, SW - 996 - 8, BOTTOM - TOP];
-let REGION = [0, 36, SW, BOTTOM + 4 - 36];
-let CAP_RECT = null; // the capsule on screen, in points
-/** ffmpeg boxes (in the recording's pixels) over everything in the region that is not the capsule or the two
- *  windows: the desktop's own files and widgets around them never get into a recording. */
-function maskBoxes() {
-  const k = `iw/${REGION[2]}`, oy = REGION[1];
-  const box = (x, y, w, h) => (w > 0 && h > 0 ? `drawbox=x=${x}*${k}:y=${y - oy}*${k}:w=${w}*${k}:h=${h}*${k}:color=0xE4EAF2:t=fill` : null);
-  const c = CAP_RECT ?? { x: 0, y: oy, w: 0, h: 0 };
-  return [
-    box(0, oy, c.x, TOP - oy), box(c.x + c.w, oy, SW - c.x - c.w, TOP - oy), // beside the capsule
-    box(c.x, c.y + c.h, c.w, TOP - c.y - c.h), // under it, above the windows
-    box(0, TOP, 8, BOTTOM - TOP), box(988, TOP, 8, BOTTOM - TOP), box(SW - 8, TOP, 8, BOTTOM - TOP), // the gaps
-    box(0, BOTTOM, SW, REGION[1] + REGION[3] - BOTTOM),
-  ].filter(Boolean).join(",");
-}
+// The work area (below the menu bar, above the Dock), read from the app once it runs.
+let WTOP = 37, BOTTOM = SH;
 /** Move and size an app's window: the one named `title`, else its first window that is not minimized. */
 function place(proc, [x, y, w, h], title) {
   if (proc === "Azure Live for Codex") {
@@ -140,14 +121,6 @@ function minimizeOthers(proc, keepTitle) {
 function restoreMinimized() { for (const [p, n] of minimized) osa(`tell application "System Events" to set value of attribute "AXMinimized" of window ${JSON.stringify(n)} of process ${JSON.stringify(p)} to false`); minimized = []; }
 function showHidden() { for (const p of hidden) osa(`tell application "System Events" to set visible of process ${JSON.stringify(p)} to true`); hidden = []; }
 
-/** Record the region until stop(): SIGINT ends screencapture and writes the file (with -V it discards it). */
-function record(file) {
-  const p = spawn("screencapture", ["-x", "-v", `-R${REGION.join(",")}`, file], { stdio: "ignore" });
-  // The exit is watched from the start (an exit before stop() was missed and the run waited forever, 2026-12-30),
-  // and stop() gives up after 15 s.
-  const exited = new Promise((r) => p.once("exit", r));
-  return { stop: async () => { if (p.exitCode === null && p.signalCode === null) p.kill("SIGINT"); await Promise.race([exited, sleep(15000)]); } };
-}
 /** Record the whole screen with ffmpeg, no pointer. `screencapture -v` stopped by itself 15 s into the full-screen
  *  Excel scene, right as SkyLive began acting (2026-12-30); ffmpeg is stopped with "q" on its stdin. */
 function recordScreen(file) {
@@ -157,9 +130,10 @@ function recordScreen(file) {
   const exited = new Promise((r) => p.once("exit", r));
   return { stop: async () => { if (p.exitCode === null && p.signalCode === null) { p.stdin.write("q"); p.stdin.end(); } await Promise.race([exited, sleep(15000)]); } };
 }
-/** MOV → GIF: `speed`× faster, 7 frames a second, 1000 px wide, its own palette. */
-function toGif(mov, gif, speed = 1.5, masks = true) {
-  sh("ffmpeg", ["-y", "-loglevel", "error", "-i", mov, "-vf", `${masks ? `${maskBoxes()},` : ""}setpts=PTS/${speed},fps=7,scale=1000:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff:max_colors=160[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, gif], 300000);
+/** Screen video → GIF: `speed`× faster, 7 frames a second, 1000 px wide, its own palette; `crop` = [y, h] in points. */
+function toGif(mov, gif, speed = 2, crop = null) {
+  const c = crop ? `crop=iw:${crop[1]}*iw/${SW}:0:${crop[0]}*iw/${SW},` : "";
+  sh("ffmpeg", ["-y", "-loglevel", "error", "-i", mov, "-vf", `${c}setpts=PTS/${speed},fps=7,scale=1000:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff:max_colors=160[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, gif], 300000);
   return Math.round(statSync(gif).size / 1024);
 }
 
@@ -183,240 +157,231 @@ async function launch() {
   let st;
   for (let i = 0; i < 80; i++) { await sleep(500); try { st = await state(); if (st?.codex.status === "ready") break; } catch { /* starting */ } }
   before ??= st.settings;
-  // The app moves its window back inside the display's work area (above the Dock): the windows end there.
   const work = await ev("({ top: screen.availTop, h: screen.availHeight })").catch(() => null);
-  if (work && work.top + work.h - 4 < BOTTOM) { BOTTOM = work.top + work.h - 4; REGION = [0, 36, SW, BOTTOM + 4 - 36]; console.log("work area ends at", work.top + work.h); }
+  if (work) { WTOP = work.top; BOTTOM = work.top + work.h; }
   await ev(`window.azureLive.saveSettings({ skydiveActMode: "background", skydiveRoute: "auto", skydiveDirectClick: true })`);
 }
 const made = [];
 
-let keepApps = [];
+let previewFolded = false;
+/** SkyLive on, connected; the capsule's preview folded with its own Hide (opened again at the end). */
 async function skydiveOn() {
   void ev("window.azureLive.skydive('start')");
-  await waitFor(async () => { const s = await state(); return s.skydive.active && s.live.status === "connected"; }, 45000);
+  if (!(await waitFor(async () => { const s = await state(); return s.skydive.active && s.live.status === "connected"; }, 45000))) throw new Error("SkyLive did not start");
   await sleep(2500);
-  // Starting SkyLive can bring a hidden app's window back (the warm-up): hide again, our window in front.
-  if (keepApps.length) { hideOthers(keepApps); osa('tell application "Azure Live for Codex" to activate'); await sleep(500); }
-  // The capsule's picture preview (a small copy of the whole screen) is folded; it is opened again at the end.
   if (await ev("(()=>{ if(!document.querySelector('.cap-preview img')) return false; document.querySelector('.cap-preview-head button.link').click(); return true; })()", CAP).catch(() => false)) previewFolded = true;
   await sleep(700);
-  CAP_RECT = await ev("(()=>{ const r=document.querySelector('.capsule-root').getBoundingClientRect(); return { x: Math.round(screenX + r.x), y: Math.round(screenY + r.y), w: Math.round(r.width), h: Math.round(r.height) }; })()", CAP).catch(() => null);
-  const top = CAP_RECT ? CAP_RECT.y + CAP_RECT.h + 12 : 200;
-  if (top !== TOP) { TOP = top; place(sceneApp, targetRect(), sceneTitle); place("Azure Live for Codex", mainRect()); osa('tell application "Azure Live for Codex" to activate'); await sleep(800); }
-  console.log("capsule", JSON.stringify(CAP_RECT), "windows from y", TOP, "to", BOTTOM);
 }
-let previewFolded = false, sceneApp = null, sceneTitle = null;
 async function skydiveOff() { await ev("window.azureLive.skydive('stop')").catch(() => undefined); await sleep(2000); }
+/** Done: the app's "Done: …" line in the conversation, then out of acting. */
+async function untilDone(ms = 150000) {
+  const ok = await waitFor(async () => (await state()).transcript.some((t) => t.role === "system" && /^Done: /.test(t.text)), ms);
+  await waitFor(async () => (await state()).skydive.phase !== "acting", 15000);
+  return ok;
+}
+const ax = (proc, win, attr) => `attribute ${JSON.stringify(attr)} of window ${JSON.stringify(win)} of process ${JSON.stringify(proc)}`;
+/** Cancel any dialog a step left open (Excel's Go To, once): it blocks closing the window and quitting. */
+function cancelDialogs(proc) {
+  osa(`tell application "System Events" to tell process ${JSON.stringify(proc)} to repeat with d in (every window whose subrole is "AXDialog")`, 'if exists button "Cancel" of d then click button "Cancel" of d', "end repeat");
+}
+
+/** A full-screen scene: setup() opens the target window (its title returned) and prepares the speech; the app
+ *  starts, the window goes full screen, SkyLive starts, the whole screen is recorded while act() runs. */
+async function fullScene(name, { app, setup, ready, act, cleanup, speed = 2 }) {
+  let title = null, full = false;
+  try {
+    title = await setup();
+    await launch();
+    minimizeOthers(app, title);
+    osa(`tell application ${JSON.stringify(app)} to activate`);
+    await sleep(800);
+    osa(`tell application "System Events" to set value of ${ax(app, title, "AXFullScreen")} to true`);
+    full = true;
+    await sleep(2500); // the full-screen animation
+    await ready?.();
+    await skydiveOn();
+    osa(`tell application ${JSON.stringify(app)} to activate`);
+    await sleep(1500);
+    const mov = path.join(WORK, `${name}.mp4`);
+    const rec = recordScreen(mov);
+    const mark = statSync(logFile).size;
+    try { await sleep(1000); await act(); await sleep(4000); } finally { await rec.stop(); await skydiveOff(); silence(); }
+    // Another app in front while recording (the owner's terminal got into a TextEdit take, 2026-12-30): the take is
+    // thrown away, never turned into a GIF.
+    const other = logSince(mark, "skydive.target").find((t) => t.app && t.app !== app && t.via === "frontmost");
+    if (other) { console.log(`${name}: ${other.app} came in front while recording — no GIF`); return; }
+    made.push(`demo-${name}.gif ${toGif(mov, path.join(OUT, `demo-${name}.gif`), speed)} KB`);
+  } finally {
+    cancelDialogs(app);
+    if (full && osa(`tell application "System Events" to get value of ${ax(app, title, "AXFullScreen")}`) === "true") {
+      osa(`tell application "System Events" to set value of ${ax(app, title, "AXFullScreen")} to false`);
+      await sleep(2500);
+    }
+    await cleanup().catch((e) => console.log("cleanup", e.message));
+    restoreMinimized();
+  }
+}
 
 try {
-  /** One recorded scene: arrange the windows, start SkyLive (the session plays mic.wav), act, record, GIF. */
-  async function scene(name, { app, setup, act, cleanup, speed = 2 }) {
-    const title = await setup();
-    await launch(); // after setup: the voice scenes' speech is in mic.wav before the app reads it
-    keepApps = ["Azure Live for Codex", app];
-    sceneApp = app; sceneTitle = title;
-    hideOthers(keepApps);
-    minimizeOthers(app, title);
-    place(app, targetRect(), title);
-    place("Azure Live for Codex", mainRect());
-    osa('tell application "Azure Live for Codex" to activate');
-    await sleep(800);
-    // SkyLive starts BEFORE the recording: starting it can bring a hidden window back for a moment (a terminal
-    // with the owner's workspace names got into a frame), and skydiveOn() hides them again.
-    await skydiveOn();
-    await sleep(1500); // the target window drawn before the first frame
-    const mov = path.join(WORK, `${name}.mov`);
-    const rec = record(mov);
-    try {
-      await sleep(1200);
-      await act();
-      await sleep(3000);
-    } finally {
-      await rec.stop();
-      await skydiveOff();
-      await cleanup().catch((e) => console.log("cleanup", e.message));
-      restoreMinimized();
-      showHidden();
-    }
-    made.push(`demo-${name}.gif ${toGif(mov, path.join(OUT, `demo-${name}.gif`), speed)} KB`);
-  }
-  // Done: the planner's outcome, or a one-go step (gpt-realtime / a direct click) timed in skydive.timing.
-  const untilPlanner = async (m, ms = 90000) => { const r = await waitFor(async () => logSince(m, "skydive.planner")[0] || logSince(m, "skydive.timing")[0], ms); if (r) await sleep(5000); return r; };
-
   if (want("excel")) {
-    // Excel full screen (its own space: no desktop, no other window), a new blank workbook at 200 %; the request is
-    // spoken. The capsule is filmed exactly as the app shows it (owner, 2026-12-30: never restyled for a recording);
-    // only its preview is folded, with its own Hide button, and opened again after.
+    // A new blank workbook at 200 %; the request is spoken.
     const X = (s) => osa(`tell application "Microsoft Excel" to ${s}`);
     const excelWasRunning = osa('application "Microsoft Excel" is running') === "true";
-    let book = null, full = false;
-    speech("In A1 type Customer, B1 Amount, A2 Alice, B2 300, A3 Bob, B3 120, and put the sum in B4.", 14);
-    await launch();
-    try {
-      sh("open", ["-a", "Microsoft Excel"]);
-      await waitFor(async () => osa('application "Microsoft Excel" is running') === "true", 20000);
-      await sleep(3000);
-      if (!excelWasRunning) { X("close every workbook saving no"); await sleep(800); }
-      const had = X("get name of every workbook").split(", ").filter(Boolean);
-      X("make new workbook");
-      await sleep(1500);
-      book = X("get name of every workbook").split(", ").find((n) => n && !had.includes(n)) ?? null;
-      if (!book) throw new Error("no new workbook");
-      minimizeOthers("Microsoft Excel", book);
-      X("activate");
-      await sleep(800);
-      osa(`tell application "System Events" to tell process "Microsoft Excel" to set value of attribute "AXFullScreen" of window ${JSON.stringify(book)} to true`);
-      full = true;
-      await sleep(2500); // the full-screen animation
-      X("set zoom of active window to 200");
-      await sleep(800);
-      void ev("window.azureLive.skydive('start')");
-      await waitFor(async () => { const s = await state(); return s.skydive.active && s.live.status === "connected"; }, 45000);
-      await sleep(2500);
-      if (await ev("(()=>{ if(!document.querySelector('.cap-preview img')) return false; document.querySelector('.cap-preview-head button.link').click(); return true; })()", CAP).catch(() => false)) previewFolded = true;
-      X("activate");
-      await sleep(1500);
-      const mov = path.join(WORK, "excel.mp4");
-      const rec = recordScreen(mov);
-      try {
-        await sleep(1000);
-        // Done: the app's "Done: …" line in the conversation (a log line from before the request ended it early).
-        await waitFor(async () => (await state()).transcript.some((t) => t.role === "system" && /^Done: /.test(t.text)), 150000);
-        await waitFor(async () => (await state()).skydive.phase !== "acting", 15000);
-        await sleep(4000);
-      } finally {
-        await rec.stop();
-        await skydiveOff();
-        silence();
-      }
-      made.push(`demo-excel.gif ${toGif(mov, path.join(OUT, "demo-excel.gif"), 2, false)} KB`);
-    } finally {
-      // A dialog the planner opened (Go To, once) blocks closing the workbook and quitting: cancelled first.
-      osa('tell application "System Events" to tell process "Microsoft Excel" to repeat with d in (every window whose subrole is "AXDialog")', 'if exists button "Cancel" of d then click button "Cancel" of d', 'end repeat');
-      if (full && osa(`tell application "System Events" to tell process "Microsoft Excel" to get value of attribute "AXFullScreen" of window ${JSON.stringify(book)}`) === "true") { osa(`tell application "System Events" to tell process "Microsoft Excel" to set value of attribute "AXFullScreen" of window ${JSON.stringify(book)} to false`); await sleep(2500); }
-      if (book) X(`close workbook ${JSON.stringify(book)} saving no`);
-      restoreMinimized();
-      if (!excelWasRunning) X("quit saving no");
-    }
-  }
-
-  let finderSidebarHidden = false;
-  if (want("typing")) {
-    // Finder: a demo folder on the Desktop with a few photos and other files; typed request.
-    const dir = path.join(os.homedir(), "Desktop", "SkyLive demo");
-    await scene("typing", {
-      app: "Finder",
+    let book = null;
+    await fullScene("excel", {
+      app: "Microsoft Excel",
       setup: async () => {
-        rmSync(dir, { recursive: true, force: true });
-        mkdirSync(dir, { recursive: true });
-        for (const [f, c] of [["Trip - beach.jpg", "#3a8fd6"], ["Trip - summit.jpg", "#4caf6e"], ["Cat.png", "#e0a13a"]]) sh("magick", ["-size", "640x480", `gradient:${c}-white`, path.join(dir, f)]);
-        writeFileSync(path.join(dir, "Quarterly report.pdf"), "%PDF-1.4\n");
-        writeFileSync(path.join(dir, "Budget.csv"), "Item,Amount\n");
-        writeFileSync(path.join(dir, "Meeting notes.txt"), "Next Monday 10:00\n");
-        osa(`tell application "Finder" to open (POSIX file ${JSON.stringify(dir)} as alias)`, 'tell application "Finder" to set current view of front window to icon view');
+        speech("In A1 type Customer, B1 Amount, A2 Alice, B2 300, A3 Bob, B3 120, and put the sum in B4.", 14);
+        sh("open", ["-a", "Microsoft Excel"]);
+        await waitFor(async () => osa('application "Microsoft Excel" is running') === "true", 20000);
+        await sleep(3000);
+        // Started for this run: the blank workbook Excel opens at launch is closed, so ours is its only window.
+        if (!excelWasRunning) { X("close every workbook saving no"); await sleep(800); }
+        const had = X("get name of every workbook").split(", ").filter(Boolean);
+        X("make new workbook");
         await sleep(1500);
-        // The sidebar lists the owner's favourites (the home folder's name) and tags: hidden in this window, shown
-        // again before it closes (Finder keeps the last choice for new windows).
-        osa('tell application "Finder" to activate');
-        if (osa('tell application "System Events" to tell process "Finder" to exists menu item "Hide Sidebar" of menu "View" of menu bar 1') === "true") {
-          osa('tell application "System Events" to tell process "Finder" to click menu item "Hide Sidebar" of menu "View" of menu bar 1');
-          finderSidebarHidden = true;
-          await sleep(500);
-        }
-        return "SkyLive demo";
+        book = X("get name of every workbook").split(", ").find((n) => n && !had.includes(n)) ?? null;
+        if (!book) throw new Error("no new workbook");
+        return book;
       },
-      act: async () => {
-        const m = statSync(logFile).size;
-        await typeVisibly("Put the photos in this folder into a new folder called Photos");
-        await untilPlanner(m);
-      },
+      ready: async () => { X("set zoom of active window to 200"); await sleep(800); },
+      act: () => untilDone(),
       cleanup: async () => {
-        if (finderSidebarHidden) {
-          osa('tell application "Finder" to activate', 'tell application "Finder" to set index of (first window whose name is "SkyLive demo") to 1');
-          osa('tell application "System Events" to tell process "Finder" to click menu item "Show Sidebar" of menu "View" of menu bar 1');
-          finderSidebarHidden = false;
-          await sleep(400);
-        }
-        // Finder does not take "close every window whose name is": each window by its name.
-        for (const w of ["SkyLive demo", "Photos"]) osa(`tell application "Finder" to if exists window ${JSON.stringify(w)} then close window ${JSON.stringify(w)}`);
-        rmSync(dir, { recursive: true, force: true });
+        if (book) X(`close workbook ${JSON.stringify(book)} saving no`);
+        if (!excelWasRunning) X("quit saving no");
       },
     });
   }
 
   if (want("voice")) {
-    // TextEdit: an empty document; the request is spoken (synthesized speech as the microphone).
-    const doc = path.join(WORK, "Meeting notice.txt");
-    await scene("voice", {
+    // TextEdit: an empty document, zoomed in; the request is spoken.
+    // Rich text with a large font: readable at GIF size (View > Zoom In on a plain-text document, tried once, left
+    // the full-screen document with one element and nothing typed showed).
+    const doc = path.join(WORK, "Meeting notice.rtf");
+    const teWasRunning = osa('application "TextEdit" is running') === "true";
+    await fullScene("voice", {
       app: "TextEdit",
       setup: async () => {
-        writeFileSync(doc, "");
-        speech("In this document, write: Weekly meeting tomorrow at 10 a.m. in the third-floor meeting room. Please bring this week's progress.", 9);
+        // Empty large paragraphs first: what is typed after them is large and starts below the capsule (an empty
+        // document took TextEdit's default size, and the first line ran under the capsule).
+        writeFileSync(doc, "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss Helvetica;}}\\f0\\fs80 \\par\\par\\par\\par }");
+        speech("In this document, write: Weekly meeting tomorrow at 10 a.m. in the third-floor meeting room. Please bring this week's progress.", 14);
         sh("open", ["-a", "TextEdit", doc]);
         await sleep(1800);
-        return "Meeting notice.txt";
+        return "Meeting notice.rtf";
       },
-      act: async () => {
-        const m = statSync(logFile).size;
-        await untilPlanner(m, 120000);
-      },
+      ready: async () => { osa('tell application "System Events" to tell process "TextEdit" to key code 125 using command down'); await sleep(500); },
+      act: () => untilDone(),
       cleanup: async () => {
-        osa('tell application "TextEdit" to close (every document whose name is "Meeting notice.txt") saving no');
-        // TextEdit was started for this scene: quit it when nothing else is open in it.
-        if (osa('tell application "TextEdit" to count documents') === "0") osa('tell application "TextEdit" to quit');
-        silence();
+        osa('tell application "TextEdit" to close (every document whose name is "Meeting notice.rtf") saving no');
+        if (!teWasRunning && osa('tell application "TextEdit" to count documents') === "0") osa('tell application "TextEdit" to quit');
       },
     });
   }
 
-  let site = null;
-  let sidebarsHidden = [];
-  let safariWasRunning = true;
   if (want("share")) {
     // Safari: a test invoice page; SkyLive shares the desktop; the question is spoken.
     const page = path.join(WORK, "invoice.html");
-    await scene("share", {
+    let site = null, sidebarsHidden = [];
+    const safariWasRunning = osa('application "Safari" is running') === "true";
+    await fullScene("share", {
       app: "Safari",
       setup: async () => {
-        writeFileSync(page, `<!doctype html><meta charset="utf-8"><title>Invoice INV-2026-118</title><style>body{font:26px -apple-system,sans-serif;margin:40px;color:#18202a}h1{font-size:34px}table{border-collapse:collapse;width:100%;margin-top:16px}td,th{border-bottom:1px solid #dde3ea;padding:10px;text-align:left}td.n,th.n{text-align:right}tr.t td{font-weight:700;border-top:2px solid #18202a}</style>
+        writeFileSync(page, `<!doctype html><meta charset="utf-8"><title>Invoice INV-2026-118</title><style>body{font:30px -apple-system,sans-serif;max-width:1150px;margin:190px auto 60px;color:#18202a}h1{font-size:40px}table{border-collapse:collapse;width:100%;margin-top:20px}td,th{border-bottom:1px solid #dde3ea;padding:12px;text-align:left}td.n,th.n{text-align:right}tr.t td{font-weight:700;border-top:2px solid #18202a}</style>
 <h1>Invoice INV-2026-118</h1><p>Example Tech Ltd. · 2026-12-20</p>
 <table><tr><th>Item</th><th class="n">Qty</th><th class="n">Unit price</th><th class="n">Amount</th></tr>
 <tr><td>Monitor</td><td class="n">2</td><td class="n">$1,299</td><td class="n">$2,598</td></tr>
 <tr><td>Keyboard</td><td class="n">3</td><td class="n">$349</td><td class="n">$1,047</td></tr>
 <tr><td>On-site installation</td><td class="n">1</td><td class="n">$200</td><td class="n">$200</td></tr>
 <tr class="t"><td>Total</td><td></td><td></td><td class="n">$3,845</td></tr></table>`);
-        speech("What is the total on this invoice, and which item costs the most?", 9);
-        safariWasRunning = osa('application "Safari" is running') === "true";
+        speech("What is the total on this invoice, and which item costs the most?", 14);
         site = spawn("python3", ["-I", "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", WORK], { stdio: "ignore" });
         await sleep(800);
         sh("open", ["-a", "Safari", "http://127.0.0.1:8765/invoice.html"]);
         await waitFor(async () => /Invoice/.test(osa('tell application "Safari" to get name of front window')), 15000);
         osa('tell application "Safari" to activate');
         await sleep(800);
-        // The sidebar shows the owner's own bookmarks (they got into a recording, 2026-12-29): hide it while
-        // recording, and show it again after only if it was showing.
+        // The sidebar shows the owner's own bookmarks: hidden while recording, shown again after only if it was.
         for (const which of ["Bookmarks Sidebar", "Sidebar"]) {
           if (osa(`tell application "System Events" to tell process "Safari" to exists menu item "Hide ${which}" of menu "View" of menu bar 1`) !== "true") continue;
           osa(`tell application "System Events" to tell process "Safari" to click menu item "Hide ${which}" of menu "View" of menu bar 1`);
           sidebarsHidden.push(which);
           await sleep(400);
         }
-        await sleep(1000);
         return "Invoice INV-2026-118";
       },
       act: async () => {
         const m = statSync(logFile).size;
-        await waitFor(async () => { const t = (await state()).transcript ?? []; return t.some((x) => x.role === "assistant" && /3,?845|3845/.test(x.text)) || logSince(m, "skydive.planner")[0]; }, 60000);
-        await sleep(4000);
+        await waitFor(async () => { const t = (await state()).transcript ?? []; return t.some((x) => x.role === "assistant" && /3,?845|three thousand eight hundred/i.test(x.text)) || logSince(m, "skydive.planner")[0]; }, 60000);
+        await sleep(3000);
       },
       cleanup: async () => {
         if (sidebarsHidden.length) osa('tell application "Safari" to activate');
         for (const which of sidebarsHidden.reverse()) osa(`tell application "System Events" to tell process "Safari" to click menu item "Show ${which}" of menu "View" of menu bar 1`);
-        sidebarsHidden = [];
-        osa('tell application "Safari" to close (every window whose name is "Invoice INV-2026-118")'); site?.kill(); silence();
+        osa('tell application "Safari" to close (every window whose name is "Invoice INV-2026-118")');
+        site?.kill();
         if (!safariWasRunning) osa('tell application "Safari" to quit');
       },
     });
+  }
+
+  if (want("typing")) {
+    // The one that shows the app: its window (left) and Finder (right) filling the screen below the menu bar, the
+    // capsule floating on them; other apps hidden while recording. A demo folder on the Desktop; typed request.
+    const dir = path.join(os.homedir(), "Desktop", "SkyLive demo");
+    let finderSidebarHidden = false;
+    try {
+      rmSync(dir, { recursive: true, force: true });
+      mkdirSync(dir, { recursive: true });
+      for (const [f, c] of [["Trip - beach.jpg", "#3a8fd6"], ["Trip - summit.jpg", "#4caf6e"], ["Cat.png", "#e0a13a"]]) sh("magick", ["-size", "640x480", `gradient:${c}-white`, path.join(dir, f)]);
+      writeFileSync(path.join(dir, "Quarterly report.pdf"), "%PDF-1.4\n");
+      writeFileSync(path.join(dir, "Budget.csv"), "Item,Amount\n");
+      writeFileSync(path.join(dir, "Meeting notes.txt"), "Next Monday 10:00\n");
+      osa(`tell application "Finder" to open (POSIX file ${JSON.stringify(dir)} as alias)`, 'tell application "Finder" to set current view of front window to icon view');
+      await sleep(1500);
+      // The sidebar lists the owner's favourites (the home folder's name) and tags: hidden in this window, shown
+      // again before it closes (Finder keeps the last choice for new windows).
+      osa('tell application "Finder" to activate');
+      if (osa('tell application "System Events" to tell process "Finder" to exists menu item "Hide Sidebar" of menu "View" of menu bar 1') === "true") {
+        osa('tell application "System Events" to tell process "Finder" to click menu item "Hide Sidebar" of menu "View" of menu bar 1');
+        finderSidebarHidden = true;
+        await sleep(500);
+      }
+      await launch();
+      const keep = ["Azure Live for Codex", "Finder"];
+      hideOthers(keep);
+      minimizeOthers("Finder", "SkyLive demo");
+      const h = BOTTOM - WTOP;
+      place("Finder", [980, WTOP, SW - 980, h], "SkyLive demo");
+      place("Azure Live for Codex", [0, WTOP, 980, h]);
+      osa('tell application "Azure Live for Codex" to activate');
+      await sleep(800);
+      await skydiveOn();
+      // Starting SkyLive can bring a hidden app's window back: hidden again, our window in front.
+      hideOthers(keep);
+      osa('tell application "Azure Live for Codex" to activate');
+      await sleep(1500);
+      const mov = path.join(WORK, "typing.mp4");
+      const rec = recordScreen(mov);
+      try {
+        await sleep(1200);
+        await typeVisibly("Put the photos in this folder into a new folder called Photos");
+        await untilDone();
+        await sleep(4000);
+      } finally { await rec.stop(); await skydiveOff(); }
+      made.push(`demo-typing.gif ${toGif(mov, path.join(OUT, "demo-typing.gif"), 2, [WTOP, h])} KB`);
+    } finally {
+      if (finderSidebarHidden) {
+        osa('tell application "Finder" to activate', 'tell application "Finder" to set index of (first window whose name is "SkyLive demo") to 1');
+        osa('tell application "System Events" to tell process "Finder" to click menu item "Show Sidebar" of menu "View" of menu bar 1');
+        await sleep(400);
+      }
+      // Finder does not take "close every window whose name is": each window by its name.
+      for (const w of ["SkyLive demo", "Photos"]) osa(`tell application "Finder" to if exists window ${JSON.stringify(w)} then close window ${JSON.stringify(w)}`);
+      rmSync(dir, { recursive: true, force: true });
+      restoreMinimized();
+      showHidden();
+    }
   }
 } finally {
   restoreMinimized();
