@@ -91,6 +91,8 @@ export function App() {
     (window as unknown as { __alcStats: () => unknown }).__alcStats = () => client.outboundStats();
     (window as unknown as { __alcKeyframe: () => unknown }).__alcKeyframe = () => client.keyframe();
     (window as unknown as { __alcAsk: (t: string) => void }).__alcAsk = (t) => client.ask(t);
+    // A spoken request in a test call (base64 WAV into the test microphone; scripts/macos-suite/run.mjs, input "voice").
+    (window as unknown as { __alcSpeak: (b64: string) => Promise<number> }).__alcSpeak = (b64) => client.speakE2E(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
     // P2 check: the colour of the outgoing frame at a point of the shared source (fractions), and the mask count.
     (window as unknown as { __alcFramePixel: (fx: number, fy: number) => unknown }).__alcFramePixel = (fx, fy) => client.framePixel(fx, fy);
     (window as unknown as { __alcMaskCount: () => number }).__alcMaskCount = () => client.maskCount;

@@ -20,6 +20,18 @@ ENV = HERE.parent.parent / "dataset" / "env" / "freefall"
 CASES = HERE.parent.parent / "dataset" / "cases"
 
 
+def with_dates(node):
+    """{date:-1} in a case (yesterday's diary, a day-named file) becomes that day, YYYY-MM-DD, when the case runs."""
+    from datetime import date, timedelta
+    if isinstance(node, str):
+        return re.sub(r"\{date:([+-]?\d+)\}", lambda m: (date.today() + timedelta(days=int(m.group(1)))).isoformat(), node)
+    if isinstance(node, list):
+        return [with_dates(x) for x in node]
+    if isinstance(node, dict):
+        return {k: with_dates(v) for k, v in node.items()}
+    return node
+
+
 def case_files():
     """Every case ready to run: a draft (no environment or check yet, dataset/cases/own) is listed in the catalog only."""
     return [f for f in sorted(CASES.glob("*/*.json"), key=lambda f: f.name) if not json.loads(f.read_text()).get("draft")]
@@ -96,7 +108,7 @@ def main():
     elif op == "cases":
         out = []
         for f in case_files():
-            c = json.loads(f.read_text())
+            c = with_dates(json.loads(f.read_text()))
             out.append({**c, "_steps": [step_compat(vocab.guest_step(s)) for s in c["start"]["steps"]], "_check": check_tree(c["check"]),
                         "_task_checks": [check_tree(t) for t in c.get("task_checks", [])]})
         print(json.dumps(out, ensure_ascii=False))

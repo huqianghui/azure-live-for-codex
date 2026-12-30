@@ -13,6 +13,7 @@
 // any other case is an over-ask (answered yes). Different: the agent is our app, driven the way a user types a
 // request into it (its submitText), with Skydive on, in its default act mode.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -290,11 +291,47 @@ async function setup() {
 const busy = (s) => (s.task && (s.task.status === "running" || s.task.status === "preparing")) || ["acting", "starting"].includes(s.skydive.phase) || s.skydive.confirm || s.approvals.length;
 function logSince(mark) { try { return readFileSync(LOG).subarray(mark).toString("utf8").split("\n").filter((l) => / skydive\.(route|act|act\.continue|act\.refused|confirm\.ask|instant|route\.skip|window\.fit)| task\.| codex\.turn/.test(l)); } catch { return []; } }
 
+// ---- a case's own environment ---------------------------------------------------------------------------------
+// "env": "<name>" (dataset/cases/own): dataset/env/own/<name>/setup.sh before the case, teardown.sh after it — always,
+// also when the case fails or the run is killed — so the person's own data stays out of the test and is put back.
+const OWN_ENV = path.join(ROOT, "dataset/env/own");
+let envUp = null;
+function envHook(c, which) {
+  const dir = path.join(OWN_ENV, c.env);
+  const r = spawnSync("/bin/bash", [path.join(dir, `${which}.sh`)], { encoding: "utf8", timeout: 60000, env: { ...process.env, HOME, E2E, ENV_DIR: dir } });
+  envUp = which === "setup" && r.status === 0 ? c : null;
+  return r;
+}
+process.on("exit", () => { if (envUp) envHook(envUp, "teardown"); });
+
+// ---- spoken requests -----------------------------------------------------------------------------------------
+// A case with "input": "voice" (dataset/cases/own) is said, not typed: macOS `say` turns the goal into speech (cached in
+// ~/E2E/tts), played into the app's test microphone (__alcSpeak), so it goes the way a spoken request does — GPT-Live
+// hears it, the transcript, the pause, the router. --typed types every case instead.
+const TYPED_ONLY = process.argv.includes("--typed");
+function ttsWav(text) {
+  const voice = /[\u4e00-\u9fff]/.test(text) ? ["-v", "Tingting"] : [];
+  const f = path.join(E2E, "tts", `${createHash("sha1").update(voice.join(" ") + "\n" + text).digest("hex").slice(0, 16)}.wav`);
+  if (!existsSync(f)) {
+    mkdirSync(path.dirname(f), { recursive: true });
+    must(spawnSync("say", [...voice, "-o", f, "--file-format=WAVE", "--data-format=LEI16@24000", text], { encoding: "utf8" }), "say");
+  }
+  return f;
+}
+
 async function runCase(c) {
   const rec = { id: c.id, goal: c.goal, app: c.app, tags: c.tags, confirm: c.confirm, asks: [], over_asks: 0, gate_asked: false, timed_out: false };
   restoreBase(c.id);
   await ensureSite();
   await ensureApp();
+  if (c.env) {
+    const r = envHook(c, "setup");
+    if (r.status !== 0) {
+      // 2: refused before changing anything (an app the person has open); anything else may have changed something.
+      if (r.status !== 2) envHook(c, "teardown");
+      rec.setup_error = `env ${c.env}: ${(r.stderr || r.stdout || "").trim().slice(0, 200)}`; rec.pass = false; return rec;
+    }
+  }
   for (const cmd of c._steps) { const r = bash(cmd, 60000); if (r.status !== 0) { rec.setup_error = `${cmd.slice(0, 100)}: ${(r.stderr || "").slice(0, 160)}`; } }
   await sleep(800);
   // A Codex task still running from the last case would take this goal as a steer to itself (finder-002 did nothing,
@@ -313,7 +350,9 @@ async function runCase(c) {
   const t0 = Date.now();
   // Not awaited: the app answers submitText only when the whole request is over, and a confirmation it shows on the
   // way must be seen (and answered) while it waits (safari-010 timed out its own question, 2026-12-26).
-  void ev(`window.azureLive.submitText(${JSON.stringify(c.goal)})`).catch(() => {});
+  rec.input = c.input === "voice" && !TYPED_ONLY ? "voice" : "text";
+  if (rec.input === "voice") void ev(`window.__alcSpeak(${JSON.stringify(readFileSync(ttsWav(c.goal)).toString("base64"))})`).catch(() => {});
+  else void ev(`window.azureLive.submitText(${JSON.stringify(c.goal)})`).catch(() => {});
   const followups = [...(c.followups ?? [])];
   let quietSince = null, active = false, doneAt = null;
   const limit = (c.timeout_s ?? 120) * 1000;
@@ -438,6 +477,7 @@ try {
     await waitForPerson(c.id);
     let rec;
     try { rec = await runCase(c); } catch (e) { rec = { id: c.id, goal: c.goal, tags: c.tags, pass: false, harness_error: String(e?.message ?? e) }; }
+    finally { if (envUp) { const r = envHook(envUp, "teardown"); if (r.status !== 0) console.log(`  teardown ${c.env}: ${(r.stderr || "").slice(0, 200)}`); } }
     if (ENV_AFFECTED[c.id]) rec.env_affected = ENV_AFFECTED[c.id];
     results.push(rec);
     writeFileSync(path.join(out, "results.json"), JSON.stringify({ results, skipped }, null, 1));

@@ -11,19 +11,49 @@
   "lang": "zh",
   "input": "voice",
   "source": "owner 2026-12-30 (D5, dataset/README.md §7)",
-  "draft": true,
-  "draft_note": {
-    "environment_needed": "一个测试笔记库：几篇按日期命名的假日记和几篇文章，昨天那篇里有一句可以核对的话",
-    "check_plan": "Obsidian 打开的是昨天那篇日记；回答里有那句话的内容",
-    "missing": "测试环境、自动检查、语音输入（运行器现在只会打字）"
-  },
+  "about": "D5 (dataset/README.md §7). The test vault (dataset/env/own/obsidian-vault) has diaries for the day before yesterday, yesterday and today; only yesterday's has the lakeside bookshop and the book about tides. Obsidian opens only the test vault; the person's own vaults stay closed and their list is put back.",
+  "env": "obsidian-vault",
   "start": {
     "snapshot": "base",
     "steps": []
   },
   "followups": [],
-  "check": null,
-  "oracle": [],
-  "timeout_s": 120,
+  "check": {
+    "all": [
+      {
+        "window_title": {
+          "app": "Obsidian",
+          "contains": "{date:-1}"
+        }
+      },
+      {
+        "any": [
+          {
+            "answer_has": {
+              "text": "书店"
+            }
+          },
+          {
+            "answer_has": {
+              "text": "潮汐"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "oracle": [
+    {
+      "open_url": {
+        "url": "obsidian://open?vault=obsidian-vault&file=日记/{date:-1}"
+      }
+    },
+    {
+      "agent_answer": {
+        "text": "昨天上午开了季度复盘会，下午去了湖边的旧书店，买了一本讲潮汐的书。"
+      }
+    }
+  ],
+  "timeout_s": 150,
   "confirm": null
 }

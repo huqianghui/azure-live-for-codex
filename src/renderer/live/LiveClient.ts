@@ -237,6 +237,19 @@ export class LiveClient {
   }
 
   /** E2E/debug: ask Live something without speaking (an application instruction). */
+  /** Tests only: play a WAV into the test microphone, as if the person said it; resolves when it has been played,
+   *  with its length in ms. Only a call started with --alc-e2e-audio has one; never the real microphone. */
+  async speakE2E(bytes: Uint8Array): Promise<number> {
+    const m = e2eMic;
+    if (!m || !this.baseMuted) throw new Error("not a test call (--alc-e2e-audio)");
+    const buf = await m.ctx.decodeAudioData(bytes.slice().buffer);
+    const src = m.ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(m.dest);
+    await new Promise<void>((r) => { src.onended = () => r(); src.start(); });
+    return Math.round(buf.duration * 1000);
+  }
+
   ask(content: string): void {
     this.sendLocal({ type: "session.instructions.append", delegation_id: null, content });
   }
@@ -543,12 +556,16 @@ export class LiveClient {
 }
 
 /** E2E only: play a WAV file into a MediaStream that stands in for the microphone. */
+/** The test microphone of the current call (--alc-e2e-audio), so a test can speak into it mid-call (speakE2E). */
+let e2eMic: { ctx: AudioContext; dest: MediaStreamAudioDestinationNode } | null = null;
+
 async function wavAsMicrophone(bytes: Uint8Array): Promise<MediaStream> {
   const ctx = new AudioContext();
   const buf = await ctx.decodeAudioData(bytes.slice().buffer);
   const src = ctx.createBufferSource();
   src.buffer = buf;
   const dest = ctx.createMediaStreamDestination();
+  e2eMic = { ctx, dest };
   src.connect(dest);
   src.start();
   // Like a real microphone's noise floor: never pure digital zero after the clip ends.
