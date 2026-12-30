@@ -40,6 +40,7 @@ function ConfirmBar({ text, expiresAt, auto }: { text: string; expiresAt: number
 
 export function Capsule() {
   const [s, setS] = useState<AppState | null>(null);
+  const [marked, setMarked] = useState(false);
   // The picture GPT-Live receives, sent by the main window while SkyLive runs; shown below, or folded away.
   const [preview, setPreview] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(() => { try { return localStorage.getItem("capPreview") !== "0"; } catch { return true; } });
@@ -105,6 +106,11 @@ export function Capsule() {
           <button className="cap-chip" title={tr("打开 / 收起 Azure Live 主窗口", "Show / hide the Azure Live window")} onClick={() => void api.skydive("showMain")}>
             <Icon name="window" size={14} />{tr("主窗口", "Window")}
           </button>
+          {s.settings.saveRequests !== false && (
+            <button className={`cap-chip ${marked ? "on" : ""}`} title={tr("刚才这个请求做得不对：记下来，之后整理成测试题", "The last request went wrong: note it, to become a test case later")} onClick={() => void api.skydive("markWrong").then((ok) => { if (ok) { setMarked(true); setTimeout(() => setMarked(false), 2500); } })}>
+              <Icon name="x" size={14} />{marked ? tr("已记下", "Noted") : tr("不对", "Not right")}
+            </button>
+          )}
         </div>
       </div>
       {preview && (
