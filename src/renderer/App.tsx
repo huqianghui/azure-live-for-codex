@@ -42,6 +42,9 @@ export function App() {
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
   /** Saved Azure Live conversations, and what is being looked at instead of the current one (2026-12-30). */
   const [convs, setConvs] = useState<ConversationSummary[]>([]);
+  /** Every group in the sidebar folds (owner, 2026-12-30): conversations, projects, each project's threads; kept. */
+  const [folded, setFolded] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem("sideFolded") ?? "{}"); } catch { return {}; } });
+  const fold = (key: string) => setFolded((f) => { const n = { ...f, [key]: !f[key] }; try { localStorage.setItem("sideFolded", JSON.stringify(n)); } catch { /* private window */ } return n; });
   const [viewing, setViewing] = useState<null | { kind: "conversation" | "thread"; id: string; title: string; when?: number; entries: ConversationEntry[] | null }>(null);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -268,8 +271,11 @@ export function App() {
 
         {!s.env.demo && convs.length > 0 && (
           <div className="recents conversations">
-            <div className="side-section"><span>{tr("对话", "Conversations")}</span></div>
-            {convs.slice(0, 8).map((c) => (
+            <button className="side-section fold-head" onClick={() => fold("conv")} aria-expanded={!folded.conv}>
+              <span className={`chev ${folded.conv ? "shut" : ""}`}><Icon name="chevron-down" size={14} /></span><span>{tr("对话", "Conversations")}</span>
+              <span className="count">{convs.length}</span>
+            </button>
+            {!folded.conv && convs.slice(0, 8).map((c) => (
               <button key={c.id} className={`nav-item recent ${viewing?.id === c.id ? "active" : ""}`} title={c.title}
                 onClick={() => { setViewing({ kind: "conversation", id: c.id, title: c.title, when: c.startedAt, entries: null }); void api.readConversation(c.id).then((r) => setViewing((v) => (v?.id === c.id ? { ...v, entries: r?.entries ?? [] } : v))); }}>
                 <span className="ellipsis">{c.title || tr("（没有文字）", "(no words)")}</span>
@@ -279,12 +285,14 @@ export function App() {
           </div>
         )}
         <div className="side-section row-between">
-          <span>{tr("项目", "Projects")}</span>
+          <button className="fold-head inline" onClick={() => fold("projects")} aria-expanded={!folded.projects}>
+            <span className={`chev ${folded.projects ? "shut" : ""}`}><Icon name="chevron-down" size={14} /></span><span>{tr("项目", "Projects")}</span>
+          </button>
           <button className="icon-btn small" title={tr("添加项目（选择工作目录）", "Add a project (choose a working folder)")} onClick={() => void api.pickWorkspace()}><Icon name="plus" size={15} /></button>
         </div>
         <div className="recents">
           {/* Presentation mode: the owner's project and thread titles stay off recordings. */}
-          {!s.env.demo && projects(threads, s.settings.workspace).map((p) => (
+          {!s.env.demo && !folded.projects && projects(threads, s.settings.workspace).map((p) => (
             <div key={p.cwd} className="project">
               <button
                 className={`nav-item project-head ${p.cwd === s.settings.workspace ? "current" : ""}`}
@@ -292,6 +300,8 @@ export function App() {
                 disabled={taskActive}
                 onClick={() => void api.saveSettings({ workspace: p.cwd } as Partial<Settings>).then((n) => n && setS(n))}
               >
+                <span className={`chev ${folded[`p:${p.cwd}`] ? "shut" : ""}`} role="button" tabIndex={0} title={folded[`p:${p.cwd}`] ? tr("展开", "Expand") : tr("折叠", "Collapse")}
+                  onClick={(e) => { e.stopPropagation(); fold(`p:${p.cwd}`); }}><Icon name="chevron-down" size={14} /></span>
                 <Icon name="folder" />
                 <span className="ellipsis">{p.name}</span>
                 {/* A folder macOS protects: a mark with the advice as its tip, a click to choose it again (the
@@ -302,7 +312,7 @@ export function App() {
                     onClick={(e) => { e.stopPropagation(); void api.pickWorkspace(); }}>!</span>
                 )}
               </button>
-              {p.threads.slice(0, p.cwd === s.settings.workspace ? 8 : 3).map((t) => (
+              {!folded[`p:${p.cwd}`] && p.threads.slice(0, p.cwd === s.settings.workspace ? 8 : 3).map((t) => (
                 <button
                   key={t.id}
                   className={`nav-item recent ${t.id === s.codex.threadId ? "active" : ""}`}

@@ -365,3 +365,10 @@ html.capsule-window, html.capsule-window body, html.capsule-window #root { backg
 
 .warn-mark { margin-left: auto; flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #e8a33a; color: #fff; font-size: 11px; font-weight: 800; cursor: pointer; }
 .warn-mark:hover { background: #d18a1f; }
+
+/* Folding groups in the sidebar. */
+.fold-head { display: flex; align-items: center; gap: 4px; width: 100%; border: 0; background: none; color: inherit; font: inherit; padding: 0; cursor: pointer; text-align: left; }
+.fold-head.inline { width: auto; }
+.fold-head .count { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+.chev { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; color: var(--muted); transition: transform 0.12s ease; cursor: pointer; }
+.chev.shut { transform: rotate(-90deg); }
