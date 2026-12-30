@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.16.0 (2026-12-30)
+
+### Added
+- SkyLive shows a full-screen app's toolbar while it works there: an app that hides it in full screen (Safari: the
+  address bar, back / forward, tabs) gets its own View → "Always Show Toolbar in Full Screen" turned on, so the person
+  sees where it works and the toolbar's buttons are in the element list; turned off again when SkyLive stops.
+
+### Changed
+- The README's four demos are recorded with nothing of the desktop: the target app full screen with the capsule
+  floating on it as the app shows it (typing shows the app's own window beside Finder); the top picture is a GIF.
+
 ## 0.2.15.0 (2026-12-30)
 
 ### Fixed
