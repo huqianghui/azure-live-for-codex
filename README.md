@@ -47,17 +47,17 @@ So the line is not voice or screen: both functions talk, look and listen. It is 
 | 🖥️ **Share a window / the desktop** | In a call, **+** left of the input box → Share window or Share desktop (SkyLive on shares the whole desktop by itself) | Let it answer, check and act while looking at your screen |
 | 📷 **Turn on the camera** | During a call, **+** → Camera (with the screen shared too it is picture-in-picture; switch the layout with its button or by voice) | Show it something you are holding, or yourself next to your screen |
 
-The demos below were recorded with the app in Chinese; the English lines are translations of what was said or typed.
+The demos below were recorded with the app in English, with exactly the words shown here (both READMEs share them); Chinese works the same way.
 
 ### 🎙️ Speak: like talking to a colleague
 
 ![Speaking: writing a meeting notice in TextEdit](docs/images/demo-voice.gif)
 
 1. Open the document to write in (here an empty TextEdit document) and turn on SkyLive.
-2. Say: "In this document write: weekly meeting tomorrow at 10 a.m. in the third-floor meeting room, please bring this week's progress."
-3. What you said appears in the conversation, the capsule shows "working", the text goes into the document, and it tells you by voice when it is done (the decision model picks "in one go": gpt-realtime writes it 2.4 s after the last word).
+2. Say: "In this document, write: Weekly meeting tomorrow at 10 a.m. in the third-floor meeting room. Please bring this week's progress."
+3. What you said appears in the conversation, the capsule shows "working", the text goes into the document, and it tells you by voice when it is done (the decision model picks "several steps": gpt-6.1-terra writes it in 6.9 s, ≈ $0.008, and turns "tomorrow" into the date).
 
-> The voice in the recording is macOS synthesized Mandarin used as the microphone input; the GIF has no sound.
+> The voice in the recording is macOS synthesized English (Samantha) used as the microphone input; the GIF has no sound.
 
 More things to say: "Put Customer in A1 and Amount in B1", "Sum B4" (the Excel screenshot above), "Move tomorrow's standup to 10:00", "What time is my dentist appointment?". You can interrupt it at any time; say "stop" or press Esc twice and whatever it is doing stops at once.
 
@@ -67,7 +67,7 @@ More things to say: "Put Customer in A1 and Amount in B1", "Sum B4" (the Excel s
 
 1. Open the folder to tidy (here a demo folder on the Desktop) and turn on SkyLive.
 2. Type in the input box at the bottom: "Put the photos in this folder into a new folder called Photos", press Return.
-3. The capsule shows "working" right away; it creates the Photos folder and moves the 3 photos into it, leaving the other files alone (several files at once are "harder steps": gpt-6.3-astra, 15.4 s, ≈ $0.20).
+3. The capsule shows "working" right away; it creates the Photos folder and moves the 3 photos into it, leaving the other files alone (several files at once are "harder steps": gpt-6.3-astra, 12.2 s, ≈ $0.18).
 
 More things to type: "Reply to Alice's lunch email and say Friday works" (saved as a draft, asks before sending), "1. Create a Taxes folder in Documents 2. Copy budget.csv from Downloads into it" (done in order; if a step fails it stops and tells you). When it needs confirmation, just type "confirm" or "cancel".
 
@@ -76,8 +76,8 @@ More things to type: "Reply to Alice's lunch email and say Friday works" (saved 
 ![Sharing the desktop: asking for the total of this invoice and its most expensive item](docs/images/demo-share.gif)
 
 1. Put what you want to ask about on screen (here an invoice in a browser), start a call and share it: **+** left of the input box → Share desktop or Share window; to show something you hold: **+** → Camera. A question needs no SkyLive (with SkyLive on, the desktop is shared by itself).
-2. Ask: "What is the total of this invoice? Which item is the most expensive?"
-3. It answers while looking: "The total is 3,845 yuan; the most expensive is the monitor, 2,598 yuan." (the decision model picks "an answer": gpt-live answers from the shared screen, nothing is pressed)
+2. Ask: "What is the total on this invoice, and which item costs the most?"
+3. It answers while looking: "The total is three thousand eight hundred forty-five dollars. The monitors cost the most, with a line total of two thousand five hundred ninety-eight dollars." (the decision model picks "an answer": gpt-live answers from the shared screen, nothing is pressed)
 
 Screen, window and camera are only different inputs: GPT-Live answers the same way (scene 1 under [Architecture](#architecture)). The screen and the camera can be on together: picture-in-picture by default, side by side, or one alone — say "side by side" or "look at the camera", or use the layout button. More things to ask: "What plant is this?" or "Read me the phone number on this business card" at the camera; share an editor window and say "Look at this error, don't change the code yet" — Codex checks it read-only in the background with a high-resolution screenshot, and GPT-Live tells you the conclusion.
 

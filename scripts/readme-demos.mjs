@@ -1,7 +1,8 @@
 // README demo recordings (GIF) from REAL runs of the installed app: real Azure, test data only.
 //   node scripts/readme-demos.mjs [typing] [voice] [share]   → docs/images/demo-*.gif (look at every one before committing)
-// --alc-demo hides the resource name; --alc-record lets the capsule show in a screen recording. Voice requests are
-// synthesized Chinese speech (macOS `say`) played as the microphone; the recording has no sound.
+// --alc-demo hides the resource name; --alc-record lets the capsule show in a screen recording. English UI and English
+// requests: one set for both READMEs (owner, 2026-12-30). Voice requests are synthesized English speech (macOS `say`)
+// played as the microphone; the recording has no sound.
 // The screen region holds only the app's window, the target app's window and the capsule; other apps are hidden
 // while recording and shown again after. Everything a scene creates is removed after it.
 import { execFileSync, spawn } from "node:child_process";
@@ -28,16 +29,18 @@ const scenes = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const want = (n) => !scenes.length || scenes.includes(n);
 
 // ---- CDP ---------------------------------------------------------------------------------------------------
+// Every CDP step has a time limit: a call the app never answers stopped a run for 15 minutes (2026-12-30).
+const limit = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`CDP: no answer to ${what} in ${ms} ms`)), ms))]);
 async function session(match) {
-  const pages = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+  const pages = await limit(fetch(`http://127.0.0.1:${PORT}/json/list`).then((r) => r.json()), 5000, "json/list");
   const ws = new WebSocket(pages.find(match).webSocketDebuggerUrl);
-  await new Promise((r) => ws.addEventListener("open", r, { once: true }));
+  await limit(new Promise((r) => ws.addEventListener("open", r, { once: true })), 5000, "open");
   let id = 0;
-  const call = (method, params = {}) => new Promise((res) => {
+  const call = (method, params = {}) => limit(new Promise((res) => {
     const my = ++id;
     ws.addEventListener("message", function f(m) { const j = JSON.parse(m.data); if (j.id === my) { ws.removeEventListener("message", f); res(j.result); } });
     ws.send(JSON.stringify({ id: my, method, params }));
-  });
+  }), 20000, method);
   const run = async (body) => {
     const r = await call("Runtime.evaluate", { expression: `(async()=>{ ${body} })()`, awaitPromise: true, returnByValue: true });
     if (r.exceptionDetails) throw new Error(`page: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
@@ -46,7 +49,8 @@ async function session(match) {
   return { call, run, close: () => ws.close() };
 }
 const MAIN = (p) => p.type === "page" && !p.url.includes("#");
-async function ev(expr) { const s = await session(MAIN); try { return await s.run(`return (${expr});`); } finally { s.close(); } }
+const CAP = (p) => p.url.includes("#capsule");
+async function ev(expr, m = MAIN) { const s = await session(m); try { return await s.run(`return (${expr});`); } finally { s.close(); } }
 const state = () => ev("window.azureLive.getState()");
 async function waitFor(f, ms = 30000) { for (let t = 0; t < ms; t += 300) { const v = await f().catch(() => null); if (v) return v; await sleep(300); } return null; }
 const logSince = (mark, name) => readFileSync(logFile).subarray(mark).toString("utf8").split("\n").filter((l) => l.includes(` ${name} `)).map((l) => JSON.parse(l.slice(l.indexOf("{"))));
@@ -65,18 +69,45 @@ async function typeVisibly(text) {
 // ---- the screen --------------------------------------------------------------------------------------------
 const SCREEN = osa('tell application "Finder" to get bounds of window of desktop').split(", ").map(Number); // 0,0,W,H
 const [SW, SH] = [SCREEN[2], SCREEN[3]];
-const TOP = 128; // below the capsule
+// The Dock stays out of the picture: the windows end above it.
+const DOCK_H = (() => { const v = osa('tell application "System Events" to tell process "Dock" to get size of list 1').split(", ").map(Number); return v.length === 2 && v[1] > 0 && v[1] < 200 ? v[1] : 0; })();
+let BOTTOM = SH - DOCK_H - 8; // and inside the work area the app keeps its window in (read once it runs)
+// Below the capsule (top-centre, y 44, 149 high with its preview folded, 2026-12-30); checked once SkyLive runs.
+let TOP = 205;
 // The main window's minimum width is 980; top-left, it also covers the desktop widgets there.
-const MAIN_RECT = [8, 40, 980, SH - 80];
-const TARGET_RECT = [996, TOP, SW - 996 - 8, SH - TOP - 40];
-const REGION = [0, 36, SW, SH - 36 - 24];
+const mainRect = () => [8, TOP, 980, BOTTOM - TOP];
+const targetRect = () => [996, TOP, SW - 996 - 8, BOTTOM - TOP];
+let REGION = [0, 36, SW, BOTTOM + 4 - 36];
+let CAP_RECT = null; // the capsule on screen, in points
+/** ffmpeg boxes (in the recording's pixels) over everything in the region that is not the capsule or the two
+ *  windows: the desktop's own files and widgets around them never get into a recording. */
+function maskBoxes() {
+  const k = `iw/${REGION[2]}`, oy = REGION[1];
+  const box = (x, y, w, h) => (w > 0 && h > 0 ? `drawbox=x=${x}*${k}:y=${y - oy}*${k}:w=${w}*${k}:h=${h}*${k}:color=0xE4EAF2:t=fill` : null);
+  const c = CAP_RECT ?? { x: 0, y: oy, w: 0, h: 0 };
+  return [
+    box(0, oy, c.x, TOP - oy), box(c.x + c.w, oy, SW - c.x - c.w, TOP - oy), // beside the capsule
+    box(c.x, c.y + c.h, c.w, TOP - c.y - c.h), // under it, above the windows
+    box(0, TOP, 8, BOTTOM - TOP), box(988, TOP, 8, BOTTOM - TOP), box(SW - 8, TOP, 8, BOTTOM - TOP), // the gaps
+    box(0, BOTTOM, SW, REGION[1] + REGION[3] - BOTTOM),
+  ].filter(Boolean).join(",");
+}
 /** Move and size an app's window: the one named `title`, else its first window that is not minimized. */
 function place(proc, [x, y, w, h], title) {
   if (proc === "Azure Live for Codex") {
     // Our main window (not the capsule): the standard window titled like the app; retried while it appears.
     for (let i = 0; i < 20; i++) {
-      const r = osa('tell application "System Events" to tell (first process whose name is "Azure Live for Codex")', `set w to (first window whose subrole is "AXStandardWindow")`, `set position of w to {${x}, ${y}}`, `set size of w to {${w}, ${h}}`, 'return (position of w as text) & " " & (size of w as text)', "end tell");
-      if (!r.startsWith("ERR")) { console.log("place", proc, r); return; }
+      // With SkyLive on, the capsule is a standard window too (it was moved by mistake, 2026-12-30): the main
+      // window is the wide one (its minimum width is 980; the capsule is 600).
+      const r = osa('tell application "System Events" to tell (first process whose name is "Azure Live for Codex")', 'set w to missing value', 'repeat with c in (every window whose subrole is "AXStandardWindow")', 'if item 1 of (size of c as list) > 900 then set w to c', 'end repeat', 'if w is missing value then error "no main window"', `set size of w to {${w}, ${h}}`, `set position of w to {${x}, ${y}}`, 'return (position of w as text) & " " & (size of w as text)', "end tell");
+      // Size first: a taller window moved down first hangs below the work area and the app moves it up.
+      // The app can still move its own window just after launch (880 high once, y 167 once): placed again
+      // until it holds, a second after.
+      execFileSync("sleep", ["1"]);
+      const now = osa('tell application "System Events" to tell (first process whose name is "Azure Live for Codex")', 'repeat with c in (every window whose subrole is "AXStandardWindow")', 'if item 1 of (size of c as list) > 900 then return (position of c as text) & " " & (size of c as text)', 'end repeat', 'end tell');
+      // AppleScript joins a list with no separator: "8205 980841".
+      if (!r.startsWith("ERR") && now === `${x}${y} ${w}${h}`) { console.log("place", proc, now); return; }
+      if (!r.startsWith("ERR")) console.log("place", proc, "moved to", now, "— again");
       execFileSync("sleep", ["0.5"]);
     }
     console.log("place", proc, "failed");
@@ -111,18 +142,21 @@ function showHidden() { for (const p of hidden) osa(`tell application "System Ev
 /** Record the region until stop(): SIGINT ends screencapture and writes the file (with -V it discards it). */
 function record(file) {
   const p = spawn("screencapture", ["-x", "-v", `-R${REGION.join(",")}`, file], { stdio: "ignore" });
-  return { stop: async () => { p.kill("SIGINT"); await new Promise((r) => p.on("exit", r)); } };
+  // The exit is watched from the start (an exit before stop() was missed and the run waited forever, 2026-12-30),
+  // and stop() gives up after 15 s.
+  const exited = new Promise((r) => p.once("exit", r));
+  return { stop: async () => { if (p.exitCode === null && p.signalCode === null) p.kill("SIGINT"); await Promise.race([exited, sleep(15000)]); } };
 }
 /** MOV → GIF: `speed`× faster, 7 frames a second, 1000 px wide, its own palette. */
 function toGif(mov, gif, speed = 1.5) {
-  sh("ffmpeg", ["-y", "-loglevel", "error", "-i", mov, "-vf", `setpts=PTS/${speed},fps=7,scale=1000:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff:max_colors=160[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, gif], 300000);
+  sh("ffmpeg", ["-y", "-loglevel", "error", "-i", mov, "-vf", `${maskBoxes()},setpts=PTS/${speed},fps=7,scale=1000:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff:max_colors=160[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, gif], 300000);
   return Math.round(statSync(gif).size / 1024);
 }
 
-/** Speech for the microphone: `lead` seconds of quiet, the sentence (Tingting), quiet after. 24 kHz mono WAV. */
+/** Speech for the microphone: `lead` seconds of quiet, the sentence (Samantha), quiet after. 24 kHz mono WAV. */
 function speech(text, lead = 2.5) {
   const aiff = path.join(WORK, "s.aiff");
-  sh("say", ["-v", "Tingting", "-o", aiff, text]);
+  sh("say", ["-v", "Samantha", "-o", aiff, text]);
   sh("ffmpeg", ["-y", "-loglevel", "error", "-f", "lavfi", "-t", String(lead), "-i", "anullsrc=r=24000:cl=mono", "-i", aiff, "-f", "lavfi", "-t", "20", "-i", "anullsrc=r=24000:cl=mono",
     "-filter_complex", "[1:a]aresample=24000,aformat=channel_layouts=mono[s];[0:a][s][2:a]concat=n=3:v=0:a=1", "-c:a", "pcm_s16le", WAV]);
 }
@@ -135,10 +169,13 @@ let before = null;
 async function launch() {
   osa('quit app "Azure Live for Codex"');
   await sleep(3000);
-  spawn("open", ["-n", APP, "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", "--alc-demo", "--alc-record", `--alc-e2e-audio=${WAV}`], { stdio: "ignore" });
+  spawn("open", ["-n", APP, "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=en", "--alc-demo", "--alc-record", `--alc-e2e-audio=${WAV}`], { stdio: "ignore" });
   let st;
   for (let i = 0; i < 80; i++) { await sleep(500); try { st = await state(); if (st?.codex.status === "ready") break; } catch { /* starting */ } }
   before ??= st.settings;
+  // The app moves its window back inside the display's work area (above the Dock): the windows end there.
+  const work = await ev("({ top: screen.availTop, h: screen.availHeight })").catch(() => null);
+  if (work && work.top + work.h - 4 < BOTTOM) { BOTTOM = work.top + work.h - 4; REGION = [0, 36, SW, BOTTOM + 4 - 36]; console.log("work area ends at", work.top + work.h); }
   await ev(`window.azureLive.saveSettings({ skydiveActMode: "background", skydiveRoute: "auto", skydiveDirectClick: true })`);
 }
 const made = [];
@@ -148,24 +185,33 @@ async function skydiveOn() {
   void ev("window.azureLive.skydive('start')");
   await waitFor(async () => { const s = await state(); return s.skydive.active && s.live.status === "connected"; }, 45000);
   await sleep(2500);
-  // Starting Skydive can bring a hidden app's window back (the warm-up): hide again, our window in front.
+  // Starting SkyLive can bring a hidden app's window back (the warm-up): hide again, our window in front.
   if (keepApps.length) { hideOthers(keepApps); osa('tell application "Azure Live for Codex" to activate'); await sleep(500); }
+  // The capsule's picture preview (a small copy of the whole screen) is folded; it is opened again at the end.
+  if (await ev("(()=>{ if(!document.querySelector('.cap-preview img')) return false; document.querySelector('.cap-preview-head button.link').click(); return true; })()", CAP).catch(() => false)) previewFolded = true;
+  await sleep(700);
+  CAP_RECT = await ev("(()=>{ const r=document.querySelector('.capsule-root').getBoundingClientRect(); return { x: Math.round(screenX + r.x), y: Math.round(screenY + r.y), w: Math.round(r.width), h: Math.round(r.height) }; })()", CAP).catch(() => null);
+  const top = CAP_RECT ? CAP_RECT.y + CAP_RECT.h + 12 : 200;
+  if (top !== TOP) { TOP = top; place(sceneApp, targetRect(), sceneTitle); place("Azure Live for Codex", mainRect()); osa('tell application "Azure Live for Codex" to activate'); await sleep(800); }
+  console.log("capsule", JSON.stringify(CAP_RECT), "windows from y", TOP, "to", BOTTOM);
 }
+let previewFolded = false, sceneApp = null, sceneTitle = null;
 async function skydiveOff() { await ev("window.azureLive.skydive('stop')").catch(() => undefined); await sleep(2000); }
 
 try {
-  /** One recorded scene: arrange the windows, start Skydive (the session plays mic.wav), act, record, GIF. */
+  /** One recorded scene: arrange the windows, start SkyLive (the session plays mic.wav), act, record, GIF. */
   async function scene(name, { app, setup, act, cleanup, speed = 2 }) {
     const title = await setup();
     await launch(); // after setup: the voice scenes' speech is in mic.wav before the app reads it
     keepApps = ["Azure Live for Codex", app];
+    sceneApp = app; sceneTitle = title;
     hideOthers(keepApps);
     minimizeOthers(app, title);
-    place(app, TARGET_RECT, title);
-    place("Azure Live for Codex", MAIN_RECT);
+    place(app, targetRect(), title);
+    place("Azure Live for Codex", mainRect());
     osa('tell application "Azure Live for Codex" to activate');
     await sleep(800);
-    // Skydive starts BEFORE the recording: starting it can bring a hidden window back for a moment (a terminal
+    // SkyLive starts BEFORE the recording: starting it can bring a hidden window back for a moment (a terminal
     // with the owner's workspace names got into a frame), and skydiveOn() hides them again.
     await skydiveOn();
     await sleep(1500); // the target window drawn before the first frame
@@ -184,51 +230,71 @@ try {
     }
     made.push(`demo-${name}.gif ${toGif(mov, path.join(OUT, `demo-${name}.gif`), speed)} KB`);
   }
-  const untilPlanner = async (m, ms = 90000) => waitFor(async () => logSince(m, "skydive.planner")[0], ms);
+  // Done: the planner's outcome, or a one-go step (gpt-realtime / a direct click) timed in skydive.timing.
+  const untilPlanner = async (m, ms = 90000) => { const r = await waitFor(async () => logSince(m, "skydive.planner")[0] || logSince(m, "skydive.timing")[0], ms); if (r) await sleep(5000); return r; };
 
+  let finderSidebarHidden = false;
   if (want("typing")) {
     // Finder: a demo folder on the Desktop with a few photos and other files; typed request.
-    const dir = path.join(os.homedir(), "Desktop", "Skydive 演示");
+    const dir = path.join(os.homedir(), "Desktop", "SkyLive demo");
     await scene("typing", {
       app: "Finder",
       setup: async () => {
         rmSync(dir, { recursive: true, force: true });
         mkdirSync(dir, { recursive: true });
-        for (const [f, c] of [["旅行-海边.jpg", "#3a8fd6"], ["旅行-山顶.jpg", "#4caf6e"], ["猫.png", "#e0a13a"]]) sh("magick", ["-size", "640x480", `gradient:${c}-white`, path.join(dir, f)]);
-        writeFileSync(path.join(dir, "季度报告.pdf"), "%PDF-1.4\n");
-        writeFileSync(path.join(dir, "预算.csv"), "项目,金额\n");
-        writeFileSync(path.join(dir, "会议纪要.txt"), "下周一 10:00\n");
+        for (const [f, c] of [["Trip - beach.jpg", "#3a8fd6"], ["Trip - summit.jpg", "#4caf6e"], ["Cat.png", "#e0a13a"]]) sh("magick", ["-size", "640x480", `gradient:${c}-white`, path.join(dir, f)]);
+        writeFileSync(path.join(dir, "Quarterly report.pdf"), "%PDF-1.4\n");
+        writeFileSync(path.join(dir, "Budget.csv"), "Item,Amount\n");
+        writeFileSync(path.join(dir, "Meeting notes.txt"), "Next Monday 10:00\n");
         osa(`tell application "Finder" to open (POSIX file ${JSON.stringify(dir)} as alias)`, 'tell application "Finder" to set current view of front window to icon view');
         await sleep(1500);
-        return "Skydive 演示";
+        // The sidebar lists the owner's favourites (the home folder's name) and tags: hidden in this window, shown
+        // again before it closes (Finder keeps the last choice for new windows).
+        osa('tell application "Finder" to activate');
+        if (osa('tell application "System Events" to tell process "Finder" to exists menu item "Hide Sidebar" of menu "View" of menu bar 1') === "true") {
+          osa('tell application "System Events" to tell process "Finder" to click menu item "Hide Sidebar" of menu "View" of menu bar 1');
+          finderSidebarHidden = true;
+          await sleep(500);
+        }
+        return "SkyLive demo";
       },
       act: async () => {
         const m = statSync(logFile).size;
-        await typeVisibly("把这个文件夹里的照片放进新建的“照片”文件夹");
+        await typeVisibly("Put the photos in this folder into a new folder called Photos");
         await untilPlanner(m);
       },
-      cleanup: async () => { osa(`tell application "Finder" to close (every window whose name is "Skydive 演示" or name is "照片")`); rmSync(dir, { recursive: true, force: true }); },
+      cleanup: async () => {
+        if (finderSidebarHidden) {
+          osa('tell application "Finder" to activate', 'tell application "Finder" to set index of (first window whose name is "SkyLive demo") to 1');
+          osa('tell application "System Events" to tell process "Finder" to click menu item "Show Sidebar" of menu "View" of menu bar 1');
+          finderSidebarHidden = false;
+          await sleep(400);
+        }
+        // Finder does not take "close every window whose name is": each window by its name.
+        for (const w of ["SkyLive demo", "Photos"]) osa(`tell application "Finder" to if exists window ${JSON.stringify(w)} then close window ${JSON.stringify(w)}`);
+        rmSync(dir, { recursive: true, force: true });
+      },
     });
   }
 
   if (want("voice")) {
     // TextEdit: an empty document; the request is spoken (synthesized speech as the microphone).
-    const doc = path.join(WORK, "会议通知.txt");
+    const doc = path.join(WORK, "Meeting notice.txt");
     await scene("voice", {
       app: "TextEdit",
       setup: async () => {
         writeFileSync(doc, "");
-        speech("在这个文档里写：明天上午十点，在三楼会议室开周会，请带上本周进度。", 9);
+        speech("In this document, write: Weekly meeting tomorrow at 10 a.m. in the third-floor meeting room. Please bring this week's progress.", 9);
         sh("open", ["-a", "TextEdit", doc]);
         await sleep(1800);
-        return "会议通知.txt";
+        return "Meeting notice.txt";
       },
       act: async () => {
         const m = statSync(logFile).size;
         await untilPlanner(m, 120000);
       },
       cleanup: async () => {
-        osa('tell application "TextEdit" to close (every document whose name is "会议通知.txt") saving no');
+        osa('tell application "TextEdit" to close (every document whose name is "Meeting notice.txt") saving no');
         // TextEdit was started for this scene: quit it when nothing else is open in it.
         if (osa('tell application "TextEdit" to count documents') === "0") osa('tell application "TextEdit" to quit');
         silence();
@@ -240,24 +306,24 @@ try {
   let sidebarsHidden = [];
   let safariWasRunning = true;
   if (want("share")) {
-    // Safari: a test invoice page; Skydive shares the desktop; the question is spoken.
+    // Safari: a test invoice page; SkyLive shares the desktop; the question is spoken.
     const page = path.join(WORK, "invoice.html");
     await scene("share", {
       app: "Safari",
       setup: async () => {
-        writeFileSync(page, `<!doctype html><meta charset="utf-8"><title>发票 INV-2026-118</title><style>body{font:18px -apple-system,PingFang SC,sans-serif;margin:48px;color:#18202a}h1{font-size:26px}table{border-collapse:collapse;width:100%;margin-top:16px}td,th{border-bottom:1px solid #dde3ea;padding:10px;text-align:left}td.n,th.n{text-align:right}tr.t td{font-weight:700;border-top:2px solid #18202a}</style>
-<h1>发票 INV-2026-118</h1><p>示例科技有限公司 · 2026-12-20</p>
-<table><tr><th>项目</th><th class="n">数量</th><th class="n">单价</th><th class="n">金额</th></tr>
-<tr><td>显示器</td><td class="n">2</td><td class="n">¥1,299</td><td class="n">¥2,598</td></tr>
-<tr><td>键盘</td><td class="n">3</td><td class="n">¥349</td><td class="n">¥1,047</td></tr>
-<tr><td>上门安装</td><td class="n">1</td><td class="n">¥200</td><td class="n">¥200</td></tr>
-<tr class="t"><td>合计</td><td></td><td></td><td class="n">¥3,845</td></tr></table>`);
-        speech("这张发票的合计是多少？哪一项最贵？", 9);
+        writeFileSync(page, `<!doctype html><meta charset="utf-8"><title>Invoice INV-2026-118</title><style>body{font:26px -apple-system,sans-serif;margin:40px;color:#18202a}h1{font-size:34px}table{border-collapse:collapse;width:100%;margin-top:16px}td,th{border-bottom:1px solid #dde3ea;padding:10px;text-align:left}td.n,th.n{text-align:right}tr.t td{font-weight:700;border-top:2px solid #18202a}</style>
+<h1>Invoice INV-2026-118</h1><p>Example Tech Ltd. · 2026-12-20</p>
+<table><tr><th>Item</th><th class="n">Qty</th><th class="n">Unit price</th><th class="n">Amount</th></tr>
+<tr><td>Monitor</td><td class="n">2</td><td class="n">$1,299</td><td class="n">$2,598</td></tr>
+<tr><td>Keyboard</td><td class="n">3</td><td class="n">$349</td><td class="n">$1,047</td></tr>
+<tr><td>On-site installation</td><td class="n">1</td><td class="n">$200</td><td class="n">$200</td></tr>
+<tr class="t"><td>Total</td><td></td><td></td><td class="n">$3,845</td></tr></table>`);
+        speech("What is the total on this invoice, and which item costs the most?", 9);
         safariWasRunning = osa('application "Safari" is running') === "true";
         site = spawn("python3", ["-I", "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", WORK], { stdio: "ignore" });
         await sleep(800);
         sh("open", ["-a", "Safari", "http://127.0.0.1:8765/invoice.html"]);
-        await waitFor(async () => /发票/.test(osa('tell application "Safari" to get name of front window')), 15000);
+        await waitFor(async () => /Invoice/.test(osa('tell application "Safari" to get name of front window')), 15000);
         osa('tell application "Safari" to activate');
         await sleep(800);
         // The sidebar shows the owner's own bookmarks (they got into a recording, 2026-12-29): hide it while
@@ -269,7 +335,7 @@ try {
           await sleep(400);
         }
         await sleep(1000);
-        return "发票 INV-2026-118";
+        return "Invoice INV-2026-118";
       },
       act: async () => {
         const m = statSync(logFile).size;
@@ -280,7 +346,7 @@ try {
         if (sidebarsHidden.length) osa('tell application "Safari" to activate');
         for (const which of sidebarsHidden.reverse()) osa(`tell application "System Events" to tell process "Safari" to click menu item "Show ${which}" of menu "View" of menu bar 1`);
         sidebarsHidden = [];
-        osa('tell application "Safari" to close (every window whose name is "发票 INV-2026-118")'); site?.kill(); silence();
+        osa('tell application "Safari" to close (every window whose name is "Invoice INV-2026-118")'); site?.kill(); silence();
         if (!safariWasRunning) osa('tell application "Safari" to quit');
       },
     });
@@ -288,6 +354,8 @@ try {
 } finally {
   restoreMinimized();
   showHidden();
+  // The preview's fold is kept in localStorage, shared by the capsule and the main window (one origin).
+  if (previewFolded) await ev("localStorage.setItem('capPreview', '1')").catch(() => undefined);
   if (before) await ev(`window.azureLive.saveSettings(${JSON.stringify({ skydiveActMode: before.skydiveActMode ?? "background", skydiveRoute: before.skydiveRoute, skydiveDirectClick: before.skydiveDirectClick })})`).catch(() => undefined);
   await skydiveOff();
   osa('quit app "Azure Live for Codex"');
