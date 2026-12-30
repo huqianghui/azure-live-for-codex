@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.17.0 (2026-12-30)
+
+### Added
+- Exact text on screen is read from the window itself: the front window's visible text goes into GPT-Live's context
+  when you start speaking (or before a typed question), only when it changed — never from a password app or field.
+  An 18 px invoice in Safari: 12/12 answers right, 6/12 without it (docs/SPIKE-screen-reading.md).
+- SkyLive works in the app full screen (Settings → SkyLive, on by default): the app it works in goes full screen when a
+  request comes, the capsule floats above it, and it is put back when SkyLive stops.
+- A window without text of its own (an image, a scanned PDF) is zoomed to about 2× for a question answered from the
+  picture, and back after 15 s; keys go to that app only, and only while it is in front. The same invoice as a PNG:
+  12/12 right and no wrong amount, 4/12 with six wrong amounts without it.
+
+### Fixed
+- SkyLive's own windows never zoom: a stray ⌘+ had left the main window and the capsule at 197 %, the capsule cut off.
+- The helper kept a repeated value only once (an invoice's "$200" price and "$200" amount) and read text scrolled out
+  of the window; it now keeps both and reads only what is in view.
+
 ## 0.2.16.0 (2026-12-30)
 
 ### Added

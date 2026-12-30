@@ -238,6 +238,7 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
             </select>
           </Row>
           <Row title={tr("快速操作", "Fast actions")} desc={tr("需要“辅助功能”权限：应用直接点击和输入，不经过 Codex", "Needs the Accessibility permission: the app clicks and types directly, without Codex")}><Switch label={tr("快速操作", "Fast actions")} checked={st.skydiveDirectClick} onChange={(v) => save({ skydiveDirectClick: v })} /></Row>
+          <Row title={tr("处理时把应用放到全屏", "Work in the app full screen")} desc={tr("收到请求时，把要处理的应用放到全屏，胶囊浮在上面：你看到的和 GPT-Live 看到的是同一个画面。关掉 SkyLive 时恢复原样", "When a request comes, the app it works in goes full screen with the capsule above it: you and GPT-Live see the same picture. Put back when SkyLive stops")}><Switch label={tr("处理时把应用放到全屏", "Work in the app full screen")} checked={st.skydiveFullScreen} onChange={(v) => save({ skydiveFullScreen: v })} /></Row>
           <Row title={tr("移动鼠标时暂停 Codex 的操作", "Pause Codex when you move the mouse")} desc={tr("实验性：分不清是你还是 Codex 的工具在移动指针，可能误停", "Experimental: it can't tell whether you or Codex's tools moved the pointer, so it may stop by mistake")}><Switch label={tr("移动鼠标时暂停", "Pause on mouse move")} checked={st.skydiveMouseTakeover} onChange={(v) => save({ skydiveMouseTakeover: v })} /></Row>
         </Section>
         <Section title={tr("边看边做与完成检查", "Look and act, and the done check")}>
