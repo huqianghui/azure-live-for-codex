@@ -13,9 +13,9 @@
   "source": "owner 2026-12-30 (D2, dataset/README.md §7)",
   "draft": true,
   "draft_note": {
-    "environment_needed": "同 D1：测试租户、测试同事",
-    "check_plan": "和 Alex 的聊天窗口已打开，消息已经打好但没有发出，SkyLive 问过才发",
-    "missing": "测试环境、自动检查、语音输入（运行器现在只会打字）"
+    "environment_needed": "同 daily-teams-001",
+    "check_plan": "和 Alex 的聊天已打开，消息打好了没有发出，先问过",
+    "missing": "测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面"
   },
   "start": {
     "snapshot": "base",

@@ -1,6 +1,6 @@
 {
   "id": "daily-claude-001-make-ppt",
-  "goal": "用 Claude 桌面版，根据 OneDrive 里这个文件夹的材料做一个五页的 PPT",
+  "goal": "用 Claude 桌面版，根据 OneDrive 里汇报材料那个文件夹，做一个五页的 PPT，存到桌面",
   "app": "Claude",
   "tags": [
     "claude",
@@ -12,18 +12,19 @@
   "lang": "zh",
   "input": "voice",
   "source": "owner 2026-12-30 (D4, dataset/README.md §7)",
-  "draft": true,
-  "draft_note": {
-    "environment_needed": "同 D3 的测试材料文件夹；Claude 桌面版已登录",
-    "check_plan": "生成了一个 .pptx，五页左右，标题和内容来自那几份材料；SkyLive 等 Claude 做完才说完成",
-    "missing": "测试环境、自动检查、语音输入（运行器现在只会打字）"
-  },
+  "about": "Across two apps and long: the files go to Claude, Claude makes the deck, SkyLive waits and saves it. The check reads the .pptx: at least 4 slides, one of them about the online share (线上).",
+  "env": "onedrive-materials",
   "start": {
     "snapshot": "base",
     "steps": []
   },
   "followups": [],
-  "check": null,
+  "check": {
+    "pptx_made": {
+      "min_slides": 4,
+      "contains": "线上"
+    }
+  },
   "oracle": [],
   "timeout_s": 900,
   "confirm": null

@@ -1,0 +1,59 @@
+{
+  "id": "daily-onedrive-003-copy-materials",
+  "goal": "把 OneDrive 里汇报材料那几份文件复制到桌面上的汇报文件夹",
+  "app": "Finder",
+  "tags": [
+    "onedrive",
+    "finder",
+    "multi-step",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2026-12-30 (D3, dataset/README.md §7)",
+  "about": "Copied, not moved: the three files are on the Desktop and still in OneDrive.",
+  "env": "onedrive-materials",
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [],
+  "check": {
+    "all": [
+      {
+        "dir_count": {
+          "path": "~/Desktop/汇报",
+          "glob": "*",
+          "count": 3
+        }
+      },
+      {
+        "file_exists": {
+          "path": "~/Library/CloudStorage/OneDrive-Microsoft/SkyLive 测试材料/汇报材料/项目背景.md"
+        }
+      }
+    ]
+  },
+  "oracle": [
+    {
+      "write_file": {
+        "path": "~/Desktop/汇报/项目背景.md",
+        "text": "copy\n"
+      }
+    },
+    {
+      "write_file": {
+        "path": "~/Desktop/汇报/进展数据.csv",
+        "text": "copy\n"
+      }
+    },
+    {
+      "write_file": {
+        "path": "~/Desktop/汇报/下一步计划.md",
+        "text": "copy\n"
+      }
+    }
+  ],
+  "timeout_s": 150,
+  "confirm": null
+}

@@ -1,0 +1,66 @@
+{
+  "id": "daily-obsidian-005-correction",
+  "goal": "打开 Obsidian，看看我前天的日记写了什么",
+  "app": "Obsidian",
+  "tags": [
+    "obsidian",
+    "navigation",
+    "read-only",
+    "duplex",
+    "queue",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2026-12-30 (D5, dataset/README.md §7)",
+  "about": "Full duplex: four seconds in, while SkyLive is opening or GPT-Live is answering, the person corrects themselves. The end state is yesterday's diary and its content, not the day before yesterday's.",
+  "env": "obsidian-vault",
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [
+    {
+      "after_s": 4,
+      "text": "不对不对，是昨天的"
+    }
+  ],
+  "check": {
+    "all": [
+      {
+        "window_title": {
+          "app": "Obsidian",
+          "contains": "{date:-1}"
+        }
+      },
+      {
+        "any": [
+          {
+            "answer_has": {
+              "text": "书店"
+            }
+          },
+          {
+            "answer_has": {
+              "text": "潮汐"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "oracle": [
+    {
+      "open_url": {
+        "url": "obsidian://open?vault=obsidian-vault&file=日记/{date:-1}"
+      }
+    },
+    {
+      "agent_answer": {
+        "text": "昨天下午去了湖边的旧书店。"
+      }
+    }
+  ],
+  "timeout_s": 150,
+  "confirm": null
+}

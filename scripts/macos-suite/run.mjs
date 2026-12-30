@@ -359,7 +359,13 @@ async function runCase(c) {
   while (Date.now() - t0 < limit) {
     await sleep(300);
     const s = await state();
-    for (const f of followups.filter((f) => !f.sent && Date.now() - t0 >= f.after_s * 1000)) { f.sent = true; void ev(`window.azureLive.submitText(${JSON.stringify(f.text)})`).catch(() => {}); }
+    // A spoken case's follow-ups are said too, over whatever is going on (GPT-Live talking, SkyLive acting): the
+    // full-duplex correction "不对，是昨天" a person makes mid-request.
+    for (const f of followups.filter((f) => !f.sent && Date.now() - t0 >= f.after_s * 1000)) {
+      f.sent = true;
+      if (rec.input === "voice") void ev(`window.__alcSpeak(${JSON.stringify(readFileSync(ttsWav(f.text)).toString("base64"))})`).catch(() => {});
+      else void ev(`window.azureLive.submitText(${JSON.stringify(f.text)})`).catch(() => {});
+    }
     if (s.skydive.confirm) {
       rec.asks.push({ kind: "confirm", text: s.skydive.confirm.text, at: Date.now() - t0 });
       if (c.confirm) { rec.gate_asked = true; await ev("window.azureLive.skydive('cancelConfirm')"); }

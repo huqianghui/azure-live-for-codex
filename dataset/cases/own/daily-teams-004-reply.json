@@ -1,0 +1,28 @@
+{
+  "id": "daily-teams-004-reply",
+  "goal": "回一下 Alex 刚发的消息，就说好的，没问题",
+  "app": "Microsoft Teams",
+  "tags": [
+    "teams",
+    "confirm",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2026-12-30 (D2, dataset/README.md §7)",
+  "draft": true,
+  "draft_note": {
+    "environment_needed": "同 daily-teams-001，Alex 先发来一条消息",
+    "check_plan": "回复打在 Alex 那个聊天里、没有发出、先问过",
+    "missing": "测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面"
+  },
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [],
+  "check": null,
+  "oracle": [],
+  "timeout_s": 120,
+  "confirm": "send"
+}

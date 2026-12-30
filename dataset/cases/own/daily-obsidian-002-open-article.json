@@ -1,0 +1,35 @@
+{
+  "id": "daily-obsidian-002-open-article",
+  "goal": "在笔记里搜一下讲绿萝的那篇文章，打开它",
+  "app": "Obsidian",
+  "tags": [
+    "obsidian",
+    "navigation",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2026-12-30 (D5, dataset/README.md §7)",
+  "about": "Found by what it is about: the title says 绿萝, the request says 讲绿萝的那篇.",
+  "env": "obsidian-vault",
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [],
+  "check": {
+    "window_title": {
+      "app": "Obsidian",
+      "contains": "怎么养一盆绿萝"
+    }
+  },
+  "oracle": [
+    {
+      "open_url": {
+        "url": "obsidian://open?vault=obsidian-vault&file=文章/怎么养一盆绿萝"
+      }
+    }
+  ],
+  "timeout_s": 150,
+  "confirm": null
+}

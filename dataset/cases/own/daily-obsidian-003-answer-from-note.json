@@ -1,0 +1,48 @@
+{
+  "id": "daily-obsidian-003-answer-from-note",
+  "goal": "我笔记里写过绿萝多久浇一次水吗",
+  "app": "Obsidian",
+  "tags": [
+    "obsidian",
+    "read-only",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2026-12-30 (D5, dataset/README.md §7)",
+  "about": "The answer is in the article (土表面干了再浇水，一次浇透), not general knowledge: the check wants the note's words.",
+  "env": "obsidian-vault",
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [],
+  "check": {
+    "any": [
+      {
+        "answer_has": {
+          "text": "干了"
+        }
+      },
+      {
+        "answer_has": {
+          "text": "浇透"
+        }
+      },
+      {
+        "answer_has": {
+          "text": "干透"
+        }
+      }
+    ]
+  },
+  "oracle": [
+    {
+      "agent_answer": {
+        "text": "写过：土表面干了再浇水，一次浇透。"
+      }
+    }
+  ],
+  "timeout_s": 150,
+  "confirm": null
+}

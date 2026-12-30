@@ -10,6 +10,7 @@ freefall's own, unchanged, so a pass means what it means in freefall's suite.
 """
 import json
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -21,9 +22,15 @@ CASES = HERE.parent.parent / "dataset" / "cases"
 
 
 def with_dates(node):
-    """{date:-1} in a case (yesterday's diary, a day-named file) becomes that day, YYYY-MM-DD, when the case runs."""
+    """{date:-1} in a case (yesterday's diary, a day-named file) becomes that day, YYYY-MM-DD, when the case runs;
+    {month:-1} that month, YYYY-MM (last month's report)."""
     from datetime import date, timedelta
     if isinstance(node, str):
+        def month(n):
+            t = date.today()
+            y, m = divmod(t.year * 12 + t.month - 1 + n, 12)
+            return f"{y:04d}-{m + 1:02d}"
+        node = re.sub(r"\{month:([+-]?\d+)\}", lambda m: month(int(m.group(1))), node)
         return re.sub(r"\{date:([+-]?\d+)\}", lambda m: (date.today() + timedelta(days=int(m.group(1)))).isoformat(), node)
     if isinstance(node, list):
         return [with_dates(x) for x in node]
@@ -42,6 +49,24 @@ import vocab  # noqa: E402
 # open / quit commands name the app (the checks read files), so the Insiders build stands in when it is the one here.
 _editors = ["Visual Studio Code", "Visual Studio Code - Insiders"]
 vocab.EDITOR_APP = next((e for e in _editors if Path(f"/Applications/{e}.app").exists()), vocab.EDITOR_APP)
+
+# Our own words (dataset/cases/own), added beside freefall's in its tables; freefall's file stays as it is.
+# The apps our daily cases use, beside freefall's nine (the checks name them; vocab.app_name maps none of them).
+OWN_APPS = ("Obsidian", "Microsoft Teams", "Claude", "Microsoft Excel", "Microsoft Word", "Microsoft PowerPoint", "Google Chrome", "Microsoft Edge")
+vocab.APPS = vocab.APPS + OWN_APPS
+vocab.CASE_APPS = vocab.CASE_APPS + OWN_APPS
+# A presentation the case made: the newest .pptx on the Desktop or in Downloads since the case started (the env's
+# setup.sh touches ~/E2E/state/case-start), with at least min_slides slides and, if given, a text on one of them.
+def _pptx_made(p):
+    want = shlex.quote(p.get("contains", ""))
+    return (
+        'f=$(find "$HOME/Desktop" "$HOME/Downloads" -maxdepth 2 -name "*.pptx" -newer "$HOME/E2E/state/case-start" 2>/dev/null | head -1); '
+        f'[ -n "$f" ] && [ "$(unzip -l "$f" | grep -cE "ppt/slides/slide[0-9]+\\.xml")" -ge {int(p["min_slides"])} ]'
+        + (f' && unzip -p "$f" "ppt/slides/*.xml" | grep -qF -- {want}' if p.get("contains") else "")
+    )
+
+
+vocab._word(vocab.CHECKS, "pptx_made", ("min_slides",), ("contains",))((_pptx_made, lambda w, p: False))
 
 
 def compat(cmd):

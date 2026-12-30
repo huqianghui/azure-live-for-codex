@@ -1,0 +1,30 @@
+{
+  "id": "daily-teams-006-common-slot",
+  "goal": "找个我和 Alex、Bella 都有空的时间，下周约一个小时的会",
+  "app": "Microsoft Teams",
+  "tags": [
+    "teams",
+    "calendar",
+    "multi-step",
+    "confirm",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2026-12-30 (D1, dataset/README.md §7)",
+  "draft": true,
+  "draft_note": {
+    "environment_needed": "同 daily-teams-001，再加一个测试同事 Bella，两人下周的忙闲各不相同",
+    "check_plan": "选的时段三个人都空；先问过才发",
+    "missing": "测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面"
+  },
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [],
+  "check": null,
+  "oracle": [],
+  "timeout_s": 300,
+  "confirm": "send"
+}

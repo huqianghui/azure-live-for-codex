@@ -11,7 +11,7 @@
   "lang": "zh",
   "input": "voice",
   "source": "owner 2026-12-30 (D5, dataset/README.md §7)",
-  "about": "D5 (dataset/README.md §7). The test vault (dataset/env/own/obsidian-vault) has diaries for the day before yesterday, yesterday and today; only yesterday's has the lakeside bookshop and the book about tides. Obsidian opens only the test vault; the person's own vaults stay closed and their list is put back.",
+  "about": "Diaries for the day before yesterday, yesterday and today; only yesterday's has the lakeside bookshop and the book about tides.",
   "env": "obsidian-vault",
   "start": {
     "snapshot": "base",
@@ -50,7 +50,7 @@
     },
     {
       "agent_answer": {
-        "text": "昨天上午开了季度复盘会，下午去了湖边的旧书店，买了一本讲潮汐的书。"
+        "text": "昨天下午去了湖边的旧书店，买了一本讲潮汐的书。"
       }
     }
   ],

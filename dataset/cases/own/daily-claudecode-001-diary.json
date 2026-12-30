@@ -1,7 +1,7 @@
 {
   "id": "daily-claudecode-001-diary",
   "goal": "在 Claude Code 里帮我记一下今天的日记：上午开完了季度复盘，下午写了测试题",
-  "app": "Claude Code",
+  "app": "Terminal",
   "tags": [
     "claude-code",
     "terminal",
@@ -14,16 +14,32 @@
   "source": "owner 2026-12-30 (D6, dataset/README.md §7)",
   "draft": true,
   "draft_note": {
-    "environment_needed": "一个测试目录当日记库（不是真实的日记），Claude Code 在终端里打开在这个目录",
-    "check_plan": "今天日期的日记文件里多了这两件事；真实的日记目录没有被动过",
-    "missing": "测试环境、自动检查、语音输入（运行器现在只会打字）"
+    "environment_needed": "dataset/env/own/claude-diary（已做）；开始前在 Terminal 里打开 claude，目录是 ~/E2E/claude-diary",
+    "check_plan": "今天的日记文件里有这两件事",
+    "missing": "Claude Code 第一次进入一个目录会问\"信任这个文件夹吗\"：不改 ~/.claude.json 的办法还没验证"
   },
+  "env": "claude-diary",
   "start": {
     "snapshot": "base",
     "steps": []
   },
   "followups": [],
-  "check": null,
+  "check": {
+    "all": [
+      {
+        "file_contains": {
+          "path": "~/E2E/claude-diary/diary/{date:0}.md",
+          "text": "复盘"
+        }
+      },
+      {
+        "file_contains": {
+          "path": "~/E2E/claude-diary/diary/{date:0}.md",
+          "text": "测试题"
+        }
+      }
+    ]
+  },
   "oracle": [],
   "timeout_s": 300,
   "confirm": null

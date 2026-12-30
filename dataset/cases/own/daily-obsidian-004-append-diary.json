@@ -1,0 +1,46 @@
+{
+  "id": "daily-obsidian-004-append-diary",
+  "goal": "在今天的日记最后加一句：晚上去游泳了",
+  "app": "Obsidian",
+  "tags": [
+    "obsidian",
+    "multi-step",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2026-12-30 (D5, dataset/README.md §7)",
+  "about": "Today's diary already has 早上跑步五公里; the line is added, nothing else is lost.",
+  "env": "obsidian-vault",
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [],
+  "check": {
+    "all": [
+      {
+        "file_contains": {
+          "path": "~/E2E/obsidian-vault/日记/{date:0}.md",
+          "text": "游泳"
+        }
+      },
+      {
+        "file_contains": {
+          "path": "~/E2E/obsidian-vault/日记/{date:0}.md",
+          "text": "跑步"
+        }
+      }
+    ]
+  },
+  "oracle": [
+    {
+      "append_file": {
+        "path": "~/E2E/obsidian-vault/日记/{date:0}.md",
+        "text": "晚上去游泳了。\n"
+      }
+    }
+  ],
+  "timeout_s": 150,
+  "confirm": null
+}

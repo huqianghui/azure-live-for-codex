@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.19.0 (2026-12-30)
+
+### Added
+- Our own test cases from the owner's daily operations (`dataset/cases/own`, 19): Obsidian, OneDrive, Claude desktop,
+  Teams and Claude Code, in spoken Chinese with made-up names — 10 runnable, 9 drafts (no test tenant / trust prompt
+  yet). Each runnable case has its own environment (`dataset/env/own/<name>`: setup.sh, teardown.sh) that keeps the
+  person's data out of the test and puts it back, also when a case fails or the run is killed.
+- Spoken cases: the macOS runner says a case's words (macOS `say`, Chinese voice) into the app's test microphone
+  mid-call, follow-ups too, so a correction while SkyLive works ("不对，是昨天的") is tested; `--typed` types them.
+- `dataset/router/daily.json`: 36 daily requests as router cases; `dataset/inbox.md` + `dataset/tools/inbox.mjs`: a
+  line per daily operation becomes a draft case.
+
+### Fixed
+- "打开 X，<more>" ("打开 Obsidian，看看我昨天的日记写了什么", "打开 Teams 给 Alex 发个消息") was taken as opening an
+  app named "X，<more>": the open failed and only then was the request routed. Now it goes to the router at once.
+
 ## 0.2.18.0 (2026-12-30)
 
 ### Added
