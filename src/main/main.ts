@@ -562,6 +562,14 @@ function askConfirm(steps: Step[], list: AxList, text: string, reasons: string[]
     : `这一步做了就撤不回：${desc}。用一句话问用户要不要执行（说“确认”就执行，说“取消”就放弃），用户确认前不要说已经完成。不要播报这条说明。`);
 }
 
+/** A step cancelled on the capsule or by typing: GPT-Live may still be asking about it (its question came after the
+ *  cancel, and nothing told it the step was cancelled, 2026-12-30). This wording stops the question and says it was
+ *  cancelled; moderation is wording-sensitive (docs/SPIKE-direct-action.md 8a): "不要再问要不要执行；…什么都没做" ended
+ *  the call 6/6, this one 0/6 (.scratch/cancel-moderation-probe.mjs). A spoken 取消 needs nothing: GPT-Live heard it. */
+function sayCancelled(source: string): void {
+  if (source !== "voice") bridge.instruct("用户取消了这一步，没有执行，刚才的问题已经不用回答了。用一句很短的话确认已取消。不要播报这条说明。");
+}
+
 /** The capsule's 执行 / 取消, or a spoken answer. */
 async function answerConfirm(yes: boolean, source: string): Promise<boolean | string> {
   const p = pendingConfirm;
@@ -570,13 +578,13 @@ async function answerConfirm(yes: boolean, source: string): Promise<boolean | st
   if (p.kind === "planner") {
     p.resolve(yes);
     if (yes) skydive.acting(tr("已确认，接着做", "Confirmed, carrying on"));
-    else { skydive.acting(tr("已取消，没有执行", "Cancelled, nothing done")); skydive.settle(); }
+    else { skydive.acting(tr("已取消，没有执行", "Cancelled, nothing done")); skydive.settle(); sayCancelled(source); }
     return true;
   }
   if (!yes) {
     skydive.acting(tr("已取消", "Cancelled"));
     skydive.settle();
-    bridge.instruct("用户取消了这一步，没有执行。用一句很短的话确认已取消。不要播报这条说明。");
+    sayCancelled(source);
     return true;
   }
   if (p.kind === "codex") {
