@@ -2,7 +2,7 @@
 // Ported from freefall (MIT, github.com/walidboulanouar/freefall): clients/brain/lines/src/commands.rs and keys.rs,
 // themselves a port of freefall/commands.py. Same verbs, aliases, quoting, key names and rejection rules for the
 // commands this app runs; the drawing verbs (box, pen, ink …) are left out. tests/planner-lines.test.ts checks the
-// output against freefall's own recorded cases (third_party/freefall-e2e/fixtures/lines_cases.sample.json).
+// output against freefall's own recorded cases (tests/fixtures/freefall/lines_cases.sample.json).
 
 import { isPrintable, linkError, pyStrip } from "./links";
 

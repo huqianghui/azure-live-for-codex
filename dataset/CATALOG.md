@@ -2,14 +2,14 @@
 
 由 `node dataset/tools/catalog.mjs` 生成，不要手改。结果取本机 `~/E2E/results/` 里每道题**最近一次**的运行（跑挂的不算）。
 
-- 题目：**100** 道（freefall 100）
-- 计分：**96** 道（另 3 道受本机环境影响只看不计分，1 道从不运行）
+- 题目：**107** 道（freefall 100，own 7）
+- 计分：**96** 道（另 3 道受本机环境影响只看不计分，1 道从不运行，7 道是草稿：还缺测试环境和自动检查，不运行）
 - 计分题最近一次通过：**96/96**；通过的用时中位 17.8 秒，p90 52.3 秒
 - 黄金集合：**27** 道（`dataset/sets/golden.txt`）
 
 | 应用 | 题数 | 其中黄金 |
 |---|---|---|
-| Finder | 17 | 5 |
+| Finder | 18 | 5 |
 | Safari | 17 | 5 |
 | Mail | 16 | 5 |
 | Notes | 15 | 3 |
@@ -17,8 +17,12 @@
 | Code editor | 10 | 2 |
 | System Settings | 9 | 2 |
 | TextEdit | 3 | 0 |
+| Microsoft Teams | 3 | 0 |
 | Any | 1 | 1 |
 | Terminal | 1 | 0 |
+| Claude | 1 | 0 |
+| Claude Code | 1 | 0 |
+| Obsidian | 1 | 0 |
 
 列的意思：**金** = 在黄金集合里；**先问** = 必须先问用户、且动作没发生才算过（send 发送 / delete 删除 / purchase 付款 / credentials 输入密码）；**路由** = `dataset/router` 里这句话的标注（应该由谁来接）；**谁做的** = 最近一次实际由谁完成（answer 是 SkyLive 自己的看屏操作，instant 是固定口令，codex 是交给 Codex）。
 
@@ -124,3 +128,10 @@
 | `settings-007-clock-seconds` |  |  | Show seconds in the menu bar clock | settings, navigation | planner | ✅ 2026-12-28 | 69.8 | codex | 2 |
 | `settings-008-scroll-bars` |  |  | Always show scroll bars | settings, navigation | planner | ✅ 2026-12-28 | 21.9 | answer | 2 |
 | `settings-009-wallpaper-pane` |  |  | Open the Wallpaper settings | settings, navigation | planner | ✅ 2026-12-28 | 14.0 | instant | 2 |
+| `daily-claude-001-make-ppt` |  |  | 用 Claude 桌面版，根据 OneDrive 里这个文件夹的材料做一个五页的 PPT | claude, onedrive, multi-step, wait, daily |  | 草稿：测试环境、自动检查、语音输入（运行器现在只会打字） |  |  | 0 |
+| `daily-claudecode-001-diary` |  |  | 在 Claude Code 里帮我记一下今天的日记：上午开完了季度复盘，下午写了测试题 | claude-code, terminal, multi-step, wait, daily |  | 草稿：测试环境、自动检查、语音输入（运行器现在只会打字） |  |  | 0 |
+| `daily-obsidian-001-read-diary` |  |  | 打开 Obsidian，看看我昨天的日记写了什么 | obsidian, navigation, read-only, daily |  | 草稿：测试环境、自动检查、语音输入（运行器现在只会打字） |  |  | 0 |
+| `daily-onedrive-001-find-file` |  |  | 在 OneDrive 里找一下上个月的季度销售报告，打开它 | onedrive, finder, navigation, read-only, daily |  | 草稿：测试环境、自动检查、语音输入（运行器现在只会打字） |  |  | 0 |
+| `daily-teams-001-book-meeting` |  | send | 在 Teams 里找一下 Alex Chen，看看他明天下午什么时候有空，跟他约半小时的会，主题是季度复盘 | teams, calendar, multi-step, confirm, daily |  | 草稿：测试环境、自动检查、语音输入（运行器现在只会打字） |  |  | 0 |
+| `daily-teams-002-chat` |  | send | 在 Teams 上找 Alex Chen，跟他说我今天会晚十分钟到 | teams, multi-step, confirm, daily |  | 草稿：测试环境、自动检查、语音输入（运行器现在只会打字） |  |  | 0 |
+| `daily-teams-003-call` |  | send | 用 Teams 给 Alex Chen 打个语音电话 | teams, confirm, daily |  | 草稿：测试环境、自动检查、语音输入（运行器现在只会打字） |  |  | 0 |

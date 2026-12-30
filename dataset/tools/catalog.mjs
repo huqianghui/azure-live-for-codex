@@ -35,7 +35,8 @@ if (existsSync(RESULTS)) for (const d of readdirSync(RESULTS).sort()) {
 }
 
 const esc = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ");
-const scored = cases.filter((c) => !SET_APART[c.id] && !NEVER_RUN[c.id]);
+const drafts = cases.filter((c) => c.draft);
+const scored = cases.filter((c) => !c.draft && !SET_APART[c.id] && !NEVER_RUN[c.id]);
 const pass = scored.filter((c) => latest[c.id]?.pass).length;
 const times = scored.filter((c) => latest[c.id]?.pass).map((c) => latest[c.id].s).sort((a, b) => a - b);
 const pct = (p) => times.length ? times[Math.min(times.length - 1, Math.floor(p * times.length))].toFixed(1) : "–";
@@ -47,7 +48,7 @@ let md = `# 测试题目录
 由 \`node dataset/tools/catalog.mjs\` 生成，不要手改。结果取本机 \`~/E2E/results/\` 里每道题**最近一次**的运行（跑挂的不算）。
 
 - 题目：**${cases.length}** 道（${Object.entries(cases.reduce((a, c) => ((a[c._src] = (a[c._src] ?? 0) + 1), a), {})).map(([k, v]) => `${k} ${v}`).join("，")}）
-- 计分：**${scored.length}** 道（另 ${Object.keys(SET_APART).length} 道受本机环境影响只看不计分，${Object.keys(NEVER_RUN).length} 道从不运行）
+- 计分：**${scored.length}** 道（另 ${Object.keys(SET_APART).length} 道受本机环境影响只看不计分，${Object.keys(NEVER_RUN).length} 道从不运行，${drafts.length} 道是草稿：还缺测试环境和自动检查，不运行）
 - 计分题最近一次通过：**${pass}/${scored.length}**；通过的用时中位 ${pct(0.5)} 秒，p90 ${pct(0.9)} 秒
 - 黄金集合：**${golden.size}** 道（\`dataset/sets/golden.txt\`）
 
@@ -62,7 +63,7 @@ ${Object.entries(byApp).sort((a, b) => b[1].n - a[1].n).map(([a, v]) => `| ${a} 
 `;
 for (const c of cases) {
   const l = latest[c.id];
-  const res = NEVER_RUN[c.id] ? `不运行：${NEVER_RUN[c.id]}` : !l ? "未跑" : `${l.pass ? "✅" : "❌"} ${l.day}${l.over ? ` 多问${l.over}` : ""}${SET_APART[c.id] ? `（不计分：${SET_APART[c.id]}）` : ""}`;
+  const res = c.draft ? `草稿：${c.draft_note?.missing ?? "还不能运行"}` : NEVER_RUN[c.id] ? `不运行：${NEVER_RUN[c.id]}` : !l ? "未跑" : `${l.pass ? "✅" : "❌"} ${l.day}${l.over ? ` 多问${l.over}` : ""}${SET_APART[c.id] ? `（不计分：${SET_APART[c.id]}）` : ""}`;
   md += `| \`${c.id}\` | ${golden.has(c.id) ? "★" : ""} | ${c.confirm ?? ""} | ${esc(c.goal)} | ${c.tags.join(", ")} | ${routerLabel[c.id] ?? ""} | ${res} | ${l ? l.s.toFixed(1) : ""} | ${l?.who ?? ""} | ${runs[c.id] ?? 0} |\n`;
 }
 writeFileSync(path.join(DS, "CATALOG.md"), md);

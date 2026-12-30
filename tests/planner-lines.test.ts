@@ -1,10 +1,10 @@
-// Parity with freefall's own recorded line cases (a seeded sample: third_party/freefall-e2e/fixtures).
+// Parity with freefall's own recorded line cases (a seeded sample: tests/fixtures/freefall).
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { LineParser, parseCombo, parseLine, type Elements } from "../src/main/planner/lines";
 
-const fx = JSON.parse(readFileSync(path.join(__dirname, "../third_party/freefall-e2e/fixtures/lines_cases.sample.json"), "utf8"));
+const fx = JSON.parse(readFileSync(path.join(__dirname, "fixtures/freefall/lines_cases.sample.json"), "utf8"));
 
 type Case = { l: string; w: number | null; h: number | null; i: number; e: number | null; o: any };
 const norm = (o: any) => {

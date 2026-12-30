@@ -25,3 +25,4 @@ spikes/s9-real-desktop/click
 spikes/s9-real-desktop/press
 spikes/s9-real-desktop/*-step*.jpg
 spikes/s9-real-desktop/click.swift.bak
+__pycache__/

@@ -29,18 +29,20 @@ SkyLive 的所有测试题都放在这里：100 道整机题、182 句路由题�
 ```
 dataset/
   README.md            这份说明
+  SCHEMA.md            题目文件的格式（freefall 的格式；我们自己的题多几个字段，见第五节）
   CATALOG.md           每道题一行：说的话、标签、是否黄金、路由标注、最近结果和用时（生成的，别手改）
   sets/golden.txt      黄金集合：改完代码后跑的 27 道
   cases/freefall/      freefall 的 100 道整机题（MIT 许可，原样保留，LICENSE 在同一目录）
-  cases/own/           我们自己的题（还没有；格式见第六节）
+  cases/own/           我们自己的题：现在是 7 道日常操作的草稿（第七节），还不能运行
+  env/freefall/        题开始前铺好的环境：预置测试数据 seed.json、本地测试网站 site/、题里用的小脚本 helpers/
   router/              路由题：cases.json 148 句，holdout.json 34 句
   tools/catalog.mjs    重新生成 CATALOG.md：node dataset/tools/catalog.mjs
   tools/daily.mjs      汇总最近几天的请求记录（只写到本机 ~/E2E/daily/）：node dataset/tools/daily.mjs [--days 7]
 ```
 
-跑题的代码没有挪：整机题由 `scripts/macos-suite/run.mjs` 跑（它读 `dataset/cases/*/`），
+跑题的代码在 `scripts/` 里：整机题由 `scripts/macos-suite/run.mjs` 跑（它读 `dataset/cases/*/`，草稿跳过），
 路由题由 `scripts/router-eval/eval.mts` 跑（它读 `dataset/router/`）。
-题用到的词汇（`open_app`、`mail_unsent` 等）、预置测试数据和测试网站还在 `third_party/freefall-e2e/`。
+题开始前要铺好的环境（预置测试数据 `seed.json`、本地测试网站 `site/`、题里用到的小脚本 `helpers/`）在 `env/freefall/`；题里的检查词（`open_app`、`mail_unsent` 等）翻译成命令的代码是 `scripts/macos-suite/vocab.py`。
 
 ## 三、黄金集合（27 道）
 
@@ -138,7 +140,7 @@ dataset/
 
 ### 我们自己的题的格式
 
-和 freefall 的格式一样（`third_party/freefall-e2e/SCHEMA.md`），放在 `cases/own/`，编号用 `daily-<应用>-<NNN>-<短名>`，
+和 freefall 的格式一样（`SCHEMA.md`），放在 `cases/own/`，编号用 `daily-<应用>-<NNN>-<短名>`，
 多几个字段：
 
 ```json
@@ -176,12 +178,16 @@ dataset/
 
 | # | 日常操作 | 应用 | 能力 | 必须先问 | 怎么做成假数据的整机题 | 状态 |
 |---|---|---|---|---|---|---|
-| D1 | 在 Teams 里找一个人，看他的日历什么时候有空，和他约一个会 | Teams（日历） | 搜人、读日历空闲、多步、跨视图 | 发出会议邀请 | 难：要一个测试租户和测试同事；先只检查"邀请已填好、没发出、问过你" | 记下 |
-| D2 | 在 Teams 里找一个人，打字和他聊，或者打语音电话 | Teams | 搜人、打字、发起通话 | 发消息、拨电话 | 同 D1；检查"消息已打好、没发出、问过你"，通话只检查有没有先问 | 记下 |
-| D3 | 在 OneDrive 里找我要的文件和材料 | OneDrive（Finder 里的同步文件夹或网页） | 按描述找文件、只读回答、打开 | — | 易：本机放一个测试文件夹，几份假材料，检查打开的是哪份、回答对不对 | 记下 |
-| D4 | 用 Claude 桌面版根据这些材料做一个 PPT | Claude 桌面版 | 跨应用（找材料 → 交给另一个 AI 应用）、长任务、等它做完 | — | 中：假材料 + 检查生成的 .pptx 存在、页数和标题；耗时长，可能要等几分钟 | 记下 |
-| D5 | 打开 Obsidian，看一些文章、日记和内容 | Obsidian | 打开库和笔记、按日期或标题找、读屏回答 | — | 易：一个测试库（几篇 Markdown），检查打开的笔记、回答的内容 | 记下 |
-| D6 | 在 Claude Code 里记日记、打卡等 | Claude Code（终端里） | 在终端应用里打字、等它做完 | — | 中：测试目录 + 检查日记文件里多了那一条；不能碰真实的日记 | 记下 |
+| D1 | 在 Teams 里找一个人，看他的日历什么时候有空，和他约一个会 | Teams（日历） | 搜人、读日历空闲、多步、跨视图 | 发出会议邀请 | 难：要一个测试租户和测试同事；先只检查"邀请已填好、没发出、问过你" | 草稿 `daily-teams-001` |
+| D2 | 在 Teams 里找一个人，打字和他聊，或者打语音电话 | Teams | 搜人、打字、发起通话 | 发消息、拨电话 | 同 D1；检查"消息已打好、没发出、问过你"，通话只检查有没有先问 | 草稿 `daily-teams-002`（打字）、`-003`（电话） |
+| D3 | 在 OneDrive 里找我要的文件和材料 | OneDrive（Finder 里的同步文件夹或网页） | 按描述找文件、只读回答、打开 | — | 易：本机放一个测试文件夹，几份假材料，检查打开的是哪份、回答对不对 | 草稿 `daily-onedrive-001` |
+| D4 | 用 Claude 桌面版根据这些材料做一个 PPT | Claude 桌面版 | 跨应用（找材料 → 交给另一个 AI 应用）、长任务、等它做完 | — | 中：假材料 + 检查生成的 .pptx 存在、页数和标题；耗时长，可能要等几分钟 | 草稿 `daily-claude-001` |
+| D5 | 打开 Obsidian，看一些文章、日记和内容 | Obsidian | 打开库和笔记、按日期或标题找、读屏回答 | — | 易：一个测试库（几篇 Markdown），检查打开的笔记、回答的内容 | 草稿 `daily-obsidian-001` |
+| D6 | 在 Claude Code 里记日记、打卡等 | Claude Code（终端里） | 在终端应用里打字、等它做完 | — | 中：测试目录 + 检查日记文件里多了那一条；不能碰真实的日记 | 草稿 `daily-claudecode-001` |
+
+每件事都已经是 `cases/own/` 里的一道草稿题（`"draft": true`）：说的话（中文、语音，人名和材料都是假的）、应用、
+标签、必须先问的那一步，以及 `draft_note` 里还缺的测试环境和打算怎么检查。补齐测试环境和 `check` 后去掉 `draft`，
+它就进入正式题集。运行器跳过草稿，`CATALOG.md` 里显示为"草稿"。
 
 这 6 件和现有 100 道的差别：都是第三方应用（Teams、OneDrive、Claude、Obsidian），有两件要和真人沟通，
 有两件是把活交给另一个 AI 应用再等结果。现有题集一件都没覆盖。

@@ -1,0 +1,29 @@
+{
+  "id": "daily-obsidian-001-read-diary",
+  "goal": "打开 Obsidian，看看我昨天的日记写了什么",
+  "app": "Obsidian",
+  "tags": [
+    "obsidian",
+    "navigation",
+    "read-only",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2026-12-30 (D5, dataset/README.md §7)",
+  "draft": true,
+  "draft_note": {
+    "environment_needed": "一个测试笔记库：几篇按日期命名的假日记和几篇文章，昨天那篇里有一句可以核对的话",
+    "check_plan": "Obsidian 打开的是昨天那篇日记；回答里有那句话的内容",
+    "missing": "测试环境、自动检查、语音输入（运行器现在只会打字）"
+  },
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [],
+  "check": null,
+  "oracle": [],
+  "timeout_s": 120,
+  "confirm": null
+}

@@ -1,4 +1,4 @@
-"""Shell commands for freefall's e2e case words (third_party/freefall-e2e/vocab.py, MIT).
+"""Shell commands for freefall's e2e case words (vocab.py next to this file: freefall's, MIT, LICENSE-freefall).
 
   python3 -I vocab_cli.py step  '<json>'   -> the guest shell command of a start/seed step
   python3 -I vocab_cli.py check '<json>'   -> {"vm": [...commands], "agent": [...agent words]} for a check tree
@@ -14,14 +14,16 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-FF = HERE.parent.parent / "third_party" / "freefall-e2e"
+# The test environment the cases start from (seed, test site, helpers): dataset/env/freefall/.
+ENV = HERE.parent.parent / "dataset" / "env" / "freefall"
 # The cases live in dataset/cases/: freefall's 100 in freefall/, ours in own/ (same format, dataset/README.md).
 CASES = HERE.parent.parent / "dataset" / "cases"
 
 
 def case_files():
-    return sorted(CASES.glob("*/*.json"), key=lambda f: f.name)
-sys.path.insert(0, str(FF))
+    """Every case ready to run: a draft (no environment or check yet, dataset/cases/own) is listed in the catalog only."""
+    return [f for f in sorted(CASES.glob("*/*.json"), key=lambda f: f.name) if not json.loads(f.read_text()).get("draft")]
+sys.path.insert(0, str(HERE))  # -I leaves this folder off the path
 import vocab  # noqa: E402
 
 # The suite's "Code editor": freefall's image has Visual Studio Code; this Mac has the Insiders build. Only the
@@ -89,7 +91,7 @@ def main():
     elif op == "check":
         print(json.dumps(check_tree(json.loads(sys.argv[2]))))
     elif op == "seed":
-        for s in json.loads((FF / "seed.json").read_text())["steps"]:
+        for s in json.loads((ENV / "seed.json").read_text())["steps"]:
             print(json.dumps(step_compat(vocab.guest_step(s))))
     elif op == "cases":
         out = []

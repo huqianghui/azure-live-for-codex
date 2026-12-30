@@ -94,7 +94,7 @@ import path from "node:path";
 import { deletesSelection, judge } from "../src/main/planner/gate";
 
 describe("planner gate: parity with freefall", () => {
-  const fx = JSON.parse(readFileSync(path.join(__dirname, "../third_party/freefall-e2e/fixtures/delete_cases.json"), "utf8"));
+  const fx = JSON.parse(readFileSync(path.join(__dirname, "fixtures/freefall/delete_cases.json"), "utf8"));
   it("the Delete floor matches freefall's 562 recorded cases", () => {
     const bad: string[] = [];
     for (const c of fx.cases) {

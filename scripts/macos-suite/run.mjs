@@ -1,4 +1,5 @@
-// freefall's 100-case macOS suite (third_party/freefall-e2e, MIT) run against Azure Live for Codex.
+// freefall's 100-case macOS suite (MIT: the cases in dataset/cases/freefall, their environment in dataset/env/freefall,
+// the check words in vocab.py here) run against Azure Live for Codex.
 //
 //   node scripts/macos-suite/run.mjs setup              once: seed the test user's data, save the base state
 //   node scripts/macos-suite/run.mjs run [ids|tags…]    run cases (default: all), results to ~/E2E/results/<time>/
@@ -20,7 +21,7 @@ import { Helper } from "../lib/fixture.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../..");
-const FF = path.join(ROOT, "third_party/freefall-e2e");
+const FF = path.join(ROOT, "dataset/env/freefall"); // seed.json, site/, helpers/
 const HOME = os.homedir();
 const E2E = path.join(HOME, "E2E");
 const PORT = Number(process.env.ALC_CDP_PORT ?? 9340);
@@ -270,6 +271,10 @@ async function ensureSite() {
   for (let i = 0; i < 20; i++) { await sleep(250); try { if ((await fetch("http://127.0.0.1:8080/")).ok) return; } catch {} }
   throw new Error("the test site did not start");
 }
+// Killed from outside, `finally` below never runs: the site of a 2026-12-28 run was still serving on 8080 two days
+// later. These signals ended the run before as well; now the site goes with it.
+for (const [sig, n] of [["SIGTERM", 15], ["SIGHUP", 1]]) process.on(sig, () => { site?.kill(); process.exit(128 + n); });
+process.on("exit", () => site?.kill());
 
 // ---- setup -------------------------------------------------------------------------------------------------
 async function setup() {
