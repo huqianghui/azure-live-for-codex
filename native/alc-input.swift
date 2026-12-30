@@ -478,6 +478,8 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0, tex
   guard let w = win else { return ["ok": true, "app": app.localizedName ?? "", "pid": app.processIdentifier, "window": "", "focusedEditable": false, "elements": [], "ms": 0] }
   let fitted = fitWindow(w)
   if fitted != nil { usleep(250_000) }
+  let toolbar = (attr(w, "AXFullScreen") as? Bool) == true ? setFullScreenToolbar(app.processIdentifier, on: true) : nil
+  if toolbar != nil { usleep(400_000) }  // the toolbar slides in; its elements are listed after
   var r = collect(w)
   // Web engines build their accessibility tree on the first request (Safari, WKWebView): read once more.
   if r.emptyWeb || r.items.isEmpty { usleep(500_000); r = collect(w) }
@@ -501,6 +503,7 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0, tex
           "frame": [Int(wf.origin.x), Int(wf.origin.y), Int(wf.width), Int(wf.height)],
           "focusedEditable": focusedEditable(root), "focusedSecure": focusedSecure(root), "elements": elements,
           "ms": Int(Date().timeIntervalSince(t0) * 1000)].merging(fitted.map { ["fitted": $0] } ?? [:]) { a, _ in a }
+    .merging(toolbar.map { ["toolbarShown": $0] } ?? [:]) { a, _ in a }
     .merging(documentPath(w).map { ["document": $0] } ?? [:]) { a, _ in a }
     .merging(texts ? ["texts": screenTexts(w)] : [:]) { a, _ in a }
 }
@@ -854,6 +857,20 @@ func menuItems(_ pid: pid_t) -> [(path: String, shortcut: String, el: AXUIElemen
   walk(bar as! AXUIElement, [], 0)
   menuCache[pid] = out
   return out
+}
+
+/// Some apps hide their toolbar in a full-screen window (Safari, Chrome: the address bar is gone, for the person
+/// watching and from the element list). SkyLive shows it while it works there (owner, 2026-12-30) with the app's own
+/// "Always Show Toolbar in Full Screen"; the path is returned when it changed, so it can be turned off again after.
+/// The Chinese title is matched by its words (not checked against a Chinese system yet).
+func isFullScreenToolbarItem(_ title: String) -> Bool {
+  let t = title.lowercased()
+  return (t.contains("toolbar") && t.contains("full screen")) || (title.contains("工具栏") && title.contains("全屏"))
+}
+func setFullScreenToolbar(_ pid: pid_t, on: Bool) -> String? {
+  guard let it = menuItems(pid).first(where: { isFullScreenToolbarItem($0.path.components(separatedBy: " > ").last ?? "") }) else { return nil }
+  if !str(it.el, "AXMenuItemMarkChar").isEmpty == on { return nil }
+  return AXUIElementPerformAction(it.el, "AXPress" as CFString) == .success ? it.path : nil
 }
 
 /// Run one menu command by its path (pressing a menu item works without opening its menu in most apps).
@@ -1357,6 +1374,10 @@ func handle(_ op: String, _ cmd: [String: Any]) {
     guard let p = cmd["pid"] as? Int else { reply(["ok": false, "error": "pid required"]); return }
     if (cmd["fresh"] as? Bool) == true { menuCache[pid_t(p)] = nil }
     reply(["ok": true, "menus": menuItems(pid_t(p)).map { ["path": $0.path, "shortcut": $0.shortcut] }])
+  case "fstoolbar":  // {pid, on}: the app's "Always Show Toolbar in Full Screen" set; the path when it changed
+    guard let p = cmd["pid"] as? Int else { reply(["ok": false, "error": "pid required"]); return }
+    let changed = setFullScreenToolbar(pid_t(p), on: (cmd["on"] as? Bool) ?? true)
+    reply(["ok": true].merging(changed.map { ["changed": $0] } ?? [:]) { a, _ in a })
   case "watch":
     reply(["ok": true, "watching": startWatch()])
   case "nudge":  // tests: unmarked pointer events (look like the user; the pointer ends where it was)

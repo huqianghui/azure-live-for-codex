@@ -89,7 +89,7 @@ More things to type: "Reply to Alice's lunch email and say Friday works" (saved 
 
 1. Put what you want to ask about on screen (here an invoice in a browser), start a call and share it: **+** left of the input box → Share desktop or Share window; to show something you hold: **+** → Camera. A question needs no SkyLive (with SkyLive on, the desktop is shared by itself).
 2. Ask: "What is the total on this invoice, and which item costs the most?"
-3. It answers while looking: "The total is three thousand eight hundred forty-five dollars, and the monitors cost the most at two thousand five hundred ninety-eight dollars." (the decision model picks "an answer": gpt-live answers from the shared screen, nothing is pressed)
+3. It answers while looking: "The total is 3,845 dollars. The monitors cost the most, at 2,598 dollars." (the decision model picks "an answer": gpt-live answers from the shared screen, nothing is pressed)
 
 Screen, window and camera are only different inputs: GPT-Live answers the same way (scene 1 under [Architecture](#architecture)). The screen and the camera can be on together: picture-in-picture by default, side by side, or one alone — say "side by side" or "look at the camera", or use the layout button. More things to ask: "What plant is this?" or "Read me the phone number on this business card" at the camera; share an editor window and say "Look at this error, don't change the code yet" — Codex checks it read-only in the background with a high-resolution screenshot, and GPT-Live tells you the conclusion.
 
@@ -247,7 +247,7 @@ More on routes and the timing of a voice task: [architecture and routing](docs/A
 
 </summary>
 
-On a suite of 100 everyday macOS tasks (96 scored, see below) (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.15.0**, each case counted by its latest result:
+On a suite of 100 everyday macOS tasks (96 scored, see below) (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.16.0**, each case counted by its latest result:
 
 | | Result |
 |---|---|

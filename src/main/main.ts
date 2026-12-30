@@ -393,6 +393,15 @@ function skydiveRoute(input: "voice" | "text"): Route {
 }
 
 let axRefreshing: Promise<void> | null = null;
+/** Apps whose "Always Show Toolbar in Full Screen" SkyLive turned on: turned off again when it stops. */
+const toolbarShown = new Set<number>();
+async function restoreToolbars(): Promise<void> {
+  for (const pid of toolbarShown) {
+    const r = await executor.send({ op: "fstoolbar", pid, on: false }, 4000).catch(() => null);
+    log("skydive.toolbar", { pid, restored: r?.changed ?? null });
+  }
+  toolbarShown.clear();
+}
 
 /**
  * Read the accessibility list of the app in use. `fresh`: a typed request needs the list as it is now, so wait
@@ -416,6 +425,8 @@ async function refreshAxList(fresh = false, texts = false): Promise<void> {
       if (r.ok && (String(r.app) !== axList?.app || String(r.window ?? "") !== axList?.window)) log("skydive.target", { app: r.app, via: r.via, window: String(r.window ?? "").slice(0, 80), elements: Array.isArray(r.elements) ? r.elements.length : 0 });
       // A window past the edge of its display was moved back inside it (buttons were cut off, 2026-12-26).
       if (r.ok && r.fitted) log("skydive.window.fit", { app: r.app, ...(r.fitted as object) });
+      // A full-screen window's hidden toolbar was turned on (Safari's address bar): off again when SkyLive stops.
+      if (r.ok && r.toolbarShown) { toolbarShown.add(Number(r.pid)); log("skydive.toolbar", { app: r.app, shown: r.toolbarShown }); }
       if (r.ok && Number(r.pid)) void loadMenus(Number(r.pid));
       // The window SkyLive works in is on another display than the capsule: the capsule, and the screen GPT-Live
       // sees, go to it — what the person watches, what GPT-Live sees and where SkyLive acts are one (2026-12-29).
@@ -1563,6 +1574,7 @@ async function stopSkydive(source = "unknown"): Promise<void> {
     if (bridge.task && (bridge.task.status === "running" || bridge.task.status === "preparing") && bridge.task.threadId === skydive.state.threadId) await bridge.cancelTask().catch(() => undefined);
     await skydive.stop();
     await closeExecutorApps().catch((e) => log("skydive.cleanup.error", String(e)));
+    await restoreToolbars();
     log("skydive.stopped", { ms: Date.now() - t0 });
   })().finally(() => { stopRequested = false; });
   const pending: Promise<void> = tidy.finally(() => { if (stopping === pending) stopping = null; });
