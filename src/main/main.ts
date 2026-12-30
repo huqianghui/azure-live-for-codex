@@ -3,6 +3,7 @@
 import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, Notification, screen, session, shell, systemPreferences, Tray } from "electron";
 import { IDLE_HANGUP_MS, shouldHangUp } from "../shared/idle";
 import { ConversationStore, titleOf, toEntries, worthKeeping } from "./conversations";
+import { RequestJournal, type JournalLine } from "./requestLog";
 import { ClaudeBackend, chooseBackend } from "./claude/claudeBackend";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, statSync } from "node:fs";
@@ -66,6 +67,7 @@ const DEFAULT_SETTINGS: Settings = {
   skydivePlannerModel: "gpt-6.1-terra",
   skydiveStrongModel: "gpt-6.3-astra",
   saveConversations: true,
+  saveRequests: true,
   skydiveDoneCheck: "decider",
   skydiveRouter: "auto",
   skydiveDeciderModel: "jev-latest",
@@ -111,7 +113,17 @@ const state: AppState = {
 
 // ---- diagnostics log (no secrets) --------------------------------------------------------------
 
+/** Each request with the log lines it set off, one JSON line each, in the app's data folder (src/main/requestLog.ts;
+ *  dataset/README.md §5: daily use turned into test cases). Only on this Mac; Settings → Data and privacy. */
+function writeJournal(line: JournalLine): void {
+  if (state.settings.saveRequests === false) return;
+  try { appendFileSync(path.join(app.getPath("userData"), "requests.jsonl"), JSON.stringify(line) + "\n"); } catch { /* never break the app */ }
+}
+const journal = new RequestJournal(writeJournal);
+setInterval(() => journal.tick(), 30_000).unref();
+
 function log(event: string, detail: unknown = ""): void {
+  try { journal.note(event, detail); } catch { /* the journal must never break logging */ }
   try {
     const dir = app.getPath("logs");
     mkdirSync(dir, { recursive: true });
@@ -197,6 +209,13 @@ function resolveModelAndEffort(request: string): { model: string | null; effort:
 // ---- bridge ------------------------------------------------------------------------------------
 
 const bridge = new DelegationBridge({
+  onRequest: (text, input, kind) => journal.begin({
+    text, input, kind, app: axList?.app ?? null, window: axList?.window ?? null, skydive: skydive.state.active,
+    sinceLastWordMs: input === "text" || !lastWordAt ? null : Date.now() - lastWordAt,
+  }),
+  onReply: () => journal.replied(),
+  onTaskStart: (id) => journal.taskStarted(id),
+  onTaskEnd: (t) => journal.taskEnded(t),
   sendLive: (event) => win?.webContents.send(IPC.liveSend, event),
   ensureThread: async () => (taskBackend === "claude" ? `claude:${Date.now()}` : ensureThread()),
   startTurn: async ({ threadId, text, imagePaths, model, effort, readOnly }) => {
@@ -2233,7 +2252,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveFullScreen", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveStrongModel", "saveConversations", "skydiveDoneCheck", "skydiveRouter", "skydiveDeciderModel", "skydiveDeciderBaseUrl", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveFullScreen", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveStrongModel", "saveConversations", "saveRequests", "skydiveDoneCheck", "skydiveRouter", "skydiveDeciderModel", "skydiveDeciderBaseUrl", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];
@@ -2337,6 +2356,7 @@ function registerIpc(): void {
     if (hangUp) liveGen++; // a session still being created is not shown when it arrives
     if (hangUp || sessionId === state.live.sessionId) state.live = { ...state.live, status: "idle", sessionId: null };
     pushState();
+    journal.close("callEnd");
     keepConversation();
     // SkyLive and its call go together (owner, 2026-12-29: the call ended in the window and the capsule stayed, its
     // buttons dead). Hung up by the user: SkyLive stops too. Dropped: one reconnect, then SkyLive stops.
@@ -2516,6 +2536,8 @@ function registerIpc(): void {
     else if (cmd === "layout") uiCommand({ type: "cycleLayout" });
     else if (cmd === "camera") uiCommand({ type: "toggleCamera" });
     else if (cmd === "confirm" || cmd === "cancelConfirm") await answerConfirm(cmd === "confirm", "capsule");
+    // "这次不对" on the capsule: the request is marked as one that went wrong (a test case to write, dataset/README.md).
+    else if (cmd === "markWrong") return journal.markWrong();
     else if (cmd === "fit" && e.sender === capsule?.webContents) fitCapsule(Number(source));
     // The capsule's window button is a switch (owner, 2026-12-29): shown and in front → hidden again, else shown.
     else if (cmd === "showMain") {
@@ -2574,6 +2596,7 @@ if (!app.requestSingleInstanceLock()) {
     if (quitting) return;
     quitting = true;
     e.preventDefault();
+    journal.close("quit");
     // Ask the renderer to close the Live session gracefully, then stop our own app-server child.
     win?.webContents.send(IPC.liveSend, { type: "__app_quit__" });
     const done = async () => {

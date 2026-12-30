@@ -351,6 +351,28 @@ describe("DelegationBridge", () => {
     });
   });
 
+  it("tells the request journal each request once (new or added to the task), when GPT-Live speaks, and each task's start and end", async () => {
+    const reqs: [string, string, string][] = [];
+    const tasks: string[] = [];
+    let replies = 0;
+    let skydive = true;
+    const h = harness({
+      autoRoute: () => skydive, intercept: async () => true,
+      onRequest: (t, input, kind) => reqs.push([t, input, kind]), onReply: () => replies++,
+      onTaskStart: (id) => tasks.push(`start ${id}`), onTaskEnd: (t) => tasks.push(`end ${t.id} ${t.status}`),
+    });
+    h.ev("s1", started("s1"));
+    await h.bridge.submitText("打开 Obsidian"); // handled by SkyLive: a request, no task
+    skydive = false;
+    await h.bridge.submitText("根据这些材料做一个 PPT"); // straight to Codex
+    await h.bridge.submitText("用公司的模板"); // added to the running task
+    h.ev("s1", { type: "session.output_transcript.delta", delta: "好的", start_ms: 0, end_ms: 100 });
+    h.bridge.handleCodexNotification("turn/completed", { threadId: "thread-1", turn: { id: "turn-1", status: "completed" } });
+    expect(reqs).toEqual([["打开 Obsidian", "text", "new"], ["根据这些材料做一个 PPT", "text", "new"], ["用公司的模板", "text", "steer"]]);
+    expect(replies).toBe(1);
+    expect(tasks).toEqual(["start task-1", "end task-1 completed"]);
+  });
+
   it("Skydive: a typed request is offered to the intercept as text; outside Skydive it goes straight to Codex", async () => {
     const offered: [string, string][] = [];
     let skydive = true;

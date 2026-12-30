@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.18.0 (2026-12-30)
+
+### Added
+- A line per request on this Mac (Settings → Data and privacy → Keep a line per request, on by default): what you said,
+  spoken or typed, the app in front, who took it, the log lines it set off with their times, when GPT-Live first spoke,
+  how a task it started ended — in `requests.jsonl` in the app's data folder, never uploaded; a password said in a
+  request is masked. It is how everyday use becomes test cases (`dataset/README.md`).
+- "Not right" on the capsule marks the last request as one that went wrong.
+- `node dataset/tools/daily.mjs`: the last week's requests by app, by who took them and by voice or typing — how many,
+  how many marked or failed or said again at once, and their times — written to `~/E2E/daily/`, outside the repo.
+- The test cases are gathered in `dataset/`: the 100 macOS cases, the router cases, the golden set (now 27) and a
+  catalog of each case's latest result.
+
 ## 0.2.17.0 (2026-12-30)
 
 ### Added

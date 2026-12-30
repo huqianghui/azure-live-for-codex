@@ -27,6 +27,12 @@ export interface StartTurnParams {
 }
 
 export interface BridgeDeps {
+  /** A request reached the app ("new"), or was added to the running task ("steer"): src/main/requestLog.ts. */
+  onRequest?(text: string, input: "voice" | "text" | "delegation", kind: "new" | "steer"): void;
+  /** GPT-Live is speaking (each piece of its words). */
+  onReply?(): void;
+  onTaskStart?(taskId: string): void;
+  onTaskEnd?(task: TaskView): void;
   /** The user's current words so far (the whole bubble) after each new piece, with the bubble's id. */
   onUserText?(text: string, id: number): void;
   /** Send an event on the current Live session's data channel. */
@@ -216,6 +222,7 @@ export class DelegationBridge {
         this.lastLiveDeltaAt = this.deps.now();
         this.markAnswered();
         this.appendTranscript("assistant", String(ev.delta ?? ""), ev.start_ms ?? 0, ev.end_ms ?? 0);
+        this.deps.onReply?.();
         this.deps.onChange();
         break;
       case "session.delegation.created":
@@ -360,8 +367,9 @@ export class DelegationBridge {
     const active = this.task && this.isActive(this.task) ? this.task : null;
     if (active) {
       if (delegationId) active.delegationIds.push(delegationId);
-      return void (await this.steer(active, text, delegationId));
+      return void (await this.steer(active, text, delegationId, input));
     }
+    this.deps.onRequest?.(text, delegationId ? "delegation" : input, "new");
     if (this.deps.intercept) {
       let handled: boolean | string = false;
       try {
@@ -433,6 +441,7 @@ export class DelegationBridge {
     }
     // Skydive: a delegated utterance gets the same first chance as an auto-routed one.
     if (this.deps.autoRoute?.()) return void (await this.offer(text, delegationId, "voice"));
+    this.deps.onRequest?.(text, "delegation", "new");
     await this.startTask(text, delegationId);
   }
 
@@ -442,10 +451,10 @@ export class DelegationBridge {
     if (!t) return;
     this.transcript.push({ id: ++this.entrySeq, role: "user", text: `${tr("（文字）", "(typed) ")}${t}`, startMs: 0, endMs: 0 });
     const active = this.task && this.isActive(this.task) ? this.task : null;
-    if (active) await this.steer(active, t, null);
+    if (active) await this.steer(active, t, null, "text");
     // Skydive: a typed request gets the same first chance as a spoken one (no transcript wait needed).
     else if (this.deps.autoRoute?.()) await this.offer(t, null, "text");
-    else await this.startTask(t, null);
+    else { this.deps.onRequest?.(t, "text", "new"); await this.startTask(t, null); }
   }
 
   // ---- Codex task lifecycle ---------------------------------------------------------------------
@@ -498,6 +507,7 @@ export class DelegationBridge {
     };
     if (this.task && !this.isActive(this.task)) this.archive(this.task);
     this.task = task;
+    this.deps.onTaskStart?.(task.id);
     const at = this.transcript[this.transcript.length - 1]?.endMs ?? 0;
     this.transcript.push({ id: ++this.entrySeq, role: "system", text: "", startMs: at, endMs: at, taskId: task.id });
     this.step(task, "info", tr(`收到任务：${request}`, `Task received: ${request}`), true);
@@ -536,12 +546,14 @@ export class DelegationBridge {
       task.error = (e as Error).message;
       task.endedAt = this.deps.now();
       this.step(task, "info", tr(`启动失败：${task.error}`, `Could not start: ${task.error}`), true);
+      this.deps.onTaskEnd?.(task);
       this.speakResult(task, `后台任务没能启动：${task.error.slice(0, 160)}`);
     }
     this.deps.onChange();
   }
 
-  private async steer(task: Task, text: string, delegationId: string | null): Promise<void> {
+  private async steer(task: Task, text: string, delegationId: string | null, input: "voice" | "text" = "voice"): Promise<void> {
+    this.deps.onRequest?.(text, delegationId ? "delegation" : input, "steer");
     task.steers.push(text);
     this.step(task, "steer", tr(`补充指令：${text}`, `Added: ${text}`), true);
     this.deps.onChange();
@@ -668,6 +680,7 @@ export class DelegationBridge {
       t.status = "interrupted";
       this.step(t, "info", tr("后台任务已取消（已经执行的操作不会自动回滚）", "Background task cancelled (steps already done are not rolled back)"), true);
       this.speakResult(t, "后台任务已经取消。注意：取消前已经执行的操作不会自动回滚。");
+      this.deps.onTaskEnd?.(t);
       return;
     }
     if (status === "failed") {
@@ -675,11 +688,13 @@ export class DelegationBridge {
       t.error = turn?.error?.message ?? tr("未知错误", "unknown error");
       this.step(t, "info", tr(`后台任务失败：${t.error}`, `Background task failed: ${t.error}`), true);
       this.speakResult(t, `后台任务失败了：${String(t.error).slice(0, 200)}`);
+      this.deps.onTaskEnd?.(t);
       return;
     }
     t.status = "completed";
     this.step(t, "info", tr("后台任务完成", "Background task done"), true);
     this.speakResult(t, t.finalText ? `后台${String(t.threadId ?? "").startsWith("claude:") ? " Claude" : " Codex"} 的结论：${t.finalText}` : "后台任务完成了，但没有返回文字结论。");
+    this.deps.onTaskEnd?.(t);
   }
 
   private speakResult(t: Task, text: string): void {

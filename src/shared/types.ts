@@ -53,6 +53,8 @@ export interface Settings {
   skydiveStrongModel: string;
   /** Keep each Azure Live conversation on this Mac (Settings → Data and privacy; on by default). */
   saveConversations: boolean;
+  /** Keep one line per request with the log lines it set off (requests.jsonl in the app's data folder; on by default). */
+  saveRequests: boolean;
   /** The check before the planner's done is believed (src/main/planner/checker.ts): "decider" asks the decision model
    *  first and the planner model only when it is not clear (the planner model alone when no decider key is set);
    *  "model" the planner model only; "off" no check. */
@@ -364,7 +366,7 @@ export interface RendererApi {
   onShortcut(cb: (name: "toggleVoice") => void): () => void;
   /** Skydive: enter / leave; the main window renderer also receives UI commands from the capsule. */
   /** `source` says who asked (logged), e.g. "capsule-esc"; a stop with no source came from a script or IPC. */
-  skydive(cmd: "start" | "stop" | "toggleMic" | "showMain" | "layout" | "camera" | "confirm" | "cancelConfirm" | "fit", source?: string): Promise<void>;
+  skydive(cmd: "start" | "stop" | "toggleMic" | "showMain" | "layout" | "camera" | "confirm" | "cancelConfirm" | "fit" | "markWrong", source?: string): Promise<unknown>;
   /** Voice preview: a short audio-only session in `voice` that greets once. */
   createPreviewSession(req: { sdp: string; voice: string }): Promise<CreateSessionResult>;
   onUiCommand(cb: (cmd: UiCommand) => void): () => void;
