@@ -10,6 +10,8 @@
 export type Handler = "answer" | "realtime" | "planner" | "strong" | "codex";
 
 /** Heavy work for Codex at once: code across a project, commands, tests, scripts, the web, batch work. */
+import { deciderAnswers, deciderRequest, type DeciderCfg } from "./decider";
+
 export const HEAVY = /项目|仓库|代码库|单元测试|跑.*测试|脚本|git\b|依赖|dev server|重构|refactor|批量|全部转|所有的?\s*\S*(都)?(转|改)|上网|网上|天气|最新的?.*文档|\brepo\b|run (the )?tests|\bscript\b|\binstall\b|codebase|\bnpm\b|\bpython\b.*run/i;
 
 export const ROUTER_QUESTION = "Which handler should take this request from the user of a Mac? Choose by what has to be done, not by the words alone.";
@@ -36,19 +38,15 @@ export async function chooseHandler(text: string, app: string, choose?: Choose):
   return { handler: "planner", by: "default", confidence: null, ms: Date.now() - t0 };
 }
 
-/** The choice question through TypeSafe's System One API. null on any failure (the caller falls back). */
-export function jevChoose(apiKey: string, opts: { model?: string; baseUrl?: string; timeoutMs?: number; fetchImpl?: typeof fetch; retryDelayMs?: number } = {}): Choose {
+/** The choice question through the configured decision model (decider.ts). null on any failure (the caller falls back). */
+export function decisionChoose(cfg: DeciderCfg, opts: { timeoutMs?: number; fetchImpl?: typeof fetch; retryDelayMs?: number } = {}): Choose {
   const f = opts.fetchImpl ?? fetch;
   return async (text, app) => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 3000);
     try {
-      const ask = () => f(`${(opts.baseUrl || "https://api.typesafe.ai/v1").replace(/\/$/, "")}/systemone`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: opts.model || "jev-latest", state: { text: `Request: ${text}\nApp in front: ${app || "(unknown)"}`, context: {} }, questions: { route: { type: "choice", instructions: ROUTER_QUESTION, criteria: ROUTER_OPTIONS } } }),
-        signal: ctrl.signal,
-      });
+      const req = deciderRequest(cfg, `Request: ${text}\nApp in front: ${app || "(unknown)"}`, { route: { type: "choice", instructions: ROUTER_QUESTION, criteria: ROUTER_OPTIONS } });
+      const ask = () => f(req.url, { method: "POST", headers: req.headers, body: req.body, signal: ctrl.signal });
       let r = await ask();
       // TypeSafe refused (451) or failed (429, 5xx) now and then: 10 of 40 requests fell back to the default on
       // 2026-12-31, the same words answered a minute later. Asked once more, within the same time limit.
@@ -57,7 +55,7 @@ export function jevChoose(apiKey: string, opts: { model?: string; baseUrl?: stri
         r = await ask();
       }
       if (!r.ok) return null;
-      const a = (await r.json() as { answers?: { route?: { choice?: unknown; confidence?: unknown } } })?.answers?.route;
+      const a = deciderAnswers(cfg, await r.json()).route;
       const choice = typeof a?.choice === "string" && a.choice in ROUTER_OPTIONS ? (a.choice as Handler) : null;
       return choice ? { choice, confidence: typeof a?.confidence === "number" ? a.confidence : 0 } : null;
     } catch {
@@ -66,4 +64,9 @@ export function jevChoose(apiKey: string, opts: { model?: string; baseUrl?: stri
       clearTimeout(timer);
     }
   };
+}
+
+/** TypeSafe's Jev (the default decider), as before. */
+export function jevChoose(apiKey: string, opts: { model?: string; baseUrl?: string; timeoutMs?: number; fetchImpl?: typeof fetch; retryDelayMs?: number } = {}): Choose {
+  return decisionChoose({ provider: "typesafe", apiKey, model: opts.model || "jev-latest", baseUrl: opts.baseUrl || "https://api.typesafe.ai/v1" }, opts);
 }

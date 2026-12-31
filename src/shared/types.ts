@@ -64,6 +64,12 @@ export interface Settings {
   skydiveRouter: "auto" | "planner";
   /** The decision model (TypeSafe System One, e.g. Jev) and its API base. The key is the TYPESAFE_API_KEY environment
    *  variable, never stored by the app. */
+  /** Where the decision model is (src/main/skydive/decider.ts): TypeSafe's Jev, Microsoft-Decision in a Foundry
+   *  resource, or the Azure OpenAI Decisions API (gpt-6-luna). The Azure ones also see the screenshot at the done check. */
+  skydiveDeciderProvider: "typesafe" | "azure-decision" | "azure-openai";
+  /** The environment variable holding its key; "" = the provider's default (TYPESAFE_API_KEY, AZURE_DECISION_API_KEY,
+   *  AZURE_OPENAI_API_KEY). The key itself is never stored. */
+  skydiveDeciderKeyEnv: string;
   skydiveDeciderModel: string;
   skydiveDeciderBaseUrl: string;
   /** How Skydive acts: background (default: the app in use stays in front, the pointer is not used), drive (real
@@ -167,6 +173,7 @@ export interface EnvironmentInfo {
   hasAzureKey: boolean;
   /** TYPESAFE_API_KEY is set (the decision model's key). */
   hasDeciderKey?: boolean;
+  deciderKeyEnv?: string;
   codexProvider: string | null;
   problems: string[];
 }

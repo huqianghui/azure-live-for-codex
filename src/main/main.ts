@@ -23,8 +23,8 @@ import { InputExecutor } from "./skydive/inputExecutor";
 import { EscDetector, emergencyStop } from "./skydive/stopWatch";
 import { projectRootOf, resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive/modelChoice";
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
-import { jevAsk, jevDecide } from "./planner/checker";
-import { chooseHandler, jevChoose } from "./skydive/router";
+import { decisionAsk, type CheckInput } from "./planner/checker";
+import { chooseHandler, decisionChoose } from "./skydive/router";
 import { layoutName, parseLayout } from "../shared/layout";
 import { taskIsRisky } from "./planner/gate";
 import { runPlanner, type HelperStep, type PlannerDeps } from "./planner/loop";
@@ -37,6 +37,7 @@ import { parseInstant, type Instant, type LastScroll } from "./skydive/instant";
 import { guideMarks, guidePoint } from "./skydive/guide";
 import { skillFor } from "./skydive/appSkills";
 import { profileFor } from "./skydive/appProfile";
+import { DECIDER_DEFAULTS, deciderFrom, type DeciderCfg, type DeciderProvider } from "./skydive/decider";
 import { FullScreenLedger, fullScreenTarget } from "./skydive/fullScreen";
 import { isTextless, NEW_UTTERANCE_GAP_MS, SCREEN_TEXT_LABEL, SCREEN_TEXT_RULE, ScreenTextFeed, screenTextPayload, ZOOM_HOLD_MS, ZOOM_PRESSES, ZOOM_RECHECK_RULE } from "./skydive/screenText";
 import { fitInside, initialBounds, minSizeFor, sameRect } from "../shared/fit";
@@ -71,6 +72,8 @@ const DEFAULT_SETTINGS: Settings = {
   saveRequests: true,
   skydiveDoneCheck: "decider",
   skydiveRouter: "auto",
+  skydiveDeciderProvider: "typesafe",
+  skydiveDeciderKeyEnv: "",
   skydiveDeciderModel: "jev-latest",
   skydiveDeciderBaseUrl: "https://api.typesafe.ai/v1",
   skydiveShortcut: "Control+Space",
@@ -1162,9 +1165,7 @@ function plannerDeps(model?: string): PlannerDeps {
     // The done check (checker.ts), Settings → Skydive: the planner model (quality first, owner 2026-12-28), with a
     // decision model asked first when its key is set (TypeSafe Jev, as freefall): ~0.3 s; the planner model when unclear.
     check: state.settings.skydiveDoneCheck === "off" ? undefined : plannerStream(model),
-    decide: state.settings.skydiveDoneCheck === "decider" && childEnv.TYPESAFE_API_KEY
-      ? jevDecide(childEnv.TYPESAFE_API_KEY, { model: state.settings.skydiveDeciderModel, baseUrl: state.settings.skydiveDeciderBaseUrl })
-      : undefined,
+    decide: state.settings.skydiveDoneCheck === "decider" && decider() ? doneDecide(decider()!) : undefined,
     stopped: () => plannerStop,
     log,
   };
@@ -1246,10 +1247,47 @@ async function plannerPath(text: string, input: "voice" | "text", model?: string
     return plannerAct(text, model);
 }
 
+/** The decision model the settings name (decider.ts), or null when its key or address is missing. */
+function decider(): DeciderCfg | null { return deciderFrom(state.settings, childEnv); }
+
+/** When the chosen decider is an Azure one and TypeSafe's key is set too, Jev answers when it does not (an error, a
+ *  timeout: Microsoft-Decision once took 7.9 s of 218 calls; Jev refused 10 of 40 on 2026-12-31). */
+function fallbackDecider(): DeciderCfg | null {
+  const cfg = decider();
+  if (!cfg || cfg.provider === "typesafe" || !childEnv.TYPESAFE_API_KEY) return null;
+  return { provider: "typesafe", baseUrl: DECIDER_DEFAULTS.typesafe.baseUrl, model: DECIDER_DEFAULTS.typesafe.model, apiKey: childEnv.TYPESAFE_API_KEY };
+}
+
+/** Tests only: a second decision model asked beside the first at every done check, both answers logged
+ *  (planner.check.shadow), only the first one used — how Microsoft-Decision with the screenshot compares to Jev with
+ *  text only, case by case (2026-12-31). --alc-shadow-decider='{"provider":"azure-decision","baseUrl":"…","keyEnv":"…"}' */
+function shadowDecider(): DeciderCfg | null {
+  const raw = app.commandLine.getSwitchValue("alc-shadow-decider");
+  if (!raw) return null;
+  try {
+    const j = JSON.parse(raw) as { provider: DeciderProvider; baseUrl: string; model?: string; keyEnv?: string };
+    const key = childEnv[j.keyEnv || DECIDER_DEFAULTS[j.provider].keyEnv];
+    return key && j.baseUrl ? { provider: j.provider, baseUrl: j.baseUrl, model: j.model || DECIDER_DEFAULTS[j.provider].model, apiKey: key } : null;
+  } catch { return null; }
+}
+
+function doneDecide(cfg: DeciderCfg): (c: CheckInput) => Promise<number | null> {
+  const shadow = shadowDecider();
+  const fb = fallbackDecider();
+  return async (c) => {
+    const [first, b] = await Promise.all([decisionAsk(cfg, c), shadow ? decisionAsk(shadow, c) : Promise.resolve(null)]);
+    let a = first;
+    if (a.p === null && fb) { a = await decisionAsk(fb, c); log("planner.check.fallback", { from: cfg.provider, error: first.error, p: a.p, ms: a.ms }); }
+    log("planner.check.decider", { provider: cfg.provider, p: a.p, ms: a.ms, image: a.image, error: a.error });
+    if (b) log("planner.check.shadow", { provider: shadow!.provider, p: b.p, ms: b.ms, image: b.image, error: b.error, primary: a.p });
+    return a.p;
+  };
+}
+
 /** The decision model's choice for the router, when its key is set and the done check's model is in use. */
 function routerChoose() {
-  const key = childEnv.TYPESAFE_API_KEY;
-  if (!key) return undefined;
+  const cfg = decider();
+  if (!cfg) return undefined;
   // When it does not answer, say why in the log (two runs on 2026-12-29 fell back to terra with no trace of it).
   const fetchImpl: typeof fetch = async (url, init) => {
     try {
@@ -1261,7 +1299,16 @@ function routerChoose() {
       throw e;
     }
   };
-  return jevChoose(key, { model: state.settings.skydiveDeciderModel, baseUrl: state.settings.skydiveDeciderBaseUrl, fetchImpl });
+  const primary = decisionChoose(cfg, { fetchImpl });
+  const fb = fallbackDecider();
+  if (!fb) return primary;
+  const backup = decisionChoose(fb, { fetchImpl });
+  return async (text: string, app: string) => {
+    const r = await primary(text, app);
+    if (r) return r;
+    log("skydive.router.fallback", { from: cfg.provider });
+    return backup(text, app);
+  };
 }
 
 async function actSilently(text: string, input: "voice" | "text" = "voice", hop = 0, ranMenus: string[] = [], only?: "realtime"): Promise<boolean | string> {
@@ -2154,7 +2201,8 @@ async function discoverEnvironment(): Promise<void> {
     demo: app.commandLine.hasSwitch("alc-demo"),
     azureKeyEnv: keyEnv,
     hasAzureKey: Boolean(apiKey),
-    hasDeciderKey: Boolean(childEnv.TYPESAFE_API_KEY),
+    hasDeciderKey: Boolean(decider()),
+    deciderKeyEnv: state.settings.skydiveDeciderKeyEnv || DECIDER_DEFAULTS[state.settings.skydiveDeciderProvider ?? "typesafe"]?.keyEnv,
     codexProvider: codexCfg?.provider ?? null,
     problems,
   };
@@ -2276,7 +2324,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveFullScreen", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveStrongModel", "saveConversations", "saveRequests", "skydiveDoneCheck", "skydiveRouter", "skydiveDeciderModel", "skydiveDeciderBaseUrl", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveFullScreen", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveStrongModel", "saveConversations", "saveRequests", "skydiveDoneCheck", "skydiveRouter", "skydiveDeciderProvider", "skydiveDeciderKeyEnv", "skydiveDeciderModel", "skydiveDeciderBaseUrl", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];
@@ -2531,12 +2579,13 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.checkDecider, async (e) => {
     if (!fromWin(e)) return { ok: false, error: "forbidden" };
-    const key = childEnv.TYPESAFE_API_KEY;
-    if (!key) return { ok: false, error: tr("没有找到环境变量 TYPESAFE_API_KEY", "The TYPESAFE_API_KEY environment variable is not set") };
+    const cfg = decider();
+    const keyEnv = state.settings.skydiveDeciderKeyEnv || DECIDER_DEFAULTS[state.settings.skydiveDeciderProvider ?? "typesafe"]?.keyEnv;
+    if (!cfg) return { ok: false, error: tr(`没有找到环境变量 ${keyEnv}，或者没有填接口地址`, `The ${keyEnv} environment variable is not set, or the API base is empty`) };
     // Made-up content only: nothing of the user's leaves the Mac for a test.
-    const r = await jevAsk(key, { task: "Make a new note called Test", claim: "Made a note called Test", actions: ['press #1 "New Note" → ok', 'type "Test" → ok'], app: "Notes", window: "Notes", texts: ["Test"], image: null },
-      { model: state.settings.skydiveDeciderModel, baseUrl: state.settings.skydiveDeciderBaseUrl });
-    log("skydive.decider.check", { model: state.settings.skydiveDeciderModel, ok: r.p !== null, ms: r.ms, error: r.error });
+    const r = await decisionAsk(cfg, { task: "Make a new note called Test", claim: "Made a note called Test", actions: ['press #1 "New Note" → ok', 'type "Test" → ok'], app: "Notes", window: "Notes", texts: ["Test"], image: null },
+      {});
+    log("skydive.decider.check", { provider: cfg.provider, model: cfg.model, ok: r.p !== null, ms: r.ms, error: r.error });
     return r.p !== null ? { ok: true, ms: r.ms, p: r.p } : { ok: false, ms: r.ms, error: r.error };
   });
 
