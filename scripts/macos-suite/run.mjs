@@ -59,6 +59,9 @@ async function ensureApp() {
     spawn("open", ["-g", "-n", "/Applications/Azure Live for Codex.app", "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", `--alc-e2e-audio=${silence()}`, ...(process.env.ALC_SHADOW_DECIDER ? [`--alc-shadow-decider=${process.env.ALC_SHADOW_DECIDER}`] : [])], { stdio: "ignore" });
     for (let i = 0; i < 60; i++) { await sleep(500); try { await state(); break; } catch {} }
   }
+  // The page answers before its state is there: the first case of a run read undefined and failed as a harness error
+  // ("reading 'active'", calendar-002, 2026-12-31). Wait for a whole state.
+  for (let i = 0; i < 40; i++) { try { if ((await state())?.skydive) break; } catch {} await sleep(500); }
   // Once per run: a fresh Live session, so it opens the silence file, never a microphone opened earlier.
   if (!liveRestarted) { liveRestarted = true; await ev("window.azureLive.skydive('stop')").catch(() => {}); await sleep(3000); }
   const s = await state();
