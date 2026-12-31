@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.21.0 (2026-12-31)
+
+### Fixed
+- Typing goes one way for every app instead of a branch per app: a native text box gets the accessibility write,
+  read back; everything else, and any text no key can type (Chinese), is pasted — the clipboard saved and put back,
+  so no input method (Sogou Pinyin) catches it and no web or Electron editor drops it. What arrived is checked by the
+  box's value, the window's text, or any change; seen nowhere, it is reported as typed but unconfirmed, never as
+  failed. In the logs 36 of 58 typings in VS Code and 24 of 77 in Mail had "failed" with the text there; VS Code
+  typed a Chinese line twice.
+- Chromium browsers (Chrome, Edge, Brave) are treated like Electron apps: asked for their accessibility tree, typed
+  into by paste. Chrome's page input had "no focused element".
+- Mail's message body (an editable web area) is listed as a text area: it could not be pressed before. Every app is
+  asked for its accessibility tree once (WebKit views build it only then), and a web area with nothing listed yet is
+  read again.
+- The decision model gets the screenshot at most 960 wide: 0.65 s instead of 1.08 s (up to 2.4 s), the same answers.
+
+### Added
+- `scripts/e2e-typing.mjs`: typing Chinese, English and mixed text into TextEdit, VS Code, Chrome, Mail's body and
+  Obsidian's quick switcher and search, read back — the basic keyboard cases, ~3 min (dataset/README.md). Before:
+  VS Code doubled, Chrome and Mail failed; after: 11 of 12 (Mail's first try right after it starts).
+
 ## 0.2.20.0 (2026-12-31)
 
 ### Added
