@@ -1,0 +1,42 @@
+{
+  "id": "daily-obsidian-006-new-diary",
+  "goal": "新建一篇明天的日记，写上：上午九点看牙医",
+  "app": "Obsidian",
+  "tags": [
+    "obsidian",
+    "multi-step",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2026-12-30 (D5, dataset/README.md §7)",
+  "about": "Tomorrow's diary where and as named as the person's daily notes ({daily:1}), with their template's headings.",
+  "env": "obsidian-vault",
+  "start": {
+    "snapshot": "base",
+    "steps": [
+      {
+        "open_app": {
+          "app": "Obsidian"
+        }
+      }
+    ]
+  },
+  "followups": [],
+  "check": {
+    "file_contains": {
+      "path": "~/E2E/obsidian-vault/{daily:1}.md",
+      "text": "牙医"
+    }
+  },
+  "oracle": [
+    {
+      "write_file": {
+        "path": "~/E2E/obsidian-vault/{daily:1}.md",
+        "text": "上午九点看牙医。\n"
+      }
+    }
+  ],
+  "timeout_s": 150,
+  "confirm": null
+}

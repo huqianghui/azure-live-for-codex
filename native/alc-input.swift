@@ -270,7 +270,36 @@ func targetApp(skip: pid_t) -> NSRunningApplication? {
 
 /// The walk stops after `budget` seconds with what it has: a Finder "Recents" window (a live Spotlight query, hundreds
 /// of rows) took ~25 s to list, and commands run one at a time, so a menu press queued behind it timed out.
-func collect(_ win: AXUIElement, budget: Double = 2.5) -> (items: [(String, String, AXUIElement)], emptyWeb: Bool) {
+/// Electron apps (Obsidian, and the same way of building Teams, VS Code, Claude) give most of what a person clicks as a
+/// pressable AXGroup, not a button: Obsidian's New note / New folder / Sort, the sidebar's Files / Search, each tab,
+/// and every row of the file tree (its name in the text right under it). Only 7 of its 39 pressable elements were
+/// listed (2026-12-31). The name: the group's own title or description, else the first text directly under it.
+func groupLabel(_ e: AXUIElement) -> String {
+  for k in ["AXTitle", "AXDescription"] { let s = str(e, k); if !s.isEmpty && s.count <= 80 { return s } }
+  for c in kids(e) where str(c, "AXRole") == "AXStaticText" {
+    let v = str(c, "AXValue").replacingOccurrences(of: "\u{200B}", with: "").trimmingCharacters(in: .whitespaces)
+    if !v.isEmpty && v.count <= 80 { return v }
+  }
+  return ""
+}
+
+/// A row of an Electron app's list that declares no action at all — Obsidian's file tree: each note is an unnamed
+/// AXApplicationGroup, its name two levels down (row → group → text). Listed as an AXRow so pressElement clicks its
+/// centre like a person (after a hit test), never a whole panel: row height only, name at most two levels down.
+func listRowLabel(_ e: AXUIElement) -> String {
+  guard str(e, "AXSubrole") == "AXApplicationGroup", str(e, "AXTitle").isEmpty, str(e, "AXDescription").isEmpty, !actions(e).contains("AXPress") else { return "" }
+  let f = frame(e)
+  guard f.height > 0, f.height <= 60 else { return "" }
+  for c in kids(e) {
+    for g in [c] + kids(c) where str(g, "AXRole") == "AXStaticText" {
+      let v = str(g, "AXValue").replacingOccurrences(of: "\u{200B}", with: "").trimmingCharacters(in: .whitespaces)
+      if !v.isEmpty && v.count <= 80 { return v }
+    }
+  }
+  return ""
+}
+
+func collect(_ win: AXUIElement, budget: Double = 2.5, groups: Bool = false) -> (items: [(String, String, AXUIElement)], emptyWeb: Bool) {
   var out: [(String, String, AXUIElement)] = [], seen: [String: Int] = [:], visited = 0, sawWeb = false, webItems = 0
   let until = Date().addingTimeInterval(budget)
   func walk(_ e: AXUIElement, _ d: Int, _ inWeb: Bool) {
@@ -280,13 +309,15 @@ func collect(_ win: AXUIElement, budget: Double = 2.5) -> (items: [(String, Stri
     let role = str(e, "AXRole")
     let web = inWeb || role == "AXWebArea"
     if role == "AXWebArea" { sawWeb = true }
-    if ROLES.contains(role) && actionable(e, role) {
-      var n = label(e, role)
+    let group = groups && role == "AXGroup" && actions(e).contains("AXPress")
+    let row = groups && role == "AXGroup" && !group ? listRowLabel(e) : ""
+    if (ROLES.contains(role) && actionable(e, role)) || group || !row.isEmpty {
+      var n = !row.isEmpty ? row : group ? groupLabel(e) : label(e, role)
       let f = frame(e)
       if !n.isEmpty && f.width > 0 && f.height > 0 {
         seen[n, default: 0] += 1
         if seen[n]! > 1 { n += " #\(seen[n]!)" }
-        out.append((n, role, e))
+        out.append((n, row.isEmpty ? role : "AXRow", e))
         if web { webItems += 1 }
       }
     }
@@ -535,9 +566,17 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0, tex
   if fitted != nil { usleep(250_000) }
   let toolbar = (attr(w, "AXFullScreen") as? Bool) == true ? setFullScreenToolbar(app.processIdentifier, on: true) : nil
   if toolbar != nil { usleep(400_000) }  // the toolbar slides in; its elements are listed after
-  var r = collect(w)
+  let groups = isElectron(app)
+  var r = collect(w, groups: groups)
+  // Asked once per process, an Electron app that had only just started never built its tree: every turn of
+  // daily-obsidian-001 listed 0 elements, the later cases (Obsidian already up) 39 (2026-12-31). Empty: ask again.
+  if groups && r.items.isEmpty {
+    AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+    usleep(800_000)
+    r = collect(w, groups: groups)
+  }
   // Web engines build their accessibility tree on the first request (Safari, WKWebView): read once more.
-  if r.emptyWeb || r.items.isEmpty { usleep(500_000); r = collect(w) }
+  if r.emptyWeb || r.items.isEmpty { usleep(500_000); r = collect(w, groups: groups) }
   // A very long list (Outlook: 1290) slows the model down: keep what is on screen first, at most MAX_ITEMS.
   if r.items.count > MAX_ITEMS {
     let on = r.items.filter { onScreen(frame($0.2)) || EDITABLE.contains($0.1) }
@@ -715,8 +754,63 @@ func keyToApp(_ code: CGKeyCode, _ f: CGEventFlags = []) {
   let u = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: false); u?.flags = f; mark(u); u?.postToPid(cachePid)
 }
 
+/// US-layout characters typed with Shift, by the key they are on.
+let SHIFTED: [Character: String] = ["!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8", "(": "9", ")": "0",
+  "_": "-", "+": "=", "{": "[", "}": "]", "|": "\\", ":": ";", "\"": "'", "<": ",", ">": ".", "?": "/", "~": "`"]
+
+/// The key (and Shift) for a character on the ASCII layout, or nil (Chinese, emoji, accented letters).
+func keyFor(_ ch: Character) -> (CGKeyCode, Bool)? {
+  if ch == " " { return (49, false) }
+  if ch == "\n" { return (36, false) }
+  if ch == "\t" { return (48, false) }
+  let s = String(ch)
+  if ch != "+", s.count == 1, let c = keyCodes[s], s.unicodeScalars.first!.isASCII { return (c, false) }
+  if ch.isUppercase, ch.isASCII, let c = keyCodes[s.lowercased()] { return (c, true) }
+  if let b = SHIFTED[ch], let c = keyCodes[b] { return (c, true) }
+  return nil
+}
+
+/// Electron apps (Obsidian's quick switcher, its editor) drop the key events that carry text with key code 0: "abc
+/// 2027" typed into the open quick switcher left it empty, while the same letters as real keys arrived (2026-12-31,
+/// Sogou Pinyin selected — the layout switch is still made). So: real keys for what the ASCII layout has, and the rest
+/// (Chinese) pasted — the person's clipboard saved first, every item and type, and put back. The app is in front
+/// (every caller made sure), so the keys go through the system's event stream, as a person's do.
+func typeElectron(_ text: String) {
+  useKeyboardLayout()
+  let src = CGEventSource(stateID: .hidSystemState)
+  func key(_ code: CGKeyCode, _ f: CGEventFlags) {
+    let d = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: true); d?.flags = f; mark(d); d?.post(tap: .cghidEventTap)
+    let u = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: false); u?.flags = f; mark(u); u?.post(tap: .cghidEventTap)
+    usleep(14_000)
+  }
+  var pending = ""
+  func paste() {
+    guard !pending.isEmpty else { return }
+    let chunk = pending; pending = ""
+    let saved: [[NSPasteboard.PasteboardType: Data]] = DispatchQueue.main.sync {
+      let pb = NSPasteboard.general
+      let items = (pb.pasteboardItems ?? []).map { it in Dictionary(uniqueKeysWithValues: it.types.compactMap { t in it.data(forType: t).map { (t, $0) } }) }
+      pb.clearContents(); pb.setString(chunk, forType: .string)
+      return items
+    }
+    key(9, .maskCommand)  // ⌘V
+    usleep(250_000)       // the app reads the clipboard before it is put back
+    DispatchQueue.main.sync {
+      let pb = NSPasteboard.general
+      pb.clearContents()
+      let items = saved.map { d -> NSPasteboardItem in let it = NSPasteboardItem(); for (t, v) in d { it.setData(v, forType: t) }; return it }
+      if !items.isEmpty { pb.writeObjects(items) }
+    }
+  }
+  for ch in text {
+    if let (code, shift) = keyFor(ch) { paste(); key(code, shift ? .maskShift : []) } else { pending.append(ch) }
+  }
+  paste()
+}
+
 /// Text as key presses, to the target app's process only.
 func typeToApp(_ text: String) {
+  if let a = runningApp(cachePid), isElectron(a) { typeElectron(text); return }
   useKeyboardLayout()
   let src = CGEventSource(stateID: .hidSystemState)
   for scalar in text.unicodeScalars {
@@ -745,7 +839,13 @@ func typeKeys(_ text: String) {
 /// so nothing could be sent (2026-12-24). When the field does not show the text afterwards, real key presses type it.
 func insertText(_ text: String, replace replaceAsked: Bool = false) -> Bool {
   let root = AXUIElementCreateApplication(cachePid)
-  guard var el = (attr(root, "AXFocusedUIElement").map { $0 as! AXUIElement }) ?? lastEditable else { lastError = "no focused element"; return false }
+  guard var el = (attr(root, "AXFocusedUIElement").map { $0 as! AXUIElement }) ?? lastEditable else {
+    // An Electron app that reports no focus at all (Obsidian: the quick switcher's box is not in its accessibility
+    // tree, and "type" failed with the box open — daily-obsidian-001, 2026-12-31): a person just types. Real keys,
+    // to this app only, once it is in front.
+    if text != "\n", let a = runningApp(cachePid), isElectron(a), ensureFront() { typeToApp(text); usleep(200_000); return true }
+    lastError = "no focused element"; return false
+  }
   // A combo box holds one value (Excel's name box, a font or size box): a person who clicks it gets the old value
   // selected and types over it. Appending turned the name box's "A1" into "A1C3" (2026-12-26).
   // Excel reports its window as focused while the caret is in the name box: the box pressed last counts.
@@ -857,7 +957,7 @@ func refind(_ name: String, _ role: String) -> AXUIElement? {
   let root = AXUIElementCreateApplication(cachePid)
   guard let wv = attr(root, "AXFocusedWindow") ?? (attr(root, "AXWindows") as? [AXUIElement])?.first.map({ $0 as CFTypeRef }) else { return nil }
   let base = name.replacingOccurrences(of: #" #\d+$"#, with: "", options: .regularExpression)
-  let items = collect(wv as! AXUIElement).items.filter { $0.1 == role && $0.0.replacingOccurrences(of: #" #\d+$"#, with: "", options: .regularExpression) == base }
+  let items = collect(wv as! AXUIElement, groups: runningApp(cachePid).map(isElectron) ?? false).items.filter { $0.1 == role && $0.0.replacingOccurrences(of: #" #\d+$"#, with: "", options: .regularExpression) == base }
   return items.count == 1 ? items[0].2 : nil
 }
 

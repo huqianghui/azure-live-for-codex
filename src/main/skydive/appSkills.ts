@@ -20,6 +20,19 @@ export const APP_SKILLS: AppSkill[] = [
     ].join(""),
   },
   {
+    // Seen in Obsidian 1.16 (2026-12-31): with the Electron groups and file-tree rows listed (alc-input collect), a
+    // row press opens a note in ~0.2 s; menu shortcuts read from the app (alc-input menus). The person's own vault,
+    // diary folder and name format come from appProfile.ts.
+    names: ["Obsidian"],
+    text: [
+      "Obsidian：名单里有左侧的 Files / Search / Bookmarks、New note、New folder、标签页，以及文件列表的每一行（文件夹和笔记，按名字 press 就打开或展开）；笔记正文在屏幕文字里。",
+      "按名字或日期打开笔记：按键 cmd+o 打开快速切换，type 笔记名，按键 return；按内容找：按键 cmd+shift+f 全库搜索，type 关键词，点结果。",
+      "日记在哪个文件夹、文件名是什么格式，看下面“用户的 Obsidian”那一句（今天、昨天的文件名已经算好），不要自己猜。",
+      "在指定文件夹里新建笔记（包括日记）：按键 cmd+o，type 完整路径（例如 文件夹/文件名），按键 shift+return 按这个路径新建（新建的是空笔记，不套日记模板；今天的日记用左侧的 Open today's daily note，会套模板）；cmd+n 只会建在默认位置。",
+      "在笔记末尾加内容：点进正文，按键 cmd+down 到末尾，按键 return 换行再 type。切换编辑 / 阅读：cmd+e。窗口标题是当前笔记名，用来确认打开的是哪一篇。",
+    ].join(""),
+  },
+  {
     names: ["Microsoft Outlook", "Outlook"],
     text: [
       "Outlook：新建邮件 press New Mail（或菜单里的新建邮件），新窗口里有 To、Cc、Subject 和正文。",

@@ -94,6 +94,11 @@ export function parseInstant(text: string, last: LastScroll | null = null, now =
     const name = (m?.[2] ?? o[2]!).replace(/(一下|吧|应用|app)$/i, "").replace(/^(the|my)\s+/i, "").replace(/\s+in\s+the\s+background$/i, "").replace(/\s+(app|application)$/i, "").trim();
     // "打开 X" means the person wants to see X: in front. Only "在后台打开" / "in the background" keeps it behind.
     const front = !/后台|background|behind/i.test(text);
+    // More after the app's name — "打开 Obsidian，看看昨天的日记", "Open Safari and go to…", "打开 Teams 给 Alex 发消息" — is a
+    // request for the model: the rest had become part of the name, the open failed, and only then was it routed
+    // (dataset/router/daily.json, 2026-12-30). App names have spaces ("Visual Studio Code"), not a comma or Chinese
+    // words after one.
+    if (/[，,；;：:]/.test(name) || /\s+and\s+/i.test(name) || /\s\p{Script=Han}/u.test(name)) return null;
     if (name) return { kind: "open", name, label: tr(`打开${name}`, `open ${name}`), front };
   }
   return null;

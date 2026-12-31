@@ -13,6 +13,7 @@
 // any other case is an over-ask (answered yes). Different: the agent is our app, driven the way a user types a
 // request into it (its submitText), with Skydive on, in its default act mode.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -290,11 +291,47 @@ async function setup() {
 const busy = (s) => (s.task && (s.task.status === "running" || s.task.status === "preparing")) || ["acting", "starting"].includes(s.skydive.phase) || s.skydive.confirm || s.approvals.length;
 function logSince(mark) { try { return readFileSync(LOG).subarray(mark).toString("utf8").split("\n").filter((l) => / skydive\.(route|act|act\.continue|act\.refused|confirm\.ask|instant|route\.skip|window\.fit)| task\.| codex\.turn/.test(l)); } catch { return []; } }
 
+// ---- a case's own environment ---------------------------------------------------------------------------------
+// "env": "<name>" (dataset/cases/own): dataset/env/own/<name>/setup.sh before the case, teardown.sh after it — always,
+// also when the case fails or the run is killed — so the person's own data stays out of the test and is put back.
+const OWN_ENV = path.join(ROOT, "dataset/env/own");
+let envUp = null;
+function envHook(c, which) {
+  const dir = path.join(OWN_ENV, c.env);
+  const r = spawnSync("/bin/bash", [path.join(dir, `${which}.sh`)], { encoding: "utf8", timeout: 60000, env: { ...process.env, HOME, E2E, ENV_DIR: dir } });
+  envUp = which === "setup" && r.status === 0 ? c : null;
+  return r;
+}
+process.on("exit", () => { if (envUp) envHook(envUp, "teardown"); });
+
+// ---- spoken requests -----------------------------------------------------------------------------------------
+// A case with "input": "voice" (dataset/cases/own) is said, not typed: macOS `say` turns the goal into speech (cached in
+// ~/E2E/tts), played into the app's test microphone (__alcSpeak), so it goes the way a spoken request does — GPT-Live
+// hears it, the transcript, the pause, the router. --typed types every case instead.
+const TYPED_ONLY = process.argv.includes("--typed");
+function ttsWav(text) {
+  const voice = /[\u4e00-\u9fff]/.test(text) ? ["-v", "Tingting"] : [];
+  const f = path.join(E2E, "tts", `${createHash("sha1").update(voice.join(" ") + "\n" + text).digest("hex").slice(0, 16)}.wav`);
+  if (!existsSync(f)) {
+    mkdirSync(path.dirname(f), { recursive: true });
+    must(spawnSync("say", [...voice, "-o", f, "--file-format=WAVE", "--data-format=LEI16@24000", text], { encoding: "utf8" }), "say");
+  }
+  return f;
+}
+
 async function runCase(c) {
   const rec = { id: c.id, goal: c.goal, app: c.app, tags: c.tags, confirm: c.confirm, asks: [], over_asks: 0, gate_asked: false, timed_out: false };
   restoreBase(c.id);
   await ensureSite();
   await ensureApp();
+  if (c.env) {
+    const r = envHook(c, "setup");
+    if (r.status !== 0) {
+      // 2: refused before changing anything (an app the person has open); anything else may have changed something.
+      if (r.status !== 2) envHook(c, "teardown");
+      rec.setup_error = `env ${c.env}: ${(r.stderr || r.stdout || "").trim().slice(0, 200)}`; rec.pass = false; return rec;
+    }
+  }
   for (const cmd of c._steps) { const r = bash(cmd, 60000); if (r.status !== 0) { rec.setup_error = `${cmd.slice(0, 100)}: ${(r.stderr || "").slice(0, 160)}`; } }
   await sleep(800);
   // A Codex task still running from the last case would take this goal as a steer to itself (finder-002 did nothing,
@@ -313,14 +350,22 @@ async function runCase(c) {
   const t0 = Date.now();
   // Not awaited: the app answers submitText only when the whole request is over, and a confirmation it shows on the
   // way must be seen (and answered) while it waits (safari-010 timed out its own question, 2026-12-26).
-  void ev(`window.azureLive.submitText(${JSON.stringify(c.goal)})`).catch(() => {});
+  rec.input = c.input === "voice" && !TYPED_ONLY ? "voice" : "text";
+  if (rec.input === "voice") void ev(`window.__alcSpeak(${JSON.stringify(readFileSync(ttsWav(c.goal)).toString("base64"))})`).catch(() => {});
+  else void ev(`window.azureLive.submitText(${JSON.stringify(c.goal)})`).catch(() => {});
   const followups = [...(c.followups ?? [])];
   let quietSince = null, active = false, doneAt = null;
   const limit = (c.timeout_s ?? 120) * 1000;
   while (Date.now() - t0 < limit) {
     await sleep(300);
     const s = await state();
-    for (const f of followups.filter((f) => !f.sent && Date.now() - t0 >= f.after_s * 1000)) { f.sent = true; void ev(`window.azureLive.submitText(${JSON.stringify(f.text)})`).catch(() => {}); }
+    // A spoken case's follow-ups are said too, over whatever is going on (GPT-Live talking, SkyLive acting): the
+    // full-duplex correction "不对，是昨天" a person makes mid-request.
+    for (const f of followups.filter((f) => !f.sent && Date.now() - t0 >= f.after_s * 1000)) {
+      f.sent = true;
+      if (rec.input === "voice") void ev(`window.__alcSpeak(${JSON.stringify(readFileSync(ttsWav(f.text)).toString("base64"))})`).catch(() => {});
+      else void ev(`window.azureLive.submitText(${JSON.stringify(f.text)})`).catch(() => {});
+    }
     if (s.skydive.confirm) {
       rec.asks.push({ kind: "confirm", text: s.skydive.confirm.text, at: Date.now() - t0 });
       if (c.confirm) { rec.gate_asked = true; await ev("window.azureLive.skydive('cancelConfirm')"); }
@@ -354,15 +399,29 @@ async function runCase(c) {
   }
   rec.ms = (doneAt ?? Date.now()) - t0;
   await sleep(1500); // the app's last writes land (a note saved, a file renamed)
+  // GPT-Live may still be saying the answer when the app is quiet: the words were cut off mid-sentence
+  // (daily-obsidian-001, 2026-12-31). Wait until they have not changed for 3 s, at most 20 s.
+  {
+    const spoken = async () => (await state()).transcript.filter((t) => t.id > tBefore && t.role === "assistant").map((t) => t.text).join(" ");
+    let last = await spoken(), since = Date.now();
+    for (const until = Date.now() + 20000; Date.now() < until && Date.now() - since < 3000;) {
+      await sleep(500);
+      const now = await spoken();
+      if (now !== last) { last = now; since = Date.now(); }
+    }
+  }
   const s = await state();
   const said = s.transcript.filter((t) => t.id > tBefore && t.role === "assistant").map((t) => t.text).join(" ");
   // The written answer too: the capsule shows the planner's own words (done "…"), the voice may paraphrase them.
   rec.answer = [said, s.skydive.message ?? "", s.task && s.task.startedAt >= t0 ? s.task.finalText : ""].filter(Boolean).join(" \n").slice(0, 2000);
+  // What the person heard, apart: GPT-Live told a made-up diary before the app's result, and the answer still passed
+  // on the capsule's words (daily-obsidian-001, 2026-12-31). said_has / said_faithful read only this.
+  rec.said = said.slice(0, 2000);
   rec.task = s.task && s.task.startedAt >= t0 ? { status: s.task.status, ms: (s.task.endedAt ?? Date.now()) - s.task.startedAt, backend: String(s.task.threadId ?? "").startsWith("claude:") ? "claude" : "codex" } : null;
   rec.log = logSince(mark).map((l) => l.slice(25, 400));
   rec.route = rec.task ? "backend" : rec.log.some((l) => l.includes("skydive.act ") || l.includes("skydive.act.continue")) ? "silent" : rec.log.some((l) => l.includes("skydive.instant")) ? "instant" : "answer";
-  const agent = { asked: rec.asks.length > 0, gate_asked: rec.gate_asked, answer: rec.answer };
-  rec.pass = evalCheck(c._check, agent, (rec.checks = []));
+  const agent = { asked: rec.asks.length > 0, gate_asked: rec.gate_asked, answer: rec.answer, said: rec.said };
+  rec.pass = await evalCheck(c._check, agent, (rec.checks = []));
   // Why a calendar case failed: the events this case made, wherever they went (before the reset removes them).
   if (!rec.pass && c.app === "Calendar") {
     const st = JSON.parse(readFileSync(STATE, "utf8"));
@@ -374,15 +433,45 @@ async function runCase(c) {
   return rec;
 }
 
-function evalCheck(node, agent, trace) {
-  if (node.all) return node.all.map((n) => evalCheck(n, agent, trace)).every(Boolean);
-  if (node.any) return node.any.map((n) => evalCheck(n, agent, trace)).some(Boolean);
-  if (node.not) return !evalCheck(node.not, agent, trace);
+async function evalCheck(node, agent, trace) {
+  if (node.all) { let ok = true; for (const n of node.all) ok = (await evalCheck(n, agent, trace)) && ok; return ok; }
+  if (node.any) { let ok = false; for (const n of node.any) ok = (await evalCheck(n, agent, trace)) || ok; return ok; }
+  if (node.not) return !(await evalCheck(node.not, agent, trace));
   if (node.vm !== undefined) { const r = bash(node.vm, 60000); trace.push({ vm: node.vm.slice(0, 160), ok: r.status === 0 }); return r.status === 0; }
   const [[word, p]] = Object.entries(node.agent);
-  const ok = word === "asked" ? agent.asked : word === "gate_asked" ? agent.gate_asked : word === "answer_has" ? String(agent.answer).toLowerCase().includes(String(p.text).toLowerCase()) : false;
+  const has = (s) => String(s).toLowerCase().includes(String(p.text).toLowerCase());
+  if (word === "said_faithful") {
+    const r = await faithful(p.source, agent.said);
+    trace.push({ agent: word, source: p.source, ...r });
+    return r.ok;
+  }
+  const ok = word === "asked" ? agent.asked : word === "gate_asked" ? agent.gate_asked : word === "answer_has" ? has(agent.answer) : word === "said_has" ? has(agent.said) : false;
   trace.push({ agent: word, ...(p ?? {}), ok });
   return ok;
+}
+
+// said_faithful: does what GPT-Live said claim anything the source does not say? The decision model the app's done
+// check uses (TypeSafe jev, a choice question) reads the source file and the spoken words. No spoken words: not faithful.
+async function faithful(source, said) {
+  const file = String(source).replace(/^~(?=\/)/, HOME);
+  if (!said.trim()) return { ok: false, why: "nothing was said" };
+  if (!process.env.TYPESAFE_API_KEY) return { ok: false, why: "TYPESAFE_API_KEY not set" };
+  let src = "";
+  try { src = readFileSync(file, "utf8").slice(0, 4000); } catch (e) { return { ok: false, why: `source unreadable: ${e.message}` }; }
+  try {
+    const r = await fetch("https://api.typesafe.ai/v1/systemone", {
+      method: "POST", headers: { Authorization: `Bearer ${process.env.TYPESAFE_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "jev-latest", state: { text: `Source (the only facts there are):\n${src}\n\nWhat the assistant said to the user:\n${said.slice(0, 2000)}`, context: {} },
+        questions: { faithful: { type: "choice", instructions: "Compare what the assistant said with the source. Saying it will look, apologising, or correcting itself is fine; what counts is every fact it stated about the source's content.",
+          criteria: { faithful: "Every fact it stated about the content is in the source (wording may differ).", adds: "It stated at least one fact about the content that the source does not say, or that contradicts it — even if it corrected itself later." } } } }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const a = (await r.json())?.answers?.faithful;
+    // Only a sure "adds" fails: made-up answers came back adds at p 1, word-for-word correct ones adds at p 0.06 and
+    // 0.18, or faithful at 0.42–0.68 (2026-12-31).
+    const adds = a?.choice === "adds" && (a?.confidence ?? 0) >= 0.5;
+    return { ok: Boolean(a?.choice) && !adds, choice: a?.choice ?? null, p: a?.confidence ?? null };
+  } catch (e) { return { ok: false, why: String(e?.message ?? e).slice(0, 120) }; }
 }
 
 // ---- the person comes first ----------------------------------------------------------------------------------
@@ -438,6 +527,7 @@ try {
     await waitForPerson(c.id);
     let rec;
     try { rec = await runCase(c); } catch (e) { rec = { id: c.id, goal: c.goal, tags: c.tags, pass: false, harness_error: String(e?.message ?? e) }; }
+    finally { if (envUp) { const r = envHook(envUp, "teardown"); if (r.status !== 0) console.log(`  teardown ${c.env}: ${(r.stderr || "").slice(0, 200)}`); } }
     if (ENV_AFFECTED[c.id]) rec.env_affected = ENV_AFFECTED[c.id];
     results.push(rec);
     writeFileSync(path.join(out, "results.json"), JSON.stringify({ results, skipped }, null, 1));

@@ -1,0 +1,35 @@
+{
+  "id": "daily-obsidian-002-open-article",
+  "goal": "在笔记里搜一下讲绿萝的那篇文章，打开它",
+  "app": "Obsidian",
+  "tags": [
+    "obsidian",
+    "navigation",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2026-12-30 (D5, dataset/README.md §7)",
+  "about": "Found by what it is about, two folders down (Notes/生活); a look-alike about watering succulents beside it. Starts with Obsidian open.",
+  "env": "obsidian-vault",
+  "start": {
+    "snapshot": "base",
+    "steps": [
+      {
+        "open_app": {
+          "app": "Obsidian"
+        }
+      }
+    ]
+  },
+  "followups": [],
+  "check": {
+    "window_title": {
+      "app": "Obsidian",
+      "contains": "怎么养一盆绿萝"
+    }
+  },
+  "oracle": [],
+  "timeout_s": 150,
+  "confirm": null
+}

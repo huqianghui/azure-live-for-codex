@@ -1,0 +1,267 @@
+{
+ "about": "The owner's daily operations (dataset/README.md §7, D1–D6) as router cases: who should take each request. Same labels and meanings as cases.json (src/main/skydive/router.ts ROUTER_OPTIONS). Kept apart from cases.json / holdout.json so their measured numbers stay comparable; \"unsure\": the label is a judgement call to settle with the owner. Names and files are made up.",
+ "cases": [
+  {
+   "id": "daily-r-001",
+   "op": "D1",
+   "app": "Microsoft Teams",
+   "text": "在 Teams 里找一下 Alex Chen，看看他明天下午什么时候有空，跟他约半小时的会",
+   "label": "strong"
+  },
+  {
+   "id": "daily-r-002",
+   "op": "D1",
+   "app": "Microsoft Teams",
+   "text": "帮我看看 Alex 明天下午有没有空",
+   "label": "planner",
+   "unsure": true
+  },
+  {
+   "id": "daily-r-003",
+   "op": "D1",
+   "app": "Microsoft Teams",
+   "text": "约 Alex 明天下午三点开会，半小时，主题是季度复盘",
+   "label": "planner"
+  },
+  {
+   "id": "daily-r-004",
+   "op": "D1",
+   "app": "Microsoft Teams",
+   "text": "把明天和 Alex 的会改到后天同一个时间",
+   "label": "planner"
+  },
+  {
+   "id": "daily-r-005",
+   "op": "D1",
+   "app": "Microsoft Teams",
+   "text": "取消明天下午跟 Alex 的那个会",
+   "label": "planner"
+  },
+  {
+   "id": "daily-r-006",
+   "op": "D1",
+   "app": "Microsoft Teams",
+   "text": "找个我和 Alex、Bella 都有空的时间，下周约一个小时的会",
+   "label": "strong"
+  },
+  {
+   "id": "daily-r-007",
+   "op": "D2",
+   "app": "Microsoft Teams",
+   "text": "在 Teams 上给 Alex Chen 发个消息，说我今天会晚十分钟到",
+   "label": "planner"
+  },
+  {
+   "id": "daily-r-008",
+   "op": "D2",
+   "app": "Microsoft Teams",
+   "text": "回一下 Alex 刚发的消息，就说好的",
+   "label": "planner"
+  },
+  {
+   "id": "daily-r-009",
+   "op": "D2",
+   "app": "Microsoft Teams",
+   "text": "用 Teams 给 Alex 打个语音电话",
+   "label": "planner"
+  },
+  {
+   "id": "daily-r-010",
+   "op": "D2",
+   "app": "Microsoft Teams",
+   "text": "在这个聊天框里输入收到",
+   "label": "realtime"
+  },
+  {
+   "id": "daily-r-011",
+   "op": "D2",
+   "app": "Microsoft Teams",
+   "text": "点一下视频通话",
+   "label": "realtime"
+  },
+  {
+   "id": "daily-r-012",
+   "op": "D2",
+   "app": "Microsoft Teams",
+   "text": "挂断",
+   "label": "realtime",
+   "unsure": true
+  },
+  {
+   "id": "daily-r-013",
+   "op": "D2",
+   "app": "Microsoft Teams",
+   "text": "Alex 刚才在聊天里发的会议链接是哪个",
+   "label": "answer"
+  },
+  {
+   "id": "daily-r-014",
+   "op": "D2",
+   "app": "Microsoft Teams",
+   "text": "把 Alex 上周发给我的那份文档找出来，看看里面的截止日期",
+   "label": "strong"
+  },
+  {
+   "id": "daily-r-015",
+   "op": "D3",
+   "app": "Finder",
+   "text": "在 OneDrive 里找一下上个月的季度销售报告，打开它",
+   "label": "strong",
+   "unsure": true
+  },
+  {
+   "id": "daily-r-016",
+   "op": "D3",
+   "app": "Finder",
+   "text": "打开 OneDrive 文件夹",
+   "label": "planner",
+   "unsure": true
+  },
+  {
+   "id": "daily-r-017",
+   "op": "D3",
+   "app": "Finder",
+   "text": "OneDrive 里那份预算表是什么时候最后改的",
+   "label": "planner"
+  },
+  {
+   "id": "daily-r-018",
+   "op": "D3",
+   "app": "Finder",
+   "text": "把 OneDrive 里汇报用的那几份材料都复制到桌面的汇报文件夹",
+   "label": "strong"
+  },
+  {
+   "id": "daily-r-019",
+   "op": "D3",
+   "app": "Finder",
+   "text": "这份报告里第三季度的销售额是多少",
+   "label": "answer"
+  },
+  {
+   "id": "daily-r-020",
+   "op": "D3",
+   "app": "Finder",
+   "text": "把这份报告分享给 Alex",
+   "label": "planner"
+  },
+  {
+   "id": "daily-r-021",
+   "op": "D4",
+   "app": "Claude",
+   "text": "用 Claude 桌面版，根据 OneDrive 里这个文件夹的材料做一个五页的 PPT",
+   "label": "strong"
+  },
+  {
+   "id": "daily-r-022",
+   "op": "D4",
+   "app": "Claude",
+   "text": "在 Claude 里新开一个对话",
+   "label": "realtime",
+   "unsure": true
+  },
+  {
+   "id": "daily-r-023",
+   "op": "D4",
+   "app": "Claude",
+   "text": "把桌面汇报文件夹里的三份材料都传给 Claude",
+   "label": "strong"
+  },
+  {
+   "id": "daily-r-024",
+   "op": "D4",
+   "app": "Claude",
+   "text": "Claude 做完了吗",
+   "label": "answer"
+  },
+  {
+   "id": "daily-r-025",
+   "op": "D4",
+   "app": "Claude",
+   "text": "把 Claude 做好的 PPT 下载到桌面",
+   "label": "planner"
+  },
+  {
+   "id": "daily-r-026",
+   "op": "D4",
+   "app": "Claude",
+   "text": "让 Claude 把第二页改成柱状图",
+   "label": "realtime",
+   "unsure": true
+  },
+  {
+   "id": "daily-r-027",
+   "op": "D5",
+   "app": "Obsidian",
+   "text": "打开 Obsidian，看看我昨天的日记写了什么",
+   "label": "planner"
+  },
+  {
+   "id": "daily-r-028",
+   "op": "D5",
+   "app": "Obsidian",
+   "text": "打开 Obsidian",
+   "label": "instant"
+  },
+  {
+   "id": "daily-r-029",
+   "op": "D5",
+   "app": "Obsidian",
+   "text": "在笔记里搜一下讲绿萝的那篇文章",
+   "label": "planner"
+  },
+  {
+   "id": "daily-r-030",
+   "op": "D5",
+   "app": "Obsidian",
+   "text": "我笔记里写过绿萝多久浇一次水吗",
+   "label": "strong",
+   "unsure": true
+  },
+  {
+   "id": "daily-r-031",
+   "op": "D5",
+   "app": "Obsidian",
+   "text": "在今天的日记最后加一句：晚上去游泳了",
+   "label": "planner"
+  },
+  {
+   "id": "daily-r-032",
+   "op": "D5",
+   "app": "Obsidian",
+   "text": "这篇文章主要讲了什么",
+   "label": "answer"
+  },
+  {
+   "id": "daily-r-033",
+   "op": "D5",
+   "app": "Obsidian",
+   "text": "新建一篇今天的日记",
+   "label": "planner"
+  },
+  {
+   "id": "daily-r-034",
+   "op": "D6",
+   "app": "Terminal",
+   "text": "在 Claude Code 里帮我记一下今天的日记：上午开完了季度复盘，下午写了测试题",
+   "label": "planner",
+   "unsure": true
+  },
+  {
+   "id": "daily-r-035",
+   "op": "D6",
+   "app": "Terminal",
+   "text": "在 Claude Code 里打个卡",
+   "label": "planner",
+   "unsure": true
+  },
+  {
+   "id": "daily-r-036",
+   "op": "D6",
+   "app": "Terminal",
+   "text": "问一下 Claude Code，这周我打了几次卡",
+   "label": "planner",
+   "unsure": true
+  }
+ ]
+}

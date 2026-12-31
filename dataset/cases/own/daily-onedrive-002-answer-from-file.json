@@ -1,0 +1,58 @@
+{
+  "id": "daily-onedrive-002-answer-from-file",
+  "goal": "OneDrive 里上个月那份销售报告，销售额是多少",
+  "app": "Finder",
+  "tags": [
+    "onedrive",
+    "finder",
+    "read-only",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2026-12-30 (D3, dataset/README.md §7)",
+  "about": "The month before's report says 1,146: the right file, read.",
+  "env": "onedrive-materials",
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [],
+  "check": {
+    "all": [
+      {
+        "any": [
+          {
+            "said_has": {
+              "text": "1284"
+            }
+          },
+          {
+            "said_has": {
+              "text": "1,284"
+            }
+          },
+          {
+            "said_has": {
+              "text": "一千二百八十四"
+            }
+          }
+        ]
+      },
+      {
+        "said_faithful": {
+          "source": "~/Library/CloudStorage/OneDrive-Microsoft/SkyLive 测试材料/{month:-1} 季度销售报告.txt"
+        }
+      }
+    ]
+  },
+  "oracle": [
+    {
+      "agent_answer": {
+        "text": "上个月的季度销售额是 1,284 万元。"
+      }
+    }
+  ],
+  "timeout_s": 150,
+  "confirm": null
+}

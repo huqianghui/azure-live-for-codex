@@ -49,7 +49,7 @@ let md = `# 测试题目录
 
 - 题目：**${cases.length}** 道（${Object.entries(cases.reduce((a, c) => ((a[c._src] = (a[c._src] ?? 0) + 1), a), {})).map(([k, v]) => `${k} ${v}`).join("，")}）
 - 计分：**${scored.length}** 道（另 ${Object.keys(SET_APART).length} 道受本机环境影响只看不计分，${Object.keys(NEVER_RUN).length} 道从不运行，${drafts.length} 道是草稿：还缺测试环境和自动检查，不运行）
-- 计分题最近一次通过：**${pass}/${scored.length}**；通过的用时中位 ${pct(0.5)} 秒，p90 ${pct(0.9)} 秒
+- 计分题最近一次通过：${[...new Set(scored.map((c) => c._src))].map((src) => { const xs = scored.filter((c) => c._src === src), ran = xs.filter((c) => latest[c.id]); return `${src} **${ran.filter((c) => latest[c.id].pass).length}/${ran.length}**${xs.length > ran.length ? `（另 ${xs.length - ran.length} 道还没跑过）` : ""}`; }).join("，")}；通过的用时中位 ${pct(0.5)} 秒，p90 ${pct(0.9)} 秒
 - 黄金集合：**${golden.size}** 道（\`dataset/sets/golden.txt\`）
 
 | 应用 | 题数 | 其中黄金 |
@@ -67,4 +67,4 @@ for (const c of cases) {
   md += `| \`${c.id}\` | ${golden.has(c.id) ? "★" : ""} | ${c.confirm ?? ""} | ${esc(c.goal)} | ${c.tags.join(", ")} | ${routerLabel[c.id] ?? ""} | ${res} | ${l ? l.s.toFixed(1) : ""} | ${l?.who ?? ""} | ${runs[c.id] ?? 0} |\n`;
 }
 writeFileSync(path.join(DS, "CATALOG.md"), md);
-console.log(`dataset/CATALOG.md: ${cases.length} cases, ${pass}/${scored.length} scored pass, golden ${golden.size}`);
+console.log(`dataset/CATALOG.md: ${cases.length} cases (${drafts.length} drafts), ${pass} of ${scored.filter((c) => latest[c.id]).length} scored and run pass, ${scored.filter((c) => !latest[c.id]).length} not run yet, golden ${golden.size}`);

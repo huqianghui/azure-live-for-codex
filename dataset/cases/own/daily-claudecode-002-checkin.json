@@ -1,0 +1,35 @@
+{
+  "id": "daily-claudecode-002-checkin",
+  "goal": "在 Claude Code 里打个卡",
+  "app": "Terminal",
+  "tags": [
+    "claude-code",
+    "terminal",
+    "wait",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2026-12-30 (D6, dataset/README.md §7)",
+  "draft": true,
+  "draft_note": {
+    "environment_needed": "同 daily-claudecode-001",
+    "check_plan": "checkins.md 里多了今天的一行",
+    "missing": "Claude Code 第一次进入一个目录会问\"信任这个文件夹吗\"：不改 ~/.claude.json 的办法还没验证"
+  },
+  "env": "claude-diary",
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [],
+  "check": {
+    "file_contains": {
+      "path": "~/E2E/claude-diary/checkins.md",
+      "text": "{date:0}"
+    }
+  },
+  "oracle": [],
+  "timeout_s": 240,
+  "confirm": null
+}

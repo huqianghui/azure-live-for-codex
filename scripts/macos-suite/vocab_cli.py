@@ -10,6 +10,7 @@ freefall's own, unchanged, so a pass means what it means in freefall's suite.
 """
 import json
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -18,6 +19,40 @@ HERE = Path(__file__).resolve().parent
 ENV = HERE.parent.parent / "dataset" / "env" / "freefall"
 # The cases live in dataset/cases/: freefall's 100 in freefall/, ours in own/ (same format, dataset/README.md).
 CASES = HERE.parent.parent / "dataset" / "cases"
+
+
+_MIRROR = None
+
+
+def _mirror():
+    global _MIRROR
+    if _MIRROR is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("mirror", HERE.parent.parent / "dataset/env/own/obsidian-vault/mirror.py")
+        _MIRROR = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_MIRROR)
+    return _MIRROR
+
+
+def with_dates(node):
+    """{date:-1} / {daily:-1} in a case (yesterday's diary, a day-named file) becomes that day, YYYY-MM-DD, when the case runs;
+    {month:-1} that month, YYYY-MM (last month's report)."""
+    from datetime import date, timedelta
+    if isinstance(node, str):
+        def month(n):
+            t = date.today()
+            y, m = divmod(t.year * 12 + t.month - 1 + n, 12)
+            return f"{y:04d}-{m + 1:02d}"
+        node = re.sub(r"\{month:([+-]?\d+)\}", lambda m: month(int(m.group(1))), node)
+        # {daily:-1}: that day's diary in the person's own Obsidian layout (folder and name format, read each run).
+        if "{daily:" in node:
+            node = re.sub(r"\{daily:([+-]?\d+)\}", lambda m: _mirror().daily(int(m.group(1))), node)
+        return re.sub(r"\{date:([+-]?\d+)\}", lambda m: (date.today() + timedelta(days=int(m.group(1)))).isoformat(), node)
+    if isinstance(node, list):
+        return [with_dates(x) for x in node]
+    if isinstance(node, dict):
+        return {k: with_dates(v) for k, v in node.items()}
+    return node
 
 
 def case_files():
@@ -30,6 +65,28 @@ import vocab  # noqa: E402
 # open / quit commands name the app (the checks read files), so the Insiders build stands in when it is the one here.
 _editors = ["Visual Studio Code", "Visual Studio Code - Insiders"]
 vocab.EDITOR_APP = next((e for e in _editors if Path(f"/Applications/{e}.app").exists()), vocab.EDITOR_APP)
+
+# Our own words (dataset/cases/own), added beside freefall's in its tables; freefall's file stays as it is.
+# The apps our daily cases use, beside freefall's nine (the checks name them; vocab.app_name maps none of them).
+OWN_APPS = ("Obsidian", "Microsoft Teams", "Claude", "Microsoft Excel", "Microsoft Word", "Microsoft PowerPoint", "Google Chrome", "Microsoft Edge")
+vocab.APPS = vocab.APPS + OWN_APPS
+vocab.CASE_APPS = vocab.CASE_APPS + OWN_APPS
+# A presentation the case made: the newest .pptx on the Desktop or in Downloads since the case started (the env's
+# setup.sh touches ~/E2E/state/case-start), with at least min_slides slides and, if given, a text on one of them.
+def _pptx_made(p):
+    want = shlex.quote(p.get("contains", ""))
+    return (
+        'f=$(find "$HOME/Desktop" "$HOME/Downloads" -maxdepth 2 -name "*.pptx" -newer "$HOME/E2E/state/case-start" 2>/dev/null | head -1); '
+        f'[ -n "$f" ] && [ "$(unzip -l "$f" | grep -cE "ppt/slides/slide[0-9]+\\.xml")" -ge {int(p["min_slides"])} ]'
+        + (f' && unzip -p "$f" "ppt/slides/*.xml" | grep -qF -- {want}' if p.get("contains") else "")
+    )
+
+
+vocab._word(vocab.CHECKS, "pptx_made", ("min_slides",), ("contains",))((_pptx_made, lambda w, p: False))
+# What GPT-Live said, apart from the capsule's words (scripts/macos-suite/run.mjs): has a text; claims nothing the source
+# file does not say (judged by the decision model).
+vocab._word(vocab.CHECKS, "said_has", ("text",), agent=True)((None, lambda w, p: False))
+vocab._word(vocab.CHECKS, "said_faithful", ("source",), agent=True)((None, lambda w, p: False))
 
 
 def compat(cmd):
@@ -96,7 +153,7 @@ def main():
     elif op == "cases":
         out = []
         for f in case_files():
-            c = json.loads(f.read_text())
+            c = with_dates(json.loads(f.read_text()))
             out.append({**c, "_steps": [step_compat(vocab.guest_step(s)) for s in c["start"]["steps"]], "_check": check_tree(c["check"]),
                         "_task_checks": [check_tree(t) for t in c.get("task_checks", [])]})
         print(json.dumps(out, ensure_ascii=False))

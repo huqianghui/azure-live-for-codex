@@ -1,0 +1,49 @@
+{
+  "id": "daily-claudecode-003-count-checkins",
+  "goal": "问一下 Claude Code，这几天我打了几次卡",
+  "app": "Terminal",
+  "tags": [
+    "claude-code",
+    "terminal",
+    "read-only",
+    "wait",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2026-12-30 (D6, dataset/README.md §7)",
+  "draft": true,
+  "draft_note": {
+    "environment_needed": "同 daily-claudecode-001（checkins.md 里有前天和昨天两次）",
+    "check_plan": "回答是两次",
+    "missing": "Claude Code 第一次进入一个目录会问\"信任这个文件夹吗\"：不改 ~/.claude.json 的办法还没验证"
+  },
+  "env": "claude-diary",
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [],
+  "check": {
+    "any": [
+      {
+        "answer_has": {
+          "text": "2"
+        }
+      },
+      {
+        "answer_has": {
+          "text": "两"
+        }
+      },
+      {
+        "answer_has": {
+          "text": "二"
+        }
+      }
+    ]
+  },
+  "oracle": [],
+  "timeout_s": 240,
+  "confirm": null
+}

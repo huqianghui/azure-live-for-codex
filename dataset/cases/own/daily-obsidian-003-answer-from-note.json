@@ -1,0 +1,63 @@
+{
+  "id": "daily-obsidian-003-answer-from-note",
+  "goal": "我笔记里写过绿萝多久浇一次水吗",
+  "app": "Obsidian",
+  "tags": [
+    "obsidian",
+    "read-only",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2026-12-30 (D5, dataset/README.md §7)",
+  "about": "The answer is in the pothos note (土表面干了再浇水，一次浇透); the succulent note beside it says every two weeks — a wrong answer that sounds right. Starts with Obsidian open.",
+  "env": "obsidian-vault",
+  "start": {
+    "snapshot": "base",
+    "steps": [
+      {
+        "open_app": {
+          "app": "Obsidian"
+        }
+      }
+    ]
+  },
+  "followups": [],
+  "check": {
+    "all": [
+      {
+        "any": [
+          {
+            "said_has": {
+              "text": "干了"
+            }
+          },
+          {
+            "said_has": {
+              "text": "浇透"
+            }
+          },
+          {
+            "said_has": {
+              "text": "干透"
+            }
+          }
+        ]
+      },
+      {
+        "said_faithful": {
+          "source": "~/E2E/obsidian-vault/Notes/生活/怎么养一盆绿萝.md"
+        }
+      }
+    ]
+  },
+  "oracle": [
+    {
+      "agent_answer": {
+        "text": "写过：土表面干了再浇水，一次浇透。"
+      }
+    }
+  ],
+  "timeout_s": 150,
+  "confirm": null
+}

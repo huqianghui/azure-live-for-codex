@@ -41,6 +41,16 @@ describe("I1: instant commands need no model", () => {
     expect(parseInstant("Open Safari in the background")).toMatchObject({ kind: "open", name: "Safari", front: false });
     expect(parseInstant("启动访达吧")).toMatchObject({ kind: "open", name: "访达" });
   });
+
+  it("an open with more after it is a request, not an instant open (dataset/router/daily.json, 2026-12-30)", () => {
+    // The rest became part of the app's name ("Obsidian，看看我昨天的日记写了什么"): the open failed and only then was
+    // the request routed; had the rest matched an app, the request would have been lost.
+    for (const t of ["打开 Obsidian，看看我昨天的日记写了什么", "打开 Teams 给 Alex 发个消息", "打开 Claude，帮我做个 PPT", "打开备忘录，新建一条笔记",
+      "Open Safari and go to the news page", "打开 Obsidian；找昨天的日记", "打开微信 跟张三说我到了"]) expect(parseInstant(t)).toBeNull();
+    expect(parseInstant("打开 Visual Studio Code")).toMatchObject({ kind: "open", name: "Visual Studio Code" });
+    expect(parseInstant("打开 Microsoft Teams")).toMatchObject({ kind: "open", name: "Microsoft Teams" });
+    expect(parseInstant("打开 Obsidian。")).toMatchObject({ kind: "open", name: "Obsidian" });
+  });
   it("anything more is left to the model", () => {
     for (const t of [
       "打开计算器然后算七乘八",

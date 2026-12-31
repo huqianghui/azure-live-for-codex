@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.2.19.0 (2026-12-30)
+
+### Added
+- Our own test cases from the owner's daily operations (`dataset/cases/own`, 19): Obsidian, OneDrive, Claude desktop,
+  Teams and Claude Code, in spoken Chinese with made-up names — 10 runnable, 9 drafts (no test tenant / trust prompt
+  yet). Each runnable case has its own environment (`dataset/env/own/<name>`: setup.sh, teardown.sh) that keeps the
+  person's data out of the test and puts it back, also when a case fails or the run is killed.
+- Spoken cases: the macOS runner says a case's words (macOS `say`, Chinese voice) into the app's test microphone
+  mid-call, follow-ups too, so a correction while SkyLive works ("不对，是昨天的") is tested; `--typed` types them.
+- `dataset/router/daily.json`: 36 daily requests as router cases; `dataset/inbox.md` + `dataset/tools/inbox.mjs`: a
+  line per daily operation becomes a draft case.
+
+- SkyLive learns the person's own setup of the app in front (appProfile.ts), settings only: in Obsidian the vault,
+  where diaries go and how they are named (today's and yesterday's names worked out), the template, where new notes
+  go, that deleting does not ask, the plugins, custom hotkeys — to the planner, gpt-realtime and Codex.
+- Electron apps are seen: pressable groups and list rows are listed (Obsidian 7 → 39 elements: the ribbon, New note,
+  every row of the file tree); typing into them uses real keys, and paste for Chinese (the clipboard put back).
+
+### Fixed
+- GPT-Live told a diary that does not exist while the planner was still opening it (it read the small shared
+  picture). It is told to wait for the app's result, and the app the planner works in is blacked out of the shared
+  picture until then.
+- An Electron app that had only just started listed no elements on any turn: asked again when the list is empty.
+- An app whose element list is empty for good but whose window is drawn is no longer read three more times (~4 s).
+- "打开 X，<more>" ("打开 Obsidian，看看我昨天的日记写了什么", "打开 Teams 给 Alex 发个消息") was taken as opening an
+  app named "X，<more>": the open failed and only then was the request routed. Now it goes to the router at once.
+
 ## 0.2.18.0 (2026-12-30)
 
 ### Added

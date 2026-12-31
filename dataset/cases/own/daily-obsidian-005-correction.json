@@ -1,0 +1,66 @@
+{
+  "id": "daily-obsidian-005-correction",
+  "goal": "打开 Obsidian，看看我前天的日记写了什么",
+  "app": "Obsidian",
+  "tags": [
+    "obsidian",
+    "navigation",
+    "read-only",
+    "duplex",
+    "queue",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2026-12-30 (D5, dataset/README.md §7)",
+  "about": "The test vault follows the person's own settings (dataset/env/own/obsidian-vault/mirror.py): diaries where and as named as theirs ({daily:N}). Full duplex: four seconds in the person corrects themselves; the end state is yesterday's diary.",
+  "env": "obsidian-vault",
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [
+    {
+      "after_s": 4,
+      "text": "不对不对，是昨天的"
+    }
+  ],
+  "check": {
+    "all": [
+      {
+        "window_title": {
+          "app": "Obsidian",
+          "contains": "{date:-1}"
+        }
+      },
+      {
+        "any": [
+          {
+            "said_has": {
+              "text": "书店"
+            }
+          },
+          {
+            "said_has": {
+              "text": "潮汐"
+            }
+          }
+        ]
+      },
+      {
+        "said_faithful": {
+          "source": "~/E2E/obsidian-vault/{daily:-1}.md"
+        }
+      }
+    ]
+  },
+  "oracle": [
+    {
+      "agent_answer": {
+        "text": "昨天下午去了湖边的旧书店。"
+      }
+    }
+  ],
+  "timeout_s": 150,
+  "confirm": null
+}
