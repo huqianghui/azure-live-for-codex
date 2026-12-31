@@ -144,16 +144,16 @@
 <rect x="60" y="966" width="340" height="6" rx="3" fill="#b0306a"/>
 <text x="74" y="998" font-size="15" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">它看到什么</text>
 <text x="74" y="1022" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">任务、执行过的每一行和结果</text>
-<text x="74" y="1042" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">屏幕上的文字，加上截图</text>
+<text x="74" y="1042" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">屏幕上的文字（拿不准再看截图）</text>
 <g filter="url(#sh)"><polygon points="600,976.0 750.0,1026 600,1076.0 450.0,1026" fill="#ffffff"/></g>
 <polygon points="600,976.0 750.0,1026 600,1076.0 450.0,1026" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
 <text x="600" y="1024" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">做完的把握 p</text>
-<text x="600" y="1042" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Decision-1.1</text>
+<text x="600" y="1042" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Decision → gpt-6-luna</text>
 <g filter="url(#sh)"><rect x="800" y="966" width="340" height="120" rx="14" fill="#ffffff"/></g>
 <rect x="800" y="966" width="340" height="6" rx="3" fill="#b0306a"/>
 <text x="814" y="998" font-size="15" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">结果</text>
 <text x="814" y="1022" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">p ≥ 0.65 → 做完</text>
-<text x="814" y="1042" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">否则正在做的模型看截图判断</text>
+<text x="814" y="1042" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">拿不准：gpt-6-luna 看截图，再问正在做的模型</text>
 <text x="814" y="1062" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">它确认做完就算数；没做完就补</text>
 <path d="M400,1026 H450" fill="none" stroke="#b0306a" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M400,1026 H450" fill="none" stroke="#b0306a" stroke-width="2" marker-end="url(#mts)"/>
@@ -199,7 +199,7 @@
 <g filter="url(#sh)"><rect x="40" y="1440" width="1120" height="126" rx="14" fill="#ffffff"/></g>
 <text x="60" y="1470" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">要点</text>
 <circle cx="66" cy="1495" r="4" fill="#b0306a"/>
-<text x="80" y="1500" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">“应用”就是这个 app 自己的代码：不用模型，按固定规则判断；决策模型判断交给谁时看文字，判断做完时还看截图；它出错时由 Jev 接替。</text>
+<text x="80" y="1500" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">“应用”就是这个 app 自己的代码：不用模型，按固定规则判断；决策模型看文字，检查做完了吗拿不准时由 gpt-6-luna 看截图；它出错时由 Jev 接替。</text>
 <circle cx="66" cy="1521" r="4" fill="#b0306a"/>
 <text x="80" y="1526" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">路由评测（218 句，五选一）：Decision-1.1 192 句（日常 36 句里 30 句），中位 0.40 秒；Jev 194 句（日常 28 句），0.29 秒；gpt-6-luna 178 句，0.70 秒。</text>
 <circle cx="66" cy="1547" r="4" fill="#b0306a"/>

@@ -271,11 +271,12 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           </Row>
           {st.skydiveDoneCheck === "decider" && (
             <>
-              <Row title={tr("拿不准时再问谁", "When it is not sure, ask")} desc={tr("决策模型判断“做完了吗”拿不准（或没有回答）时，下一步问谁；都拿不准时最后由正在做的模型看截图判断", "Who is asked next when the decision model is not sure whether a task is done (or does not answer); when no one is sure, the model doing the task looks at the screenshot last")}>
-                <select className="sselect" value={st.skydiveDoneCheckFallback ?? "model"} onChange={(e) => save({ skydiveDoneCheckFallback: e.target.value as Settings["skydiveDoneCheckFallback"] })}>
-                  <option value="model">{tr("正在做的模型（看截图，约 3–5 秒）", "The model doing it (screenshot, ~3–5 s)")}</option>
-                  <option value="luna">{tr("gpt-6-luna（看截图，约 1–2 秒），再不行才问正在做的模型", "gpt-6-luna (screenshot, ~1–2 s), then the model doing it")}</option>
-                  <option value="jev-luna">{tr("Jev（只看文字），再 gpt-6-luna，再正在做的模型", "Jev (text), then gpt-6-luna, then the model doing it")}</option>
+              <Row title={tr("检查做完了吗，依次问", "Is it done: ask in turn")} desc={tr("先看文字（约 0.4 秒），拿不准再看截图；第一步没回答时由 Jev 或决策模型顶上；都拿不准时由正在做的模型看截图决定", "First from the text (~0.4 s), then from the screenshot when not sure; Jev or the decision model stands in when the first gives no answer; when no one is sure, the model doing the task looks at the screenshot")}>
+                <select className="sselect" value={st.skydiveDoneCheckChain ?? "decision-luna"} onChange={(e) => save({ skydiveDoneCheckChain: e.target.value as Settings["skydiveDoneCheckChain"] })}>
+                  <option value="decision-luna">{tr("决策模型看文字 → gpt-6-luna 看截图（默认）", "Decision model (text) → gpt-6-luna (screenshot) (default)")}</option>
+                  <option value="jev-luna">{tr("Jev 看文字 → gpt-6-luna 看截图", "Jev (text) → gpt-6-luna (screenshot)")}</option>
+                  <option value="decision-decision">{tr("决策模型看文字 → 决策模型看截图", "Decision model (text) → decision model (screenshot)")}</option>
+                  <option value="decision-image">{tr("决策模型直接看截图（约 2 秒）", "Decision model with the screenshot at once (~2 s)")}</option>
                 </select>
               </Row>
               <Row title={tr("现在在用", "In use now")} desc={(() => {

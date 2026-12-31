@@ -135,6 +135,24 @@ export function jevDecide(apiKey: string, opts: DeciderOpts = {}): Decide {
   return async (c) => (await jevAsk(apiKey, c, opts)).p;
 }
 
+/** The done check's deciders in turn (owner, 2026-12-31: Jev with the text first, gpt-6-luna with the screenshot when
+ *  it is not sure): the first sure answer (p ≥ DONE_P or ≤ NOT_P) wins; none sure, the last answer there was (the
+ *  planner model then decides, checkTiered); none at all, null. Each step is told whether it ran. */
+export async function chainDecide(c: CheckInput, steps: { name: string; ask: (c: CheckInput) => Promise<{ p: number | null; ms: number; error?: string }>; onlyIfNoAnswer?: boolean }[],
+  onStep?: (name: string, r: { p: number | null; ms: number; error?: string }) => void): Promise<number | null> {
+  let last: number | null = null;
+  for (const st of steps) {
+    // A stand-in (Jev for Microsoft-Decision) is asked only when nothing before it answered, never when it was unsure.
+    if (st.onlyIfNoAnswer && last !== null) continue;
+    const r = await st.ask(c);
+    onStep?.(st.name, r);
+    if (r.p === null) continue;
+    last = r.p;
+    if (r.p >= DONE_P || r.p <= NOT_P) return r.p;
+  }
+  return last;
+}
+
 export type CheckResult = { verdict: Verdict | null; ms: number; usage: Usage | null; by: "decider" | "model" | "both"; p: number | null; error?: string };
 
 /** The decider first, the model when the decider is not clear (or to name what is missing). */
