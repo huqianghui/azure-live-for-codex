@@ -299,7 +299,8 @@ npm run check                              # 类型检查 + 单元测试
 npm run dev                                # 开发模式
 npm run make                               # 打包 .app / .dmg（含 Swift 小助手）
 npx tsx scripts/e2e-planner-fixture.mts    # 边看边做 + 真实模型，在后台操作测试应用
-node scripts/macos-suite/run.mjs run $(grep -v '^#' dataset/sets/golden.txt) --in-my-account --mac-is-free   # 改完代码后：黄金集合 27 道（约 1 小时；dataset/README.md）
+node scripts/macos-suite/run.mjs run $(grep -v '^#' dataset/sets/quick.txt) --in-my-account --mac-is-free    # 改完代码后：快速集 9 道（约 20 分钟；dataset/README.md）
+node scripts/macos-suite/run.mjs run $(grep -v '^#' dataset/sets/golden.txt) --in-my-account --mac-is-free   # 一天结束或合并大功能前：黄金集合 27 道（约 1 小时）
 node scripts/macos-suite/run.mjs setup|run|teardown --in-my-account   # 完整的 100 题，发版前跑（3 小时以上；会改测试数据，先看脚本说明）
 ```
 

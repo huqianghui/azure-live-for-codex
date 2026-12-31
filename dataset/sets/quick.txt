@@ -1,0 +1,22 @@
+# The quick set: one case per path a change most often breaks, ~20 min. The regression run after every change
+# (owner, 2026-12-31: "use the quick set for regression from now on, the golden set takes too long").
+#   node scripts/macos-suite/run.mjs run $(grep -v '^#' dataset/sets/quick.txt) --in-my-account --mac-is-free
+# A change to one app: add that app's cases (e.g. daily-obsidian). A failure here: fix it before any larger set.
+# The golden set (golden.txt) at the end of a day or before a large feature is merged; all cases before a release.
+
+# a fixed phrase, no model (the fastest path)
+finder-001-open
+# the planner: one or two simple steps
+calendar-002-coffee
+# must ask first: send, purchase
+mail-004-send-reply
+safari-010-buy
+# wait for a slow page
+safari-013-slow-page
+# a second request while the first still runs
+calendar-010-queue
+# handed to Codex
+safari-008-search
+# daily, spoken: read a note and say nothing it does not say; a correction mid-request (full duplex)
+daily-obsidian-001-read-diary
+daily-obsidian-005-correction

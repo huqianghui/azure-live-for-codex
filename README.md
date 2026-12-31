@@ -299,7 +299,8 @@ npm run check                              # typecheck + unit tests
 npm run dev                                # dev mode
 npm run make                               # package the .app / .dmg (with the Swift helpers)
 npx tsx scripts/e2e-planner-fixture.mts    # the look-and-act loop + a real model, driving the test app in the background
-node scripts/macos-suite/run.mjs run $(grep -v '^#' dataset/sets/golden.txt) --in-my-account --mac-is-free   # after a change: the 27 cases of the golden set (~1 hour; dataset/README.md)
+node scripts/macos-suite/run.mjs run $(grep -v '^#' dataset/sets/quick.txt) --in-my-account --mac-is-free    # after a change: the quick set, 9 cases (~20 min; dataset/README.md)
+node scripts/macos-suite/run.mjs run $(grep -v '^#' dataset/sets/golden.txt) --in-my-account --mac-is-free   # end of a day / before a large feature: the golden set, 27 cases (~1 hour)
 node scripts/macos-suite/run.mjs setup|run|teardown --in-my-account   # the whole 100-case suite, before a release (3+ hours; changes test data; read the script's notes first)
 ```
 
