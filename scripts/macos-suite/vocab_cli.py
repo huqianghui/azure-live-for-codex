@@ -21,8 +21,21 @@ ENV = HERE.parent.parent / "dataset" / "env" / "freefall"
 CASES = HERE.parent.parent / "dataset" / "cases"
 
 
+_MIRROR = None
+
+
+def _mirror():
+    global _MIRROR
+    if _MIRROR is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("mirror", HERE.parent.parent / "dataset/env/own/obsidian-vault/mirror.py")
+        _MIRROR = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_MIRROR)
+    return _MIRROR
+
+
 def with_dates(node):
-    """{date:-1} in a case (yesterday's diary, a day-named file) becomes that day, YYYY-MM-DD, when the case runs;
+    """{date:-1} / {daily:-1} in a case (yesterday's diary, a day-named file) becomes that day, YYYY-MM-DD, when the case runs;
     {month:-1} that month, YYYY-MM (last month's report)."""
     from datetime import date, timedelta
     if isinstance(node, str):
@@ -31,6 +44,9 @@ def with_dates(node):
             y, m = divmod(t.year * 12 + t.month - 1 + n, 12)
             return f"{y:04d}-{m + 1:02d}"
         node = re.sub(r"\{month:([+-]?\d+)\}", lambda m: month(int(m.group(1))), node)
+        # {daily:-1}: that day's diary in the person's own Obsidian layout (folder and name format, read each run).
+        if "{daily:" in node:
+            node = re.sub(r"\{daily:([+-]?\d+)\}", lambda m: _mirror().daily(int(m.group(1))), node)
         return re.sub(r"\{date:([+-]?\d+)\}", lambda m: (date.today() + timedelta(days=int(m.group(1)))).isoformat(), node)
     if isinstance(node, list):
         return [with_dates(x) for x in node]
@@ -67,6 +83,10 @@ def _pptx_made(p):
 
 
 vocab._word(vocab.CHECKS, "pptx_made", ("min_slides",), ("contains",))((_pptx_made, lambda w, p: False))
+# What GPT-Live said, apart from the capsule's words (scripts/macos-suite/run.mjs): has a text; claims nothing the source
+# file does not say (judged by the decision model).
+vocab._word(vocab.CHECKS, "said_has", ("text",), agent=True)((None, lambda w, p: False))
+vocab._word(vocab.CHECKS, "said_faithful", ("source",), agent=True)((None, lambda w, p: False))
 
 
 def compat(cmd):

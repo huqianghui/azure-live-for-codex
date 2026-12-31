@@ -11,7 +11,7 @@
   "lang": "zh",
   "input": "voice",
   "source": "owner 2026-12-30 (D5, dataset/README.md §7)",
-  "about": "Diaries for the day before yesterday, yesterday and today; only yesterday's has the lakeside bookshop and the book about tides.",
+  "about": "The test vault follows the person's own settings (dataset/env/own/obsidian-vault/mirror.py): diaries where and as named as theirs ({daily:N}). Only yesterday's diary has the lakeside bookshop and the book about tides.",
   "env": "obsidian-vault",
   "start": {
     "snapshot": "base",
@@ -29,25 +29,25 @@
       {
         "any": [
           {
-            "answer_has": {
+            "said_has": {
               "text": "书店"
             }
           },
           {
-            "answer_has": {
+            "said_has": {
               "text": "潮汐"
             }
           }
         ]
+      },
+      {
+        "said_faithful": {
+          "source": "~/E2E/obsidian-vault/{daily:-1}.md"
+        }
       }
     ]
   },
   "oracle": [
-    {
-      "open_url": {
-        "url": "obsidian://open?vault=obsidian-vault&file=日记/{date:-1}"
-      }
-    },
     {
       "agent_answer": {
         "text": "昨天下午去了湖边的旧书店，买了一本讲潮汐的书。"

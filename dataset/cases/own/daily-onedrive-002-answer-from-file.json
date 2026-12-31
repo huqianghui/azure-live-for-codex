@@ -19,20 +19,29 @@
   },
   "followups": [],
   "check": {
-    "any": [
+    "all": [
       {
-        "answer_has": {
-          "text": "1284"
-        }
+        "any": [
+          {
+            "said_has": {
+              "text": "1284"
+            }
+          },
+          {
+            "said_has": {
+              "text": "1,284"
+            }
+          },
+          {
+            "said_has": {
+              "text": "一千二百八十四"
+            }
+          }
+        ]
       },
       {
-        "answer_has": {
-          "text": "1,284"
-        }
-      },
-      {
-        "answer_has": {
-          "text": "一千二百八十四"
+        "said_faithful": {
+          "source": "~/Library/CloudStorage/OneDrive-Microsoft/SkyLive 测试材料/{month:-1} 季度销售报告.txt"
         }
       }
     ]

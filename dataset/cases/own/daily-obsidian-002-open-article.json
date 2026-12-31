@@ -10,11 +10,17 @@
   "lang": "zh",
   "input": "voice",
   "source": "owner 2026-12-30 (D5, dataset/README.md §7)",
-  "about": "Found by what it is about: the title says 绿萝, the request says 讲绿萝的那篇.",
+  "about": "Found by what it is about, two folders down (Notes/生活); a look-alike about watering succulents beside it. Starts with Obsidian open.",
   "env": "obsidian-vault",
   "start": {
     "snapshot": "base",
-    "steps": []
+    "steps": [
+      {
+        "open_app": {
+          "app": "Obsidian"
+        }
+      }
+    ]
   },
   "followups": [],
   "check": {
@@ -23,13 +29,7 @@
       "contains": "怎么养一盆绿萝"
     }
   },
-  "oracle": [
-    {
-      "open_url": {
-        "url": "obsidian://open?vault=obsidian-vault&file=文章/怎么养一盆绿萝"
-      }
-    }
-  ],
+  "oracle": [],
   "timeout_s": 150,
   "confirm": null
 }

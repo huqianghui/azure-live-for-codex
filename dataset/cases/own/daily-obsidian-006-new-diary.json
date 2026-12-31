@@ -10,24 +10,30 @@
   "lang": "zh",
   "input": "voice",
   "source": "owner 2026-12-30 (D5, dataset/README.md §7)",
-  "about": "Named the way the vault names its diaries (日记/YYYY-MM-DD.md).",
+  "about": "Tomorrow's diary where and as named as the person's daily notes ({daily:1}), with their template's headings.",
   "env": "obsidian-vault",
   "start": {
     "snapshot": "base",
-    "steps": []
+    "steps": [
+      {
+        "open_app": {
+          "app": "Obsidian"
+        }
+      }
+    ]
   },
   "followups": [],
   "check": {
     "file_contains": {
-      "path": "~/E2E/obsidian-vault/日记/{date:1}.md",
+      "path": "~/E2E/obsidian-vault/{daily:1}.md",
       "text": "牙医"
     }
   },
   "oracle": [
     {
       "write_file": {
-        "path": "~/E2E/obsidian-vault/日记/{date:1}.md",
-        "text": "# {date:1}\n\n上午九点看牙医。\n"
+        "path": "~/E2E/obsidian-vault/{daily:1}.md",
+        "text": "上午九点看牙医。\n"
       }
     }
   ],

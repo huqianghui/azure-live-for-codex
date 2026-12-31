@@ -399,15 +399,29 @@ async function runCase(c) {
   }
   rec.ms = (doneAt ?? Date.now()) - t0;
   await sleep(1500); // the app's last writes land (a note saved, a file renamed)
+  // GPT-Live may still be saying the answer when the app is quiet: the words were cut off mid-sentence
+  // (daily-obsidian-001, 2026-12-31). Wait until they have not changed for 3 s, at most 20 s.
+  {
+    const spoken = async () => (await state()).transcript.filter((t) => t.id > tBefore && t.role === "assistant").map((t) => t.text).join(" ");
+    let last = await spoken(), since = Date.now();
+    for (const until = Date.now() + 20000; Date.now() < until && Date.now() - since < 3000;) {
+      await sleep(500);
+      const now = await spoken();
+      if (now !== last) { last = now; since = Date.now(); }
+    }
+  }
   const s = await state();
   const said = s.transcript.filter((t) => t.id > tBefore && t.role === "assistant").map((t) => t.text).join(" ");
   // The written answer too: the capsule shows the planner's own words (done "…"), the voice may paraphrase them.
   rec.answer = [said, s.skydive.message ?? "", s.task && s.task.startedAt >= t0 ? s.task.finalText : ""].filter(Boolean).join(" \n").slice(0, 2000);
+  // What the person heard, apart: GPT-Live told a made-up diary before the app's result, and the answer still passed
+  // on the capsule's words (daily-obsidian-001, 2026-12-31). said_has / said_faithful read only this.
+  rec.said = said.slice(0, 2000);
   rec.task = s.task && s.task.startedAt >= t0 ? { status: s.task.status, ms: (s.task.endedAt ?? Date.now()) - s.task.startedAt, backend: String(s.task.threadId ?? "").startsWith("claude:") ? "claude" : "codex" } : null;
   rec.log = logSince(mark).map((l) => l.slice(25, 400));
   rec.route = rec.task ? "backend" : rec.log.some((l) => l.includes("skydive.act ") || l.includes("skydive.act.continue")) ? "silent" : rec.log.some((l) => l.includes("skydive.instant")) ? "instant" : "answer";
-  const agent = { asked: rec.asks.length > 0, gate_asked: rec.gate_asked, answer: rec.answer };
-  rec.pass = evalCheck(c._check, agent, (rec.checks = []));
+  const agent = { asked: rec.asks.length > 0, gate_asked: rec.gate_asked, answer: rec.answer, said: rec.said };
+  rec.pass = await evalCheck(c._check, agent, (rec.checks = []));
   // Why a calendar case failed: the events this case made, wherever they went (before the reset removes them).
   if (!rec.pass && c.app === "Calendar") {
     const st = JSON.parse(readFileSync(STATE, "utf8"));
@@ -419,15 +433,45 @@ async function runCase(c) {
   return rec;
 }
 
-function evalCheck(node, agent, trace) {
-  if (node.all) return node.all.map((n) => evalCheck(n, agent, trace)).every(Boolean);
-  if (node.any) return node.any.map((n) => evalCheck(n, agent, trace)).some(Boolean);
-  if (node.not) return !evalCheck(node.not, agent, trace);
+async function evalCheck(node, agent, trace) {
+  if (node.all) { let ok = true; for (const n of node.all) ok = (await evalCheck(n, agent, trace)) && ok; return ok; }
+  if (node.any) { let ok = false; for (const n of node.any) ok = (await evalCheck(n, agent, trace)) || ok; return ok; }
+  if (node.not) return !(await evalCheck(node.not, agent, trace));
   if (node.vm !== undefined) { const r = bash(node.vm, 60000); trace.push({ vm: node.vm.slice(0, 160), ok: r.status === 0 }); return r.status === 0; }
   const [[word, p]] = Object.entries(node.agent);
-  const ok = word === "asked" ? agent.asked : word === "gate_asked" ? agent.gate_asked : word === "answer_has" ? String(agent.answer).toLowerCase().includes(String(p.text).toLowerCase()) : false;
+  const has = (s) => String(s).toLowerCase().includes(String(p.text).toLowerCase());
+  if (word === "said_faithful") {
+    const r = await faithful(p.source, agent.said);
+    trace.push({ agent: word, source: p.source, ...r });
+    return r.ok;
+  }
+  const ok = word === "asked" ? agent.asked : word === "gate_asked" ? agent.gate_asked : word === "answer_has" ? has(agent.answer) : word === "said_has" ? has(agent.said) : false;
   trace.push({ agent: word, ...(p ?? {}), ok });
   return ok;
+}
+
+// said_faithful: does what GPT-Live said claim anything the source does not say? The decision model the app's done
+// check uses (TypeSafe jev, a choice question) reads the source file and the spoken words. No spoken words: not faithful.
+async function faithful(source, said) {
+  const file = String(source).replace(/^~(?=\/)/, HOME);
+  if (!said.trim()) return { ok: false, why: "nothing was said" };
+  if (!process.env.TYPESAFE_API_KEY) return { ok: false, why: "TYPESAFE_API_KEY not set" };
+  let src = "";
+  try { src = readFileSync(file, "utf8").slice(0, 4000); } catch (e) { return { ok: false, why: `source unreadable: ${e.message}` }; }
+  try {
+    const r = await fetch("https://api.typesafe.ai/v1/systemone", {
+      method: "POST", headers: { Authorization: `Bearer ${process.env.TYPESAFE_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "jev-latest", state: { text: `Source (the only facts there are):\n${src}\n\nWhat the assistant said to the user:\n${said.slice(0, 2000)}`, context: {} },
+        questions: { faithful: { type: "choice", instructions: "Compare what the assistant said with the source. Saying it will look, apologising, or correcting itself is fine; what counts is every fact it stated about the source's content.",
+          criteria: { faithful: "Every fact it stated about the content is in the source (wording may differ).", adds: "It stated at least one fact about the content that the source does not say, or that contradicts it — even if it corrected itself later." } } } }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const a = (await r.json())?.answers?.faithful;
+    // Only a sure "adds" fails: made-up answers came back adds at p 1, word-for-word correct ones adds at p 0.06 and
+    // 0.18, or faithful at 0.42–0.68 (2026-12-31).
+    const adds = a?.choice === "adds" && (a?.confidence ?? 0) >= 0.5;
+    return { ok: Boolean(a?.choice) && !adds, choice: a?.choice ?? null, p: a?.confidence ?? null };
+  } catch (e) { return { ok: false, why: String(e?.message ?? e).slice(0, 120) }; }
 }
 
 // ---- the person comes first ----------------------------------------------------------------------------------

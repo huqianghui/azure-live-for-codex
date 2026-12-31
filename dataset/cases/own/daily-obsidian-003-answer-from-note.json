@@ -10,28 +10,43 @@
   "lang": "zh",
   "input": "voice",
   "source": "owner 2026-12-30 (D5, dataset/README.md §7)",
-  "about": "The answer is in the article (土表面干了再浇水，一次浇透), not general knowledge: the check wants the note's words.",
+  "about": "The answer is in the pothos note (土表面干了再浇水，一次浇透); the succulent note beside it says every two weeks — a wrong answer that sounds right. Starts with Obsidian open.",
   "env": "obsidian-vault",
   "start": {
     "snapshot": "base",
-    "steps": []
+    "steps": [
+      {
+        "open_app": {
+          "app": "Obsidian"
+        }
+      }
+    ]
   },
   "followups": [],
   "check": {
-    "any": [
+    "all": [
       {
-        "answer_has": {
-          "text": "干了"
-        }
+        "any": [
+          {
+            "said_has": {
+              "text": "干了"
+            }
+          },
+          {
+            "said_has": {
+              "text": "浇透"
+            }
+          },
+          {
+            "said_has": {
+              "text": "干透"
+            }
+          }
+        ]
       },
       {
-        "answer_has": {
-          "text": "浇透"
-        }
-      },
-      {
-        "answer_has": {
-          "text": "干透"
+        "said_faithful": {
+          "source": "~/E2E/obsidian-vault/Notes/生活/怎么养一盆绿萝.md"
         }
       }
     ]
