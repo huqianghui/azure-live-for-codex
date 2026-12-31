@@ -41,4 +41,16 @@ describe("jevChoose", () => {
     expect(await jevChoose("k", { fetchImpl: reply({}, 500) })("x", "y")).toBeNull();
     expect(await jevChoose("k", { fetchImpl: (async () => new Response("nope")) as typeof fetch })("x", "y")).toBeNull();
   });
+  it("a refused or failed call (451, 429, 5xx) is asked once more; a second failure is no answer (2026-12-31: 10 of 40 fell back)", async () => {
+    const seq = (...statuses: number[]) => { let i = 0; const calls = { n: 0 }; const f = (async () => { calls.n++; const st = statuses[Math.min(i++, statuses.length - 1)]!; return new Response(JSON.stringify(st === 200 ? { answers: { route: { choice: "planner", confidence: 0.7 } } } : {}), { status: st }); }) as typeof fetch; return { f, calls }; };
+    const once = seq(451, 200);
+    expect(await jevChoose("k", { fetchImpl: once.f, retryDelayMs: 0 })("Buy the blue mug", "Safari")).toEqual({ choice: "planner", confidence: 0.7 });
+    expect(once.calls.n).toBe(2);
+    const twice = seq(451, 451);
+    expect(await jevChoose("k", { fetchImpl: twice.f, retryDelayMs: 0 })("x", "y")).toBeNull();
+    expect(twice.calls.n).toBe(2);
+    const bad = seq(400, 200); // a request it will never take: not asked again
+    expect(await jevChoose("k", { fetchImpl: bad.f, retryDelayMs: 0 })("x", "y")).toBeNull();
+    expect(bad.calls.n).toBe(1);
+  });
 });

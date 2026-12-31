@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.19.1 (2026-12-31)
+
+### Fixed
+- The decision model that picks who takes a request (TypeSafe) refused (451) or failed now and then — 10 of 40
+  requests on 2026-12-31 fell back to the default, among them both purchase cases of the golden set. A refusal or a
+  server error is asked once more, within the same 3 s limit.
+
 ## 0.2.19.0 (2026-12-30)
 
 ### Added

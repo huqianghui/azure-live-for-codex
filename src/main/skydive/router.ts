@@ -37,18 +37,25 @@ export async function chooseHandler(text: string, app: string, choose?: Choose):
 }
 
 /** The choice question through TypeSafe's System One API. null on any failure (the caller falls back). */
-export function jevChoose(apiKey: string, opts: { model?: string; baseUrl?: string; timeoutMs?: number; fetchImpl?: typeof fetch } = {}): Choose {
+export function jevChoose(apiKey: string, opts: { model?: string; baseUrl?: string; timeoutMs?: number; fetchImpl?: typeof fetch; retryDelayMs?: number } = {}): Choose {
   const f = opts.fetchImpl ?? fetch;
   return async (text, app) => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 3000);
     try {
-      const r = await f(`${(opts.baseUrl || "https://api.typesafe.ai/v1").replace(/\/$/, "")}/systemone`, {
+      const ask = () => f(`${(opts.baseUrl || "https://api.typesafe.ai/v1").replace(/\/$/, "")}/systemone`, {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({ model: opts.model || "jev-latest", state: { text: `Request: ${text}\nApp in front: ${app || "(unknown)"}`, context: {} }, questions: { route: { type: "choice", instructions: ROUTER_QUESTION, criteria: ROUTER_OPTIONS } } }),
         signal: ctrl.signal,
       });
+      let r = await ask();
+      // TypeSafe refused (451) or failed (429, 5xx) now and then: 10 of 40 requests fell back to the default on
+      // 2026-12-31, the same words answered a minute later. Asked once more, within the same time limit.
+      if (r.status === 451 || r.status === 429 || r.status >= 500) {
+        await new Promise((res) => setTimeout(res, opts.retryDelayMs ?? 150));
+        r = await ask();
+      }
       if (!r.ok) return null;
       const a = (await r.json() as { answers?: { route?: { choice?: unknown; confidence?: unknown } } })?.answers?.route;
       const choice = typeof a?.choice === "string" && a.choice in ROUTER_OPTIONS ? (a.choice as Handler) : null;
