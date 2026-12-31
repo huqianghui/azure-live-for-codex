@@ -45,6 +45,15 @@ describe("decider: three providers, one way to ask (2026-12-31)", () => {
     expect(deciderFrom({ skydiveDeciderProvider: "azure-decision", skydiveDeciderModel: "jev-latest", skydiveDeciderBaseUrl: "https://r.services.ai.azure.com/providers/microsoft/v1", skydiveDeciderKeyEnv: "MY_KEY" }, { MY_KEY: "m" }))
       .toMatchObject({ provider: "azure-decision", model: "Decision-1.1", apiKey: "m" });
     expect(deciderFrom({ ...base }, {})).toBeNull();
+  });
+  it("Microsoft-Decision is the default; until its address and key are set, Jev answers if its key is there (2026-12-31)", () => {
+    const fresh = { skydiveDeciderModel: "Decision-1.1", skydiveDeciderBaseUrl: "" }; // a new install: no provider saved, no Azure address
+    expect(deciderFrom(fresh, { TYPESAFE_API_KEY: "t" })).toMatchObject({ provider: "typesafe", model: "jev-latest", baseUrl: "https://api.typesafe.ai/v1" });
+    expect(deciderFrom(fresh, {})).toBeNull();
+    const set = { skydiveDeciderModel: "Decision-1.1", skydiveDeciderBaseUrl: "https://r.services.ai.azure.com/providers/microsoft/v1" };
+    expect(deciderFrom(set, { AZURE_DECISION_API_KEY: "a", TYPESAFE_API_KEY: "t" })).toMatchObject({ provider: "azure-decision", model: "Decision-1.1", apiKey: "a" });
+    // Chose Jev by hand while the Azure model's name and address are still in the settings: Jev's own are used.
+    expect(deciderFrom({ ...set, skydiveDeciderProvider: "typesafe" }, { TYPESAFE_API_KEY: "t" })).toMatchObject({ model: "jev-latest", baseUrl: "https://api.typesafe.ai/v1" });
     expect(deciderSeesImages(az) && deciderSeesImages(oa) && !deciderSeesImages(ts)).toBe(true);
   });
 });

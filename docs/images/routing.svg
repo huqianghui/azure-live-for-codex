@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1190" width="1200" height="1190" role="img">
-<title>一句话进来之后走哪条路</title><desc>五条路线：Live 直接回答约 1 秒；即时指令约 0.3 秒，不用模型；gpt-realtime-2.1 一次做完约 1–2 秒；SkyLive 边看边做中位 14 秒，做完先检查；交给 Codex 1–3 分钟。路由器（规则 + jev-latest）选路线。</desc>
+<title>一句话进来之后走哪条路</title><desc>五条路线：Live 直接回答约 1 秒；即时指令约 0.3 秒，不用模型；gpt-realtime-2.1 一次做完约 1–2 秒；SkyLive 边看边做中位 14 秒，做完先检查；交给 Codex 1–3 分钟。路由器（规则 + Decision-1.1）选路线。</desc>
 <style>.flow{stroke-dasharray:7 7;animation:flow 1.1s linear infinite}.slow{animation-duration:2.6s}.pulse{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes flow{to{stroke-dashoffset:-28}}@keyframes pulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}@media (prefers-reduced-motion:reduce){.flow,.pulse{animation:none}.dot{display:none}}</style>
 <defs>
 <linearGradient id="gaz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0078d4"/><stop offset="1" stop-color="#50e6ff"/></linearGradient>
@@ -28,8 +28,8 @@
 <text x="183.0" y="121.94" font-size="13" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">gpt-live-1.2 实时转写，边听边看</text>
 <path d="M413.02,117 H431.02" fill="none" stroke="#7a8594" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M413.02,117 H431.02" fill="none" stroke="#7a8594" stroke-width="2" marker-end="url(#mgr)"/>
-<rect x="437.02" y="100" width="280" height="34" rx="17.0" fill="#fdebf3" stroke="#b0306a" stroke-opacity="0.5"/>
-<text x="450.02" y="121.94" font-size="13" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">路由器（规则 + jev-latest）选下面一条</text>
+<rect x="437.02" y="100" width="295" height="34" rx="17.0" fill="#fdebf3" stroke="#b0306a" stroke-opacity="0.5"/>
+<text x="450.02" y="121.94" font-size="13" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">路由器（规则 + Decision-1.1）选下面一条</text>
 <path d="M60,134 V902" fill="none" stroke="#7a8594" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M60,134 V902" fill="none" stroke="#7a8594" stroke-width="2" marker-end="url(#mgr)"/>
 <g filter="url(#sh)"><rect x="80" y="160" width="1090" height="148" rx="16" fill="#ffffff"/></g>
@@ -96,7 +96,7 @@
 <text x="445" y="535" font-size="14" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">“在 A1 输入客户，B1 输入金额……”</text>
 <rect x="1040" y="510" width="110" height="38" rx="19" fill="url(#gsk)"/>
 <text x="1095.1" y="535" font-size="15" font-weight="800" fill="#ffffff" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">中位 14 秒</text>
-<text x="1150" y="572" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="end" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">模型：gpt-6.1-terra · jev-latest</text>
+<text x="1150" y="572" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="end" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">模型：gpt-6.1-terra · Decision-1.1</text>
 <rect x="106" y="568" width="86" height="34" rx="17.0" fill="#f2edff" stroke="#6d3fd6" stroke-opacity="0.5"/>
 <text x="119" y="589.94" font-size="13" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">截图+元素</text>
 <path d="M195.54,585 H219.54" fill="none" stroke="#6d3fd6" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
@@ -117,7 +117,7 @@
 <text x="629.4" y="589.94" font-size="13" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">完成检查</text>
 <path d="M114,612 H686.4" stroke="#6d3fd6" stroke-opacity="0.18" stroke-width="4" stroke-linecap="round" fill="none"/>
 <circle class="dot" r="6" fill="#6d3fd6" stroke="#ffffff" stroke-width="2"><animateMotion dur="5.8s" repeatCount="indefinite" path="M114,612 H686.4" keyPoints="0;0;1;1" keyTimes="0;0.000;0.862;1" calcMode="linear"/><animate attributeName="opacity" dur="5.8s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.000;0.000;0.862;0.863;1"/></circle>
-<text x="106" y="632" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">完成检查：决策模型 jev-latest 先判断，拿不准再问 terra；没做完就回去补，最多两次</text>
+<text x="106" y="632" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">完成检查：决策模型 Decision-1.1 看文字和截图先判断，拿不准再问 terra；没做完就回去补，最多两次</text>
 <g filter="url(#sh)"><rect x="80" y="664" width="1090" height="148" rx="16" fill="#ffffff"/></g>
 <rect x="80" y="664" width="10" height="148" rx="5" fill="url(#gcx)"/>
 <path d="M60,704 H80" fill="none" stroke="#13804c" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>

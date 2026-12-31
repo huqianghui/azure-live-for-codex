@@ -25,6 +25,10 @@ export const DECIDER_DEFAULTS: Record<DeciderProvider, { baseUrl: string; model:
   "azure-openai": { baseUrl: "", model: "gpt-6-luna", keyEnv: "AZURE_OPENAI_API_KEY", images: true },
 };
 
+/** The default decision model (owner, 2026-12-31): Microsoft-Decision-1.1 — router 192 of 218 against Jev's 194, 30 of the
+ *  36 daily requests against 28, and it sees the screenshot at the done check (0.70–0.98 sure where Jev gave 0.14). */
+export const DEFAULT_DECIDER: DeciderProvider = "azure-decision";
+
 export type Question = { type: "noul"; instructions: string } | { type: "choice"; instructions: string; criteria: Record<string, string> };
 export type Answer = { noul?: number; choice?: string; confidence?: number };
 
@@ -68,15 +72,18 @@ export function deciderAnswers(cfg: DeciderCfg, reply: unknown): Record<string, 
 
 /** The configured decider, or null when its key is missing. keyEnv "" means the provider's default variable. */
 export function deciderFrom(settings: { skydiveDeciderProvider?: DeciderProvider; skydiveDeciderModel: string; skydiveDeciderBaseUrl: string; skydiveDeciderKeyEnv?: string }, env: Record<string, string | undefined>): DeciderCfg | null {
-  const provider: DeciderProvider = settings.skydiveDeciderProvider && settings.skydiveDeciderProvider in DECIDER_DEFAULTS ? settings.skydiveDeciderProvider : "typesafe";
+  const provider: DeciderProvider = settings.skydiveDeciderProvider && settings.skydiveDeciderProvider in DECIDER_DEFAULTS ? settings.skydiveDeciderProvider : DEFAULT_DECIDER;
   const d = DECIDER_DEFAULTS[provider];
   const apiKey = env[settings.skydiveDeciderKeyEnv || d.keyEnv];
   // A Jev model name or URL left in the settings from before means nothing to Azure (and the reverse).
   const jevish = (s: string) => /typesafe|jev/i.test(s);
-  const baseUrl = provider === "typesafe" ? (settings.skydiveDeciderBaseUrl || d.baseUrl) : jevish(settings.skydiveDeciderBaseUrl) ? "" : settings.skydiveDeciderBaseUrl;
-  const model = provider === "typesafe" ? (settings.skydiveDeciderModel || d.model) : jevish(settings.skydiveDeciderModel) ? d.model : (settings.skydiveDeciderModel || d.model);
-  if (!apiKey || !baseUrl) return null;
-  return { provider, baseUrl, model, apiKey };
+  const baseUrl = provider === "typesafe" ? (settings.skydiveDeciderBaseUrl && !/azure\.com/i.test(settings.skydiveDeciderBaseUrl) ? settings.skydiveDeciderBaseUrl : d.baseUrl) : jevish(settings.skydiveDeciderBaseUrl) ? "" : settings.skydiveDeciderBaseUrl;
+  const model = provider === "typesafe" ? (settings.skydiveDeciderModel && !/decision|luna/i.test(settings.skydiveDeciderModel) ? settings.skydiveDeciderModel : d.model) : jevish(settings.skydiveDeciderModel) ? d.model : (settings.skydiveDeciderModel || d.model);
+  if (apiKey && baseUrl) return { provider, baseUrl, model, apiKey };
+  // Microsoft-Decision is the default (owner, 2026-12-31), but it lives in the person's own Foundry resource: until its
+  // address and key are set, Jev answers when TypeSafe's key is there.
+  if (provider !== "typesafe" && env[DECIDER_DEFAULTS.typesafe.keyEnv]) return { provider: "typesafe", baseUrl: DECIDER_DEFAULTS.typesafe.baseUrl, model: DECIDER_DEFAULTS.typesafe.model, apiKey: env[DECIDER_DEFAULTS.typesafe.keyEnv]! };
+  return null;
 }
 
 export const deciderSeesImages = (cfg: DeciderCfg | null | undefined) => Boolean(cfg && DECIDER_DEFAULTS[cfg.provider].images);

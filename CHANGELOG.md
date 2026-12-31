@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.20.0 (2026-12-31)
+
+### Added
+- The decision model — who takes a request, and is it done — comes from one of three, Settings → SkyLive:
+  **Microsoft-Decision-1.1** in your Foundry resource (the default), the Azure OpenAI Decisions API on gpt-6-luna, or
+  TypeSafe's Jev. Set the model or deployment, the API base and the environment variable holding the key; "In use now"
+  shows which one answers, whether it sees the screenshot, and which steps in when it fails.
+- At the done check Microsoft-Decision and gpt-6-luna see the screenshot as well as the text (Jev never did): on the
+  quick set it was sure every time (0.70–0.98) where Jev once said 0.14.
+- When the decision model fails or times out, Jev answers (its key set); until the Foundry resource is set, Jev is
+  used instead. "When it is not sure, ask": the model doing the task (as before), gpt-6-luna, or Jev then gpt-6-luna.
+- Compared on the 218 labelled router requests: Microsoft-Decision 192 (daily 30 of 36), median 0.40 s; Jev 194
+  (daily 28), 0.29 s; gpt-6-luna 178, 0.70 s. README: "The decision model".
+- Tests: `--alc-shadow-decider` asks more deciders beside the chosen one at every done check; the macOS runner labels
+  each check with the truth at that moment; `dataset/tools/done-checks.mjs` compares them.
+
 ## 0.2.19.1 (2026-12-31)
 
 ### Fixed

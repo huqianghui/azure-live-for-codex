@@ -59,6 +59,10 @@ export interface Settings {
    *  first and the planner model only when it is not clear (the planner model alone when no decider key is set);
    *  "model" the planner model only; "off" no check. */
   skydiveDoneCheck: "decider" | "model" | "off";
+  /** When the decision model is not sure whether a task is done (or does not answer): "model" leaves it to the planner
+   *  model with the screenshot (as before); "luna" asks gpt-6-luna (Azure OpenAI Decisions API) with the screenshot;
+   *  "jev-luna" asks Jev with the text first, then gpt-6-luna. */
+  skydiveDoneCheckFallback: "model" | "luna" | "jev-luna";
   /** Who takes a request in Skydive (src/main/skydive/router.ts): "auto" — rules, then the decision model, pick gpt-live
    *  (answer), gpt-realtime (one step), the planner loop or Codex; "planner" — every request to the planner loop. */
   skydiveRouter: "auto" | "planner";
@@ -174,6 +178,7 @@ export interface EnvironmentInfo {
   /** TYPESAFE_API_KEY is set (the decision model's key). */
   hasDeciderKey?: boolean;
   deciderKeyEnv?: string;
+  deciderInUse?: { provider: "typesafe" | "azure-decision" | "azure-openai"; model: string; images: boolean; fallback: "typesafe" | null } | null;
   codexProvider: string | null;
   problems: string[];
 }

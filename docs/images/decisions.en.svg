@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1586" width="1200" height="1586" role="img">
-<title>Decision map: the decision model picks who does it</title><desc>The app's rules take a few requests first; jev-latest picks one of five for the rest: gpt-live, gpt-realtime, terra, astra or Codex; later it judges once more whether the task is done.</desc>
+<title>Decision map: the decision model picks who does it</title><desc>The app's rules take a few requests first; Decision-1.1 picks one of five for the rest: gpt-live, gpt-realtime, terra, astra or Codex; later it judges once more whether the task is done.</desc>
 <style>.flow{stroke-dasharray:7 7;animation:flow 1.1s linear infinite}.slow{animation-duration:2.6s}.pulse{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes flow{to{stroke-dashoffset:-28}}@keyframes pulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}@media (prefers-reduced-motion:reduce){.flow,.pulse{animation:none}.dot{display:none}}</style>
 <defs>
 <linearGradient id="gaz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0078d4"/><stop offset="1" stop-color="#50e6ff"/></linearGradient>
@@ -41,13 +41,13 @@
 <g filter="url(#sh)"><rect x="40" y="258" width="1120" height="300" rx="16" fill="#ffffff"/></g>
 <path d="M40,274 a16,16 0 0 1 16,-16 h1088 a16,16 0 0 1 16,16 v28 h-1120 z" fill="url(#gts)"/>
 <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" transform="translate(54,268) scale(1.0)" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="88" y="287" font-size="16" font-weight="700" fill="#ffffff" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The decision model jev-latest: who takes this request?</text>
+<text x="88" y="287" font-size="16" font-weight="700" fill="#ffffff" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The decision model Decision-1.1: who takes this request?</text>
 <g filter="url(#sh)"><rect x="60" y="318" width="340" height="110" rx="14" fill="#ffffff"/></g>
 <rect x="60" y="318" width="340" height="6" rx="3" fill="#b0306a"/>
 <text x="74" y="350" font-size="15" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">What it sees</text>
 <text x="74" y="374" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the request + the app in front</text>
-<text x="74" y="394" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">text only, no screenshot</text>
-<text x="74" y="414" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">~0.3 s (0.50 s in the app)</text>
+<text x="74" y="394" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the words, no screenshot</text>
+<text x="74" y="414" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">~0.4 s (cold start 1.5–2.6 s)</text>
 <g filter="url(#sh)"><rect x="430" y="318" width="340" height="110" rx="14" fill="#ffffff"/></g>
 <rect x="430" y="318" width="340" height="6" rx="3" fill="#b0306a"/>
 <text x="444" y="350" font-size="15" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">How it is asked</text>
@@ -57,13 +57,13 @@
 <g filter="url(#sh)"><rect x="800" y="318" width="340" height="110" rx="14" fill="#ffffff"/></g>
 <rect x="800" y="318" width="340" height="6" rx="3" fill="#7a8594"/>
 <text x="814" y="350" font-size="15" font-weight="800" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Without it</text>
-<text x="814" y="374" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">no key, an error, 3 s timeout</text>
-<text x="814" y="394" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→ terra</text>
+<text x="814" y="374" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">an error or 3 s → Jev</text>
+<text x="814" y="394" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">neither → terra</text>
 <text x="814" y="414" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">or set to always terra</text>
 <g filter="url(#sh)"><polygon points="600,446.0 790.0,494 600,542.0 410.0,494" fill="#ffffff"/></g>
 <polygon points="600,446.0 790.0,494 600,542.0 410.0,494" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
 <text x="600" y="492" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Who takes it? One of five</text>
-<text x="600" y="510" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">jev-latest</text>
+<text x="600" y="510" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Decision-1.1</text>
 <path d="M144,580 H1056" stroke="#b0306a" stroke-width="2" fill="none"/>
 <path d="M600,542 V580" fill="none" stroke="#b0306a" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M600,542 V580" fill="none" stroke="#b0306a" stroke-width="2" marker-end="url(#mts)"/>
@@ -144,11 +144,11 @@
 <rect x="60" y="966" width="340" height="6" rx="3" fill="#b0306a"/>
 <text x="74" y="998" font-size="15" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">What it sees</text>
 <text x="74" y="1022" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the task, every line and result</text>
-<text x="74" y="1042" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the text on screen (no image)</text>
+<text x="74" y="1042" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the text on screen and the screenshot</text>
 <g filter="url(#sh)"><polygon points="600,976.0 750.0,1026 600,1076.0 450.0,1026" fill="#ffffff"/></g>
 <polygon points="600,976.0 750.0,1026 600,1076.0 450.0,1026" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
 <text x="600" y="1024" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">How sure: p</text>
-<text x="600" y="1042" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">jev-latest</text>
+<text x="600" y="1042" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Decision-1.1</text>
 <g filter="url(#sh)"><rect x="800" y="966" width="340" height="120" rx="14" fill="#ffffff"/></g>
 <rect x="800" y="966" width="340" height="6" rx="3" fill="#b0306a"/>
 <text x="814" y="998" font-size="15" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Then</text>
@@ -199,9 +199,9 @@
 <g filter="url(#sh)"><rect x="40" y="1440" width="1120" height="126" rx="14" fill="#ffffff"/></g>
 <text x="60" y="1470" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">What matters</text>
 <circle cx="66" cy="1495" r="4" fill="#b0306a"/>
-<text x="80" y="1500" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">"The app" is this app's own code, no model; the decision model reads text, the model doing it sees the screen.</text>
+<text x="80" y="1500" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">"The app" is this app's own code, no model; the decision model reads the text, and the screenshot too at the done check; Jev steps in when it fails.</text>
 <circle cx="66" cy="1521" r="4" fill="#b0306a"/>
-<text x="80" y="1526" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Router eval (model only, five ways): 89.9 % of 148, 94.1 % of 34 held out, median 0.29 s; rules alone 62.2 %.</text>
+<text x="80" y="1526" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Router eval (218, five ways): Decision-1.1 192 (daily 30 of 36), median 0.40 s; Jev 194 (daily 28), 0.29 s; gpt-6-luna 178, 0.70 s.</text>
 <circle cx="66" cy="1547" r="4" fill="#b0306a"/>
 <text x="80" y="1552" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">In the app: 52 routes, median 0.50 s; the 8 harder cases sent to astra all pass (photos: terra 160–190 s, astra 36 s).</text>
 </svg>

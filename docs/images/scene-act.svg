@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 2500" width="1200" height="2500" role="img">
-<title>场景 3：在应用里做事</title><desc>gpt-live 转文字，应用接过整句；即时指令直接做，其余由 terra（难的用 astra）边看边做，jev-latest 检查，gpt-live 告诉你。</desc>
+<title>场景 3：在应用里做事</title><desc>gpt-live 转文字，应用接过整句；即时指令直接做，其余由 terra（难的用 astra）边看边做，Decision-1.1 检查，gpt-live 告诉你。</desc>
 <style>.flow{stroke-dasharray:7 7;animation:flow 1.1s linear infinite}.slow{animation-duration:2.6s}.pulse{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes flow{to{stroke-dashoffset:-28}}@keyframes pulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}@media (prefers-reduced-motion:reduce){.flow,.pulse{animation:none}.dot{display:none}}</style>
 <defs>
 <linearGradient id="gaz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0078d4"/><stop offset="1" stop-color="#50e6ff"/></linearGradient>
@@ -42,7 +42,7 @@
 <text x="784.0" y="145" font-size="16" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→</text>
 <rect x="804" y="100" width="165" height="78" rx="12" fill="#fdebf3" stroke="#b0306a" stroke-opacity="0.5"/>
 <text x="816.0" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">⑤ 谁检查</text>
-<text x="816.0" y="143" font-size="14" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">jev → 做的模型</text>
+<text x="816.0" y="143" font-size="14" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Decision → 做的模型</text>
 <text x="816.0" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">做完了吗</text>
 <text x="975.0" y="145" font-size="16" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→</text>
 <rect x="995" y="100" width="165" height="78" rx="12" fill="#e8f3fc" stroke="#0078d4" stroke-opacity="0.5"/>
@@ -100,7 +100,7 @@
 <polygon points="760,453.0 900.0,508 760,563.0 620.0,508" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
 <text x="760" y="497" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">交给谁？</text>
 <text x="760" y="515" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">五选一</text>
-<text x="760" y="533" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">jev-latest</text>
+<text x="760" y="533" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Decision-1.1</text>
 <path d="M540,508 H620" fill="none" stroke="#b0306a" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M540,508 H620" fill="none" stroke="#b0306a" stroke-width="2" marker-end="url(#mts)"/>
 <rect x="566" y="482" width="28" height="20" rx="10" fill="#ffffff" stroke="#b0306a" stroke-opacity="0.35"/>
@@ -200,7 +200,7 @@
 <g filter="url(#sh)"><polygon points="640,1010.0 780.0,1060 640,1110.0 500.0,1060" fill="#ffffff"/></g>
 <polygon points="640,1010.0 780.0,1060 640,1110.0 500.0,1060" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
 <text x="640" y="1058" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">写了 done？做完了吗？</text>
-<text x="640" y="1076" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">jev → terra / astra</text>
+<text x="640" y="1076" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Decision → terra / astra</text>
 <path d="M1040,984 V1060 H780" fill="none" stroke="#6d3fd6" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
 <path class="flow" d="M1040,984 V1060 H780" fill="none" stroke="#6d3fd6" stroke-width="2" marker-end="url(#msk)"/>
 <path d="M500,1060 H160 V984" fill="none" stroke="#6d3fd6" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>
@@ -335,8 +335,8 @@
 <text x="330" y="2070" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">通话开着；打字跳过这一步</text>
 <text x="760" y="2070" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">打字照样能做</text>
 <rect x="56" y="2082" width="1088" height="26" rx="6" fill="#ffffff"/>
-<text x="66" y="2100" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">② 路由：jev-latest</text>
-<text x="330" y="2100" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">TYPESAFE_API_KEY；“谁来接一句话”选自动</text>
+<text x="66" y="2100" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">② 路由：Decision-1.1</text>
+<text x="330" y="2100" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Foundry 部署 Decision-1.1；“谁来接一句话”选自动</text>
 <text x="760" y="2100" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">重活字样交 Codex，其余进循环</text>
 <rect x="56" y="2112" width="1088" height="26" rx="6" fill="#f6f8fb"/>
 <text x="66" y="2130" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">② 即时指令</text>
@@ -355,8 +355,8 @@
 <text x="330" y="2220" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">第一次操作某个应用时允许“自动化”</text>
 <text x="760" y="2220" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">改为在界面上点</text>
 <rect x="56" y="2232" width="1088" height="26" rx="6" fill="#f6f8fb"/>
-<text x="66" y="2250" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">④ 检查：jev-latest</text>
-<text x="330" y="2250" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">TYPESAFE_API_KEY；设置里选“先用决策模型”</text>
+<text x="66" y="2250" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">④ 检查：Decision-1.1</text>
+<text x="330" y="2250" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Foundry 部署 Decision-1.1；设置里选“先用决策模型”</text>
 <text x="760" y="2250" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">只用正在做的模型检查</text>
 <rect x="56" y="2262" width="1088" height="26" rx="6" fill="#ffffff"/>
 <text x="66" y="2280" font-size="12.5" font-weight="700" fill="#6d3fd6" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">④ 检查：terra / astra</text>
@@ -371,7 +371,7 @@
 <circle cx="66" cy="2409" r="4" fill="#6d3fd6"/>
 <text x="80" y="2414" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">terra / astra 每轮拿到：目标窗口截图、带编号的元素（#3 button "New Note"）、屏幕文字、菜单命令、这个应用的备注；最多写 6 行就停下来看结果。</text>
 <circle cx="66" cy="2435" r="4" fill="#6d3fd6"/>
-<text x="80" y="2440" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">完成检查：jev-latest 只回答“做完的概率”，p ≥ 0.65 算做完；否则由正在做的模型看新截图判断，它确认做完就算数。设置里可换模型或关闭。</text>
+<text x="80" y="2440" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">完成检查：Decision-1.1 看文字和截图，只回答“做完的概率”，p ≥ 0.65 算做完；否则由正在做的模型看新截图判断，它确认做完就算数。设置里可换模型或关闭。</text>
 <circle cx="66" cy="2461" r="4" fill="#6d3fd6"/>
 <text x="80" y="2466" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">实测（0.2.13.0，freefall 的 100 题）：计分 96 题全过，通过题中位 17.4 秒；交给 Codex 4 题；难的几步交给 astra 后，挑出的 8 道全过。</text>
 </svg>
