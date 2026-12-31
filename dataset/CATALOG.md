@@ -4,7 +4,7 @@
 
 - 题目：**119** 道（freefall 100，own 19）
 - 计分：**106** 道（另 3 道受本机环境影响只看不计分，1 道从不运行，9 道是草稿：还缺测试环境和自动检查，不运行）
-- 计分题最近一次通过：freefall **96/96**，own **0/0**（另 10 道还没跑过）；通过的用时中位 17.8 秒，p90 52.3 秒
+- 计分题最近一次通过：freefall **96/96**，own **5/6**（另 4 道还没跑过）；通过的用时中位 18.1 秒，p90 52.9 秒
 - 黄金集合：**27** 道（`dataset/sets/golden.txt`）
 
 | 应用 | 题数 | 其中黄金 |
@@ -131,12 +131,12 @@
 | `daily-claudecode-001-diary` |  |  | 在 Claude Code 里帮我记一下今天的日记：上午开完了季度复盘，下午写了测试题 | claude-code, terminal, multi-step, wait, daily |  | 草稿：Claude Code 第一次进入一个目录会问"信任这个文件夹吗"：不改 ~/.claude.json 的办法还没验证 |  |  | 0 |
 | `daily-claudecode-002-checkin` |  |  | 在 Claude Code 里打个卡 | claude-code, terminal, wait, daily |  | 草稿：Claude Code 第一次进入一个目录会问"信任这个文件夹吗"：不改 ~/.claude.json 的办法还没验证 |  |  | 0 |
 | `daily-claudecode-003-count-checkins` |  |  | 问一下 Claude Code，这几天我打了几次卡 | claude-code, terminal, read-only, wait, daily |  | 草稿：Claude Code 第一次进入一个目录会问"信任这个文件夹吗"：不改 ~/.claude.json 的办法还没验证 |  |  | 0 |
-| `daily-obsidian-001-read-diary` |  |  | 打开 Obsidian，看看我昨天的日记写了什么 | obsidian, navigation, read-only, daily |  | 未跑 |  |  | 0 |
-| `daily-obsidian-002-open-article` |  |  | 在笔记里搜一下讲绿萝的那篇文章，打开它 | obsidian, navigation, daily |  | 未跑 |  |  | 0 |
-| `daily-obsidian-003-answer-from-note` |  |  | 我笔记里写过绿萝多久浇一次水吗 | obsidian, read-only, daily |  | 未跑 |  |  | 0 |
-| `daily-obsidian-004-append-diary` |  |  | 在今天的日记最后加一句：晚上去游泳了 | obsidian, multi-step, daily |  | 未跑 |  |  | 0 |
-| `daily-obsidian-005-correction` |  |  | 打开 Obsidian，看看我前天的日记写了什么 | obsidian, navigation, read-only, duplex, queue, daily |  | 未跑 |  |  | 0 |
-| `daily-obsidian-006-new-diary` |  |  | 新建一篇明天的日记，写上：上午九点看牙医 | obsidian, multi-step, daily |  | 未跑 |  |  | 0 |
+| `daily-obsidian-001-read-diary` |  |  | 打开 Obsidian，看看我昨天的日记写了什么 | obsidian, navigation, read-only, daily |  | ❌ 2026-12-31 | 77.8 | answer | 4 |
+| `daily-obsidian-002-open-article` |  |  | 在笔记里搜一下讲绿萝的那篇文章，打开它 | obsidian, navigation, daily |  | ✅ 2026-12-31 | 78.2 | answer | 2 |
+| `daily-obsidian-003-answer-from-note` |  |  | 我笔记里写过绿萝多久浇一次水吗 | obsidian, read-only, daily |  | ✅ 2026-12-31 | 19.0 | answer | 2 |
+| `daily-obsidian-004-append-diary` |  |  | 在今天的日记最后加一句：晚上去游泳了 | obsidian, multi-step, daily |  | ✅ 2026-12-31 | 23.2 | answer | 2 |
+| `daily-obsidian-005-correction` |  |  | 打开 Obsidian，看看我前天的日记写了什么 | obsidian, navigation, read-only, duplex, queue, daily |  | ✅ 2026-12-31 | 63.4 | answer | 2 |
+| `daily-obsidian-006-new-diary` |  |  | 新建一篇明天的日记，写上：上午九点看牙医 | obsidian, multi-step, daily |  | ✅ 2026-12-31 | 46.9 | answer | 2 |
 | `daily-onedrive-001-find-file` |  |  | 在 OneDrive 里找一下上个月的季度销售报告，打开它 | onedrive, finder, navigation, daily |  | 未跑 |  |  | 0 |
 | `daily-onedrive-002-answer-from-file` |  |  | OneDrive 里上个月那份销售报告，销售额是多少 | onedrive, finder, read-only, daily |  | 未跑 |  |  | 0 |
 | `daily-onedrive-003-copy-materials` |  |  | 把 OneDrive 里汇报材料那几份文件复制到桌面上的汇报文件夹 | onedrive, finder, multi-step, daily |  | 未跑 |  |  | 0 |

@@ -568,6 +568,13 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0, tex
   if toolbar != nil { usleep(400_000) }  // the toolbar slides in; its elements are listed after
   let groups = isElectron(app)
   var r = collect(w, groups: groups)
+  // Asked once per process, an Electron app that had only just started never built its tree: every turn of
+  // daily-obsidian-001 listed 0 elements, the later cases (Obsidian already up) 39 (2026-12-31). Empty: ask again.
+  if groups && r.items.isEmpty {
+    AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+    usleep(800_000)
+    r = collect(w, groups: groups)
+  }
   // Web engines build their accessibility tree on the first request (Safari, WKWebView): read once more.
   if r.emptyWeb || r.items.isEmpty { usleep(500_000); r = collect(w, groups: groups) }
   // A very long list (Outlook: 1290) slows the model down: keep what is on screen first, at most MAX_ITEMS.

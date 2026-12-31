@@ -913,10 +913,19 @@ let sentMasks: MaskRect[] = [];
 let maskTimer: NodeJS.Timeout | null = null;
 const maskNames = [...PASSWORD_PROCESS_NAMES, ...(process.env.ALC_E2E_MASK_NAMES ?? "").split(",").filter(Boolean)];
 
+/** The app the planner is working in, blacked out of the shared picture until the app's result: GPT-Live read the
+ *  small picture of the diary the planner had just opened and told one that does not exist, twice, although told to
+ *  wait (daily-obsidian-001, 2026-12-31). What it cannot see it cannot misread. */
+function workedInApp(): string | null {
+  return plannerRunning && axList?.app && axList.app !== app.getName() ? axList.app : null;
+}
+
 async function updateMasks(): Promise<void> {
   let rects: MaskRect[] = [];
-  if (bridge.shareState.kind === "screen" && state.settings.maskPasswordApps && executor.available) {
-    const r = await executor.send({ op: "maskrects", bundles: PASSWORD_APP_BUNDLES, names: maskNames }, 3000).catch(() => null);
+  const hide = workedInApp();
+  if (bridge.shareState.kind === "screen" && (state.settings.maskPasswordApps || hide) && executor.available) {
+    const names = [...(state.settings.maskPasswordApps ? maskNames : []), ...(hide ? [hide] : [])];
+    const r = await executor.send({ op: "maskrects", bundles: state.settings.maskPasswordApps ? PASSWORD_APP_BUNDLES : [], names }, 3000).catch(() => null);
     if (r?.ok && Array.isArray(r.rects)) rects = maskFractions(r.rects, sharedDisplay().bounds);
   }
   if (sameMasks(rects, sentMasks)) return;
@@ -1170,6 +1179,7 @@ async function plannerAct(text: string, model?: string): Promise<boolean | strin
   // small picture wrongly and told the user a diary that does not exist, then corrected itself when the result came
   // (daily-obsidian-001, 2026-12-31). Until the app's result, it says at most that it is on it.
   bridge.instruct(PLANNER_HOLD_RULE);
+  void updateMasks(); // and the app it works in is hidden from the shared picture now, not in up to a second
   try {
     // An overall cap on top of the planner's own limits: nothing may keep a request (and those after it) waiting.
     let capTimer: NodeJS.Timeout | null = null;
@@ -1197,6 +1207,7 @@ async function plannerAct(text: string, model?: string): Promise<boolean | strin
     return handToCodex(text);
   } finally {
     plannerRunning = false;
+    void updateMasks(); // the app it worked in is shown again at once
     // The next queued request, unless Skydive was stopped meanwhile.
     if (plannerQueue.length && skydive.state.active && !plannerStop) {
       const next = plannerQueue.shift()!;
