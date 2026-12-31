@@ -8,7 +8,7 @@ import path from "node:path";
 
 const DONE = 0.65, NOT = 0.35;
 const verdict = (p) => (p == null ? null : p >= DONE ? true : p <= NOT ? false : null);
-const parse = (l) => { const m = / (planner\.check\.[a-z.]+) (\{.*\})$/.exec(l); try { return m ? { ev: m[1], ...JSON.parse(m[2]) } : null; } catch { return null; } };
+const parse = (l) => { const m = /(?:^| )(planner\.check\.[a-z.]+) (\{.*\})$/.exec(l); try { return m ? { ev: m[1], ...JSON.parse(m[2]) } : null; } catch { return null; } };
 
 const checks = [];
 for (const dir of process.argv.slice(2)) {
