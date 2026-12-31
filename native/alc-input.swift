@@ -311,13 +311,17 @@ func collect(_ win: AXUIElement, budget: Double = 2.5, groups: Bool = false) -> 
     if role == "AXWebArea" { sawWeb = true }
     let group = groups && role == "AXGroup" && actions(e).contains("AXPress")
     let row = groups && role == "AXGroup" && !group ? listRowLabel(e) : ""
-    if (ROLES.contains(role) && actionable(e, role)) || group || !row.isEmpty {
-      var n = !row.isEmpty ? row : group ? groupLabel(e) : label(e, role)
+    // An editable web area — Mail's message body, a rich editor in a native window — was in no list: the body could
+    // not be pressed, and the planner tabbed about (24 of 77 typings in Mail failed). Writing Tools are offered on
+    // editable text only, so that action marks it; listed as a text area, pressed like one (the caret goes in).
+    let body = role == "AXWebArea" && actions(e).contains("AXShowWritingTools")
+    if (ROLES.contains(role) && actionable(e, role)) || group || !row.isEmpty || body {
+      var n = body ? (str(e, "AXDescription").isEmpty ? "body" : str(e, "AXDescription")) : !row.isEmpty ? row : group ? groupLabel(e) : label(e, role)
       let f = frame(e)
       if !n.isEmpty && f.width > 0 && f.height > 0 {
         seen[n, default: 0] += 1
         if seen[n]! > 1 { n += " #\(seen[n]!)" }
-        out.append((n, row.isEmpty ? role : "AXRow", e))
+        out.append((n, body ? "AXTextArea" : row.isEmpty ? role : "AXRow", e))
         if web { webItems += 1 }
       }
     }
@@ -447,9 +451,19 @@ func dialogOpenedSinceList() -> Bool {
 }
 
 var electronAsked = Set<pid_t>()
+/// Chromium inside: Electron apps (Obsidian, VS Code, Teams, Claude) and Chromium browsers (Chrome, Edge, Brave) —
+/// each ships a "<Name> Framework.framework" (Electron Framework, Google Chrome Framework, Microsoft Edge Framework).
+/// They build their accessibility tree only when asked, report web boxes, and drop text-carrying key events: Chrome
+/// gave "no focused element" in a page's input while Electron apps were already handled (2026-12-31).
+var chromiumCache: [String: Bool] = [:]
 func isElectron(_ app: NSRunningApplication) -> Bool {
   guard let url = app.bundleURL else { return false }
-  return FileManager.default.fileExists(atPath: url.appendingPathComponent("Contents/Frameworks/Electron Framework.framework").path)
+  if let c = chromiumCache[url.path] { return c }
+  let fw = url.appendingPathComponent("Contents/Frameworks")
+  let names = (try? FileManager.default.contentsOfDirectory(atPath: fw.path)) ?? []
+  let yes = names.contains { $0.hasSuffix(" Framework.framework") }
+  chromiumCache[url.path] = yes
+  return yes
 }
 
 /// The front window's file, from AXDocument (a file URL in most apps), as a plain path.
@@ -555,10 +569,17 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0, tex
   let root = AXUIElementCreateApplication(app.processIdentifier)
   // Electron apps (VS Code, Slack, Teams' desktop app) build their accessibility tree only when a client asks for
   // it: VS Code listed 0 elements, so every editor request went to Codex (2026-12-26, freefall's suite).
-  if isElectron(app), !electronAsked.contains(app.processIdentifier) {
+  // WebKit views in native apps do the same: Mail's message body was in no list until a client asked (26 elements
+  // before, 27 with "message body" after, 2026-12-31). Every app is asked once; only Chromium ones are waited for.
+  if !electronAsked.contains(app.processIdentifier) {
     electronAsked.insert(app.processIdentifier)
     AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue)
-    usleep(600_000)
+    if isElectron(app) {
+      AXUIElementSetAttributeValue(root, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+      usleep(600_000)
+    } else {
+      usleep(300_000)  // Mail's body came on the second read only: the tree is built just after the ask
+    }
   }
   let win = (attr(root, "AXFocusedWindow").map { $0 as! AXUIElement }) ?? ((attr(root, "AXWindows") as? [AXUIElement])?.first)
   guard let w = win else { return ["ok": true, "app": app.localizedName ?? "", "pid": app.processIdentifier, "window": "", "focusedEditable": false, "elements": [], "ms": 0] }
@@ -576,7 +597,9 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0, tex
     r = collect(w, groups: groups)
   }
   // Web engines build their accessibility tree on the first request (Safari, WKWebView): read once more.
-  if r.emptyWeb || r.items.isEmpty { usleep(500_000); r = collect(w, groups: groups) }
+  if r.items.isEmpty { usleep(500_000); r = collect(w, groups: groups) }
+  // A web area with nothing listed in it yet (Mail's body just after the app started): read again, up to 1.2 s more.
+  for _ in 0..<3 where r.emptyWeb { usleep(400_000); r = collect(w, groups: groups) }
   // A very long list (Outlook: 1290) slows the model down: keep what is on screen first, at most MAX_ITEMS.
   if r.items.count > MAX_ITEMS {
     let on = r.items.filter { onScreen(frame($0.2)) || EDITABLE.contains($0.1) }
@@ -775,38 +798,31 @@ func keyFor(_ ch: Character) -> (CGKeyCode, Bool)? {
 /// Sogou Pinyin selected — the layout switch is still made). So: real keys for what the ASCII layout has, and the rest
 /// (Chinese) pasted — the person's clipboard saved first, every item and type, and put back. The app is in front
 /// (every caller made sure), so the keys go through the system's event stream, as a person's do.
-func typeElectron(_ text: String) {
-  useKeyboardLayout()
+/// Paste a text into the app in front (it must be in front: every caller made sure), the person's clipboard saved —
+/// every item, every type — and put back. No key presses for the text: an input method (Sogou Pinyin) cannot catch
+/// it, an Electron or web editor cannot drop it, and any language goes in.
+func pasteText(_ text: String) {
+  guard !text.isEmpty else { return }
+  let saved: [[NSPasteboard.PasteboardType: Data]] = DispatchQueue.main.sync {
+    let pb = NSPasteboard.general
+    let items = (pb.pasteboardItems ?? []).map { it in Dictionary(uniqueKeysWithValues: it.types.compactMap { t in it.data(forType: t).map { (t, $0) } }) }
+    pb.clearContents(); pb.setString(text, forType: .string)
+    return items
+  }
   let src = CGEventSource(stateID: .hidSystemState)
-  func key(_ code: CGKeyCode, _ f: CGEventFlags) {
-    let d = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: true); d?.flags = f; mark(d); d?.post(tap: .cghidEventTap)
-    let u = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: false); u?.flags = f; mark(u); u?.post(tap: .cghidEventTap)
-    usleep(14_000)
+  let d = CGEvent(keyboardEventSource: src, virtualKey: 9, keyDown: true); d?.flags = .maskCommand; mark(d); d?.post(tap: .cghidEventTap)
+  let u = CGEvent(keyboardEventSource: src, virtualKey: 9, keyDown: false); u?.flags = .maskCommand; mark(u); u?.post(tap: .cghidEventTap)
+  usleep(250_000)  // the app reads the clipboard before it is put back
+  DispatchQueue.main.sync {
+    let pb = NSPasteboard.general
+    pb.clearContents()
+    let items = saved.map { d -> NSPasteboardItem in let it = NSPasteboardItem(); for (t, v) in d { it.setData(v, forType: t) }; return it }
+    if !items.isEmpty { pb.writeObjects(items) }
   }
-  var pending = ""
-  func paste() {
-    guard !pending.isEmpty else { return }
-    let chunk = pending; pending = ""
-    let saved: [[NSPasteboard.PasteboardType: Data]] = DispatchQueue.main.sync {
-      let pb = NSPasteboard.general
-      let items = (pb.pasteboardItems ?? []).map { it in Dictionary(uniqueKeysWithValues: it.types.compactMap { t in it.data(forType: t).map { (t, $0) } }) }
-      pb.clearContents(); pb.setString(chunk, forType: .string)
-      return items
-    }
-    key(9, .maskCommand)  // ⌘V
-    usleep(250_000)       // the app reads the clipboard before it is put back
-    DispatchQueue.main.sync {
-      let pb = NSPasteboard.general
-      pb.clearContents()
-      let items = saved.map { d -> NSPasteboardItem in let it = NSPasteboardItem(); for (t, v) in d { it.setData(v, forType: t) }; return it }
-      if !items.isEmpty { pb.writeObjects(items) }
-    }
-  }
-  for ch in text {
-    if let (code, shift) = keyFor(ch) { paste(); key(code, shift ? .maskShift : []) } else { pending.append(ch) }
-  }
-  paste()
 }
+
+/// Electron apps drop key events that carry text with key code 0; kept for typeToApp's callers.
+func typeElectron(_ text: String) { pasteText(text) }
 
 /// Text as key presses, to the target app's process only.
 func typeToApp(_ text: String) {
@@ -837,63 +853,66 @@ func typeKeys(_ text: String) {
 /// replace: the field's whole content becomes `text` (otherwise it is inserted at the caret / appended).
 /// Web editors (Teams' message box) ignore a value set through accessibility — the page never sees an input event,
 /// so nothing could be sent (2026-12-24). When the field does not show the text afterwards, real key presses type it.
+/// The window's visible text in one string (for checking what typing did where a box reports no value).
+func windowText(_ root: AXUIElement) -> String {
+  guard let w = (attr(root, "AXFocusedWindow").map { $0 as! AXUIElement }) ?? ((attr(root, "AXWindows") as? [AXUIElement])?.first) else { return "" }
+  return screenTexts(w, max: 400).compactMap { $0["text"] as? String }.joined(separator: "\n")
+}
+
+/// Set when the last typing could not be seen anywhere (reported, not failed).
+var lastTypeUnconfirmed = false
+
+/// How a text gets into the app (2026-12-31). One order for every app instead of a branch per app: of 58 typings in
+/// VS Code 36 "failed", of 77 in Mail 24, nearly all "the box does not show the text" — a web or Electron editor
+/// reports no value, so text that had arrived counted as missing and the planner went round.
+///  1. A native text box (not in a web view, not Office, not an Electron app): the accessibility write, read back.
+///  2. Everything else, and a native box that refused: pasted (pasteText) — no key presses for text.
+///  3. Checked by what shows: the box's value, else the window's text, else anything that changed. Seen nowhere:
+///     typed but unconfirmed (lastTypeUnconfirmed), not failed.
 func insertText(_ text: String, replace replaceAsked: Bool = false) -> Bool {
+  lastTypeUnconfirmed = false
   let root = AXUIElementCreateApplication(cachePid)
-  guard var el = (attr(root, "AXFocusedUIElement").map { $0 as! AXUIElement }) ?? lastEditable else {
-    // An Electron app that reports no focus at all (Obsidian: the quick switcher's box is not in its accessibility
-    // tree, and "type" failed with the box open — daily-obsidian-001, 2026-12-31): a person just types. Real keys,
-    // to this app only, once it is in front.
-    if text != "\n", let a = runningApp(cachePid), isElectron(a), ensureFront() { typeToApp(text); usleep(200_000); return true }
-    lastError = "no focused element"; return false
+  let focused = attr(root, "AXFocusedUIElement").map { $0 as! AXUIElement }
+  // Return: as before — a multi-line area takes the newline as text; otherwise the caller presses the key.
+  if text == "\n" {
+    guard let el = focused ?? lastEditable else { lastError = "no focused element"; return false }
+    return setText(el, text, replace: false)
   }
-  // A combo box holds one value (Excel's name box, a font or size box): a person who clicks it gets the old value
-  // selected and types over it. Appending turned the name box's "A1" into "A1C3" (2026-12-26).
+  let el = focused ?? lastEditable
+  if let e = el, isSecure(e) { lastError = "secure field"; return false }
+  // A combo box holds one value (Excel's name box): typed over, never appended ("A1" became "A1C3", 2026-12-26).
   // Excel reports its window as focused while the caret is in the name box: the box pressed last counts.
-  let box = EDITABLE.contains(str(el, "AXRole")) ? el : (lastEditable ?? el)
-  let replace = replaceAsked || (str(box, "AXRole") == "AXComboBox" && text != "\n")
-  if isSecure(el) { lastError = "secure field"; return false }
-  // The focus is on something that is not a text box — Excel's grid after the name box's Return (2026-12-26: the
-  // write went nowhere and A1 stayed empty). A person just types: real keys, to this app only, in front.
-  let focusRole = str(el, "AXRole")
-  if text != "\n" && !EDITABLE.contains(focusRole) && focusRole != "AXSearchField" && !inWeb(el) && attr(root, "AXFocusedUIElement") != nil {
-    guard ensureFront() else { lastError = "the app did not come to the front"; return false }
-    if replace { keyToApp(0, .maskCommand); usleep(60_000); keyToApp(51); usleep(60_000) }
-    typeToApp(text)
-    usleep(200_000)
-    return true
+  let box: AXUIElement? = el.flatMap { EDITABLE.contains(str($0, "AXRole")) ? $0 : nil } ?? lastEditable ?? el
+  let replace = replaceAsked || (box.map { str($0, "AXRole") == "AXComboBox" } ?? false)
+  let electron = runningApp(cachePid).map(isElectron) ?? false
+  if let b = box, EDITABLE.contains(str(b, "AXRole")), !inWeb(b), !officeApp(), !electron {
+    let before = str(b, "AXValue")
+    if setText(b, text, replace: replace) {
+      for _ in 0..<5 { usleep(60_000); let v = str(b, "AXValue"); if v.contains(text) || v != before { return true } }
+    }
+    // The write was refused, or accepted and nothing shows (Word's page, Excel's formula bar): pasted, once.
+    if str(b, "AXValue") != before { return true }
   }
-  if inWeb(el) && text != "\n" {
-    let box = lastEditable ?? el
-    guard ensureFront() else { lastError = "the app did not come to the front"; return false }
-    _ = AXUIElementSetAttributeValue(box, "AXFocused" as CFString, kCFBooleanTrue)
-    usleep(120_000)
-    if let f = attr(root, "AXFocusedUIElement") { el = f as! AXUIElement }
-    if replace { keyToApp(0, .maskCommand); usleep(60_000); keyToApp(51); usleep(60_000) }  // ⌘A, Delete
-    typeToApp(text)
-    for _ in 0..<8 { usleep(100_000); if str(el, "AXValue").contains(text) { return true } }
-    lastError = "the box does not show the text"
-    return false
-  }
-  // Microsoft Office's own text boxes (Excel's Go To reference, name box) accept an accessibility write and then
-  // ignore it: Go To said "Reference isn't valid" with an empty box (2026-12-26). A person types: real keys.
-  if officeApp() && text != "\n" {
-    guard ensureFront() else { lastError = "the app did not come to the front"; return false }
-    if replace { keyToApp(0, .maskCommand); usleep(60_000); keyToApp(51); usleep(60_000) }
-    typeToApp(text)
-    usleep(200_000)
-    return true
-  }
-  // A web editor gets ONE way of typing — real key presses. Setting the value first and typing again when the
-  // read-back lagged sent "hello worldhello world" in Teams (2026-12-24).
-  if setText(el, text, replace: replace) { return true }
-  // Native editors that refuse an accessibility write (Word's page, Excel's formula bar — 2026-12-24): real keys,
-  // to this app only, after making sure it is in front. Only when the write FAILED: a write that succeeded but
-  // showed late must not be typed a second time (Teams sent "hello worldhello world").
-  if text == "\n" { return false }
+  guard el != nil || electron else { lastError = "no focused element"; return false }
   guard ensureFront() else { lastError = "the app did not come to the front"; return false }
-  if replace { keyToApp(0, .maskCommand); usleep(60_000); keyToApp(51); usleep(60_000) }
-  typeToApp(text)
-  usleep(250_000)
+  // A web box pressed last gets the focus back first (the page may have moved it).
+  if let b = box, inWeb(b) { _ = AXUIElementSetAttributeValue(b, "AXFocused" as CFString, kCFBooleanTrue); usleep(120_000) }
+  let target = attr(root, "AXFocusedUIElement").map { $0 as! AXUIElement } ?? box
+  let beforeValue = target.map { str($0, "AXValue") } ?? ""
+  let probe = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24))
+  let beforeText = windowText(root)
+  if replace { _ = pressKey("a", ["cmd"]); usleep(60_000); _ = pressKey("delete", []); usleep(60_000) }
+  pasteText(text)
+  for i in 0..<10 {
+    usleep(100_000)
+    let v = target.map { str($0, "AXValue") } ?? ""
+    if v.contains(text) || v != beforeValue { return true }
+    if i % 3 == 2 {
+      let now = windowText(root)
+      if (!probe.isEmpty && now.contains(probe) && !beforeText.contains(probe)) || now != beforeText { return true }
+    }
+  }
+  lastTypeUnconfirmed = true
   return true
 }
 
@@ -1322,6 +1341,7 @@ func axAct(_ steps: [[String: Any]], activate: Bool, pid: pid_t, verify: Bool = 
   // Slow UIs: Finder once needed > 0.9 s to navigate, Teams ~2–3 s to switch to Calls (2026-12-24). Up to ~3.5 s.
   for _ in 0..<5 where !changed { usleep(600_000); changed = fingerprint(cachePid) != before }
   return ["ok": true, "done": done, "changed": changed, "openedBy": openedBy, "actMs": actMs, "verifyMs": Int((Date().timeIntervalSince1970 - started) * 1000) - actMs]
+    .merging(lastTypeUnconfirmed ? ["typed": "unconfirmed"] : [:]) { a, _ in a }
 }
 
 // ---- I1: open an app by its name (file name, localized name, or bundle id) ------------------------

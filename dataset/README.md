@@ -50,6 +50,25 @@ dataset/
 路由题由 `scripts/router-eval/eval.mts` 跑（它读 `dataset/router/`）。
 题开始前要铺好的环境（预置测试数据 `seed.json`、本地测试网站 `site/`、题里用到的小脚本 `helpers/`）在 `env/freefall/`；题里的检查词（`open_app`、`mail_unsent` 等）翻译成命令的代码是 `scripts/macos-suite/vocab.py`。
 
+## 三（前）、基本操作：键盘和鼠标
+
+最基本的一类，先于所有整机题：打字（中文、英文、中英混合、带符号）打进你真正在用的应用的输入框，读回来核对。
+不用模型、不开通话，直接用操作助手（`alc-input`）测，每个应用几秒，整组约 3 分钟：
+
+    node scripts/e2e-typing.mjs [textedit vscode chrome mail obsidian]
+
+| 应用 | 输入框 | 怎么核对 |
+|---|---|---|
+| TextEdit | 苹果原生文本区（对照） | AppleScript 读文档 |
+| VS Code | Electron 代码编辑器 | 保存后读文件 |
+| Chrome | 网页输入框 | 页面把内容写进标题 |
+| 邮件 | 新邮件正文（网页内核） | 窗口里显示的文字 |
+| Obsidian | 快速切换、搜索框（测试库） | 输入框的值 |
+
+输入法保持原样（搜狗拼音），只关自己打开的窗口，不保存；Obsidian 开着你的库时跳过。
+2026-12-31 第一次跑：改之前 VS Code 把中文打成两遍还报失败、Chrome 找不到焦点、邮件正文点不到；改之后 12 次 11 次
+打对（剩下的是邮件刚启动时的第一次）。改了打字、点击、读名单的代码，先跑这一组。
+
 ## 三、回归用哪套题
 
 | 套 | 题数 | 用时 | 什么时候跑 |

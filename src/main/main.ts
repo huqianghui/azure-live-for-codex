@@ -1284,10 +1284,24 @@ function lunaDecider(): DeciderCfg | null {
 
 const unsure = (p: number | null) => p === null || (p > NOT_P && p < DONE_P);
 
+/** The screenshot for a decision model, at most DECIDER_SHOT_W wide: Microsoft-Decision took a median 1.08 s (up to
+ *  2.4 s) on a 1280-wide window, 0.65 s (at most 0.73 s) at 960, the same answers (0.95 / 0.23 against 0.95 / 0.17) —
+ *  2026-12-31. The planner model keeps the full one. */
+const DECIDER_SHOT_W = 960;
+function deciderShot(jpeg: string | null): string | null {
+  if (!jpeg) return null;
+  try {
+    const img = nativeImage.createFromBuffer(Buffer.from(jpeg, "base64"));
+    const { width } = img.getSize();
+    return width > DECIDER_SHOT_W ? img.resize({ width: DECIDER_SHOT_W, quality: "good" }).toJPEG(80).toString("base64") : jpeg;
+  } catch { return jpeg; }
+}
+
 function doneDecide(cfg: DeciderCfg): (c: CheckInput) => Promise<number | null> {
   const shadows = shadowDeciders();
   const fb = fallbackDecider();
-  return async (c) => {
+  return async (full) => {
+    const c = { ...full, image: deciderShot(full.image) };
     const [first, ...others] = await Promise.all([decisionAsk(cfg, c), ...shadows.map((x) => decisionAsk(x, c))]);
     let a = first;
     if (a.p === null && fb) { a = await decisionAsk(fb, c); log("planner.check.fallback", { from: cfg.provider, error: first.error, p: a.p, ms: a.ms }); }
