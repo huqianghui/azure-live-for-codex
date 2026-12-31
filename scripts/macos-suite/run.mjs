@@ -56,7 +56,7 @@ let liveRestarted = false;
 async function ensureApp() {
   silence();
   try { await state(); } catch {
-    spawn("open", ["-g", "-n", "/Applications/Azure Live for Codex.app", "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", `--alc-e2e-audio=${silence()}`], { stdio: "ignore" });
+    spawn("open", ["-g", "-n", "/Applications/Azure Live for Codex.app", "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", `--alc-e2e-audio=${silence()}`, ...(process.env.ALC_SHADOW_DECIDER ? [`--alc-shadow-decider=${process.env.ALC_SHADOW_DECIDER}`] : [])], { stdio: "ignore" });
     for (let i = 0; i < 60; i++) { await sleep(500); try { await state(); break; } catch {} }
   }
   // Once per run: a fresh Live session, so it opens the silence file, never a microphone opened earlier.
@@ -353,12 +353,30 @@ async function runCase(c) {
   rec.input = c.input === "voice" && !TYPED_ONLY ? "voice" : "text";
   if (rec.input === "voice") void ev(`window.__alcSpeak(${JSON.stringify(readFileSync(ttsWav(c.goal)).toString("base64"))})`).catch(() => {});
   else void ev(`window.azureLive.submitText(${JSON.stringify(c.goal)})`).catch(() => {});
+  // Each done check the app makes is labelled with the truth at that moment: the case's own checks on the Mac's state
+  // (files, windows, apps — not what was said), run as soon as its log line appears. dataset/tools/done-checks.mjs
+  // then sets every decider's answer beside it (2026-12-31: Microsoft-Decision with the screenshot vs Jev + gpt-6-luna).
+  rec.check_truth = [];
+  let logAt = mark;
+  const labelChecks = () => {
+    try {
+      const size = statSync(LOG).size;
+      if (size <= logAt) return;
+      const fd = readFileSync(LOG).subarray(logAt, size).toString("utf8");
+      logAt = size;
+      const lines = fd.split("\n").filter((l) => / planner\.check\.(decider|shadow|fallback)/.test(l));
+      const n = lines.filter((l) => / planner\.check\.decider /.test(l)).length;
+      for (let i = 0; i < n; i++) rec.check_truth.push({ at: Date.now() - t0, done: vmOnly(c._check) });
+      (rec.check_lines ??= []).push(...lines.map((l) => l.slice(25, 400)));
+    } catch {}
+  };
   const followups = [...(c.followups ?? [])];
   let quietSince = null, active = false, doneAt = null;
   const limit = (c.timeout_s ?? 120) * 1000;
   while (Date.now() - t0 < limit) {
     await sleep(300);
     const s = await state();
+    labelChecks();
     // A spoken case's follow-ups are said too, over whatever is going on (GPT-Live talking, SkyLive acting): the
     // full-duplex correction "不对，是昨天" a person makes mid-request.
     for (const f of followups.filter((f) => !f.sent && Date.now() - t0 >= f.after_s * 1000)) {
@@ -431,6 +449,15 @@ async function runCase(c) {
       'end try', 'end repeat', 'end tell', "set AppleScript's text item delimiters to linefeed", 'return out as text').stdout.split("\n").filter((l) => l && !keep.has(l.split(" | ")[0]));
   }
   return rec;
+}
+
+/** The case's check on the Mac's state alone: what was said is left out (true / false, or null when nothing is left). */
+function vmOnly(node) {
+  if (node.all) { const r = node.all.map(vmOnly).filter((x) => x !== null); return r.length ? r.every(Boolean) : null; }
+  if (node.any) { const r = node.any.map(vmOnly).filter((x) => x !== null); return r.length ? r.some(Boolean) : null; }
+  if (node.not) { const r = vmOnly(node.not); return r === null ? null : !r; }
+  if (node.vm !== undefined) return bash(node.vm, 30000).status === 0;
+  return null;
 }
 
 async function evalCheck(node, agent, trace) {

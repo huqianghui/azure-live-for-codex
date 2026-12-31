@@ -134,7 +134,7 @@ class Svg:
 
 def routing():
     g = Svg(1200, 1190, "一句话进来之后走哪条路",
-            "五条路线：Live 直接回答约 1 秒；即时指令约 0.3 秒，不用模型；gpt-realtime-2.1 一次做完约 1–2 秒；SkyLive 边看边做中位 14 秒，做完先检查；交给 Codex 1–3 分钟。路由器（规则 + jev-latest）选路线。")
+            "五条路线：Live 直接回答约 1 秒；即时指令约 0.3 秒，不用模型；gpt-realtime-2.1 一次做完约 1–2 秒；SkyLive 边看边做中位 14 秒，做完先检查；交给 Codex 1–3 分钟。路由器（规则 + Decision-1.1）选路线。")
     g.text(40, 50, "你说一句话，应用走哪条路", 24, INK, 800)
     g.text(40, 76, "每条路线下面的小光点按真实速度在跑：越快的路线跑得越快；右上角写着这条路用的模型", 14, SOFT)
 
@@ -143,7 +143,7 @@ def routing():
     g.wire(f"M{x - 14},117 H{x + 4}", MUTED, "mgr")
     x = g.chip(x + 10, 100, "gpt-live-1.2 实时转写，边听边看", AZ, AZS) + 16
     g.wire(f"M{x - 14},117 H{x + 4}", MUTED, "mgr")
-    g.chip(x + 10, 100, "路由器（规则 + jev-latest）选下面一条", TS, TSS)
+    g.chip(x + 10, 100, "路由器（规则 + Decision-1.1）选下面一条", TS, TSS)
 
     lanes = [
         ("A", "Live 直接回答", "不经过应用的模型", AZ, AZS, "gaz", "chat", "gpt-live-1.2",
@@ -154,10 +154,10 @@ def routing():
          "“打开日历”“下一页”",
          ["应用认出整句", "直接执行", "Live 一句话确认"], "约 0.3 秒", 0.5,
          "打开应用、翻页、滚动、缩放、撤销等；在 SkyLive 里、开了快速操作时"),
-        ("C", "SkyLive 边看边做", "在当前应用里一步一步做", SK, SKS, "gsk", "cursor", "gpt-6.1-terra · jev-latest",
+        ("C", "SkyLive 边看边做", "在当前应用里一步一步做", SK, SKS, "gsk", "cursor", "gpt-6.1-terra · Decision-1.1",
          "“在 A1 输入客户，B1 输入金额……”",
          ["截图+元素", "terra 写一行", "安全关 → 执行", "看结果", "完成检查"], "中位 14 秒", 5.0,
-         "完成检查：决策模型 jev-latest 先判断，拿不准再问 terra；没做完就回去补，最多两次"),
+         "完成检查：决策模型 Decision-1.1 看文字和截图先判断，拿不准再问 terra；没做完就回去补，最多两次"),
         ("D", "交给 Codex", "读代码、跑命令、跨应用", CX, CXS, "gcx", "terminal", "Codex 自己配置的模型",
          "“帮我检查当前项目，先不要改代码”",
          ["Live 委托 / SkyLive 交接", "应用拼出任务 + 截图", "Codex 执行", "Live 说出结论"], "1–3 分钟", 7.0,
@@ -368,9 +368,9 @@ OVERVIEW = {
                sky="SkyLive", sky_l=["由顶部胶囊控制；路由器五选一", "即时指令、边看边做、完成检查"],
                helper="操作助手（alc-input）", helper_l=["应用自带的原生小程序：在你的", "应用里点击、输入、读界面、截图"],
                apps="你的应用", apps_l=["日历、邮件、访达", "Safari、Excel……"],
-               azure="Azure OpenAI（你的资源）", ts="TypeSafe（可选）", codex="Codex（本机）",
+               azure="Azure OpenAI（你的资源）", ts="Foundry（你的资源）", codex="Codex（本机）",
                m_live=("gpt-live-1.2", "语音、看画面、直接回答"), m_plan=("gpt-6.1-terra · gpt-6.3-astra", "边看边做：简单的 terra，难的 astra"),
-               m_rt=("gpt-realtime-2.1", "一次做完：静默，只输出文字"), m_jev=("jev-latest", "决策模型：谁来接、做完了吗"),
+               m_rt=("gpt-realtime-2.1", "一次做完：静默，只输出文字"), m_jev=("Decision-1.1", "决策模型：谁来接、做完了吗（看截图）"),
                m_cx=("codex app-server", "重活：代码、命令、跨应用"),
                scenes=["1 问问题", "2 一次做完", "3 在应用里做事", "4 撤不回的事", "5 本机的重活"]),
     "en": dict(out="docs/images/architecture.en.svg", title="Azure Live for Codex overview", desc="The modules and models; each scene has its own diagram (docs/ARCHITECTURE.md).",
@@ -381,23 +381,23 @@ OVERVIEW = {
                sky="SkyLive", sky_l=["run from the capsule; one of five", "instant commands, look and act, done check"],
                helper="Operator (alc-input)", helper_l=["the app's native helper: clicks,", "types, reads and captures your apps"],
                apps="Your apps", apps_l=["Calendar, Mail, Finder", "Safari, Excel, …"],
-               azure="Azure OpenAI (your resource)", ts="TypeSafe (optional)", codex="Codex (your Mac)",
+               azure="Azure OpenAI (your resource)", ts="Foundry (your resource)", codex="Codex (your Mac)",
                m_live=("gpt-live-1.2", "voice, screen, answers"), m_plan=("gpt-6.1-terra · gpt-6.3-astra", "look and act: terra; astra if harder"),
-               m_rt=("gpt-realtime-2.1", "in one go, silent: text only"), m_jev=("jev-latest", "decision model: who? done?"),
+               m_rt=("gpt-realtime-2.1", "in one go, silent: text only"), m_jev=("Decision-1.1", "decision model: who? done? (screen too)"),
                m_cx=("codex app-server", "heavy work"),
                scenes=["1 Ask", "2 In one go", "3 Act in an app", "4 Can't be undone", "5 Heavy work"]),
 }
 
 
 def router_fan(g, y, tr, here=None, entry=True):
-    """The router's decision: rules first, then jev-latest picks one of five. Returns the bottom y."""
+    """The router's decision: rules first, then Decision-1.1 picks one of five. Returns the bottom y."""
     g.card(40, y, 1120, 350, tr("路由器：一句话交给谁（开着 SkyLive，不是即时指令时）", "The router: who takes a request (SkyLive on, not an instant command)"), "gts", "shield")
     cy = y + 118
     if entry:
         node(g, 60, cy - 45, 190, 90, tr("一句话", "A request"), [tr("说完或打完", "spoken or typed"), tr("已转成文字", "already text")], OR, ORS, icon="chat")
         arrow(g, f"M250,{cy} H300", OR)
     diamond(g, 420, cy, 240, 110, [tr("有重活字样吗？", "Heavy-work words?"), tr("项目、测试、脚本、上网", "code, tests, the web")], TS, tr("应用的规则，不用模型", "the app's rules"))
-    diamond(g, 760, cy, 280, 110, [tr("交给谁？", "Who takes it?"), tr("五选一", "one of five")], TS, "jev-latest")
+    diamond(g, 760, cy, 280, 110, [tr("交给谁？", "Who takes it?"), tr("五选一", "one of five")], TS, "Decision-1.1")
     arrow(g, f"M540,{cy} H620", TS, tr("否", "no"), 580, cy - 12)
     arrow(g, f"M420,{cy - 55} V{y + 52} H1110 V{y + 215}", CX, tr("是：直接交 Codex", "yes: straight to Codex"), 960, y + 52)
     bus = y + 180
@@ -557,7 +557,7 @@ def scene_ask():
 
 def scene_act():
     r = ROLES()
-    g = Svg(1200, 1200, t("场景 3：在应用里做事", "Scene 3: act in an app"), t("gpt-live 转文字，应用接过整句；即时指令直接做，其余由 terra（难的用 astra）边看边做，jev-latest 检查，gpt-live 告诉你。", "gpt-live transcribes, the app takes the sentence; instant commands run directly, the rest terra (astra if harder) does by looking and acting, jev-latest checks, gpt-live tells you."))
+    g = Svg(1200, 1200, t("场景 3：在应用里做事", "Scene 3: act in an app"), t("gpt-live 转文字，应用接过整句；即时指令直接做，其余由 terra（难的用 astra）边看边做，Decision-1.1 检查，gpt-live 告诉你。", "gpt-live transcribes, the app takes the sentence; instant commands run directly, the rest terra (astra if harder) does by looking and acting, Decision-1.1 checks, gpt-live tells you."))
     header(g, t("3. 在应用里做事：SkyLive", "3. Act in an app: SkyLive"), t("一个应用里的事，或先读一个应用、再在另一个应用里做；撤不回的那一步见场景 4", "Work in one app, or read one app and act in another; the step that can't be undone is scene 4"))
     r = ROLES6(t("② 谁选路线", "② Picks the route"))
     y = chain(g, 100, [
@@ -565,7 +565,7 @@ def scene_act():
         (r[1], t("应用 + 路由器", "the app + router"), t("固定说法？谁来接", "fixed phrase? who?"), TS),
         (r[2], "terra / astra", t("写几行；难的用 astra", "lines; astra if harder"), SK),
         (r[3], t("操作助手", "the Operator"), t("alc-input 调系统接口", "alc-input, macOS APIs"), SK),
-        (r[4], t("jev → 做的模型", "jev → the doer"), t("做完了吗", "is it done?"), TS),
+        (r[4], t("Decision → 做的模型", "Decision → the doer"), t("做完了吗", "is it done?"), TS),
         (r[5], "gpt-live-1.2", t("一句话说结果", "one sentence"), AZ)])
     node(g, 40, y, 200, 140, t("你的请求", "Your request"), [t("说：“明天 11 点和 Sam", "say: \"Coffee with Sam"), t("喝咖啡，加到日历”", "at 11 tomorrow\""), t("或在胶囊里打字", "or type in the capsule")], OR, ORS, icon="chat")
     node(g, 280, y, 230, 140, t("gpt-live 转文字", "gpt-live transcribes"), [t("你说完一句，应用就接过", "the app takes the sentence"), t("不等 Live 委托", "without waiting for Live"), t("（打字跳过这一步）", "(typing skips this)")], AZ, AZS, model="gpt-live-1.2", icon="chat")
@@ -589,7 +589,7 @@ def scene_act():
     for x in xs[:-1]:
         arrow(g, f"M{x + 200},{y2 + 139} H{x + 220}", SK)
     dy = y2 + 290
-    diamond(g, 640, dy, 280, 100, [t("写了 done？做完了吗？", "Done, and is it done?")], TS, "jev → terra / astra")
+    diamond(g, 640, dy, 280, 100, [t("写了 done？做完了吗？", "Done, and is it done?")], TS, "Decision → terra / astra")
     arrow(g, f"M1040,{y2 + 214} V{dy} H780", SK)
     arrow(g, f"M500,{dy} H160 V{y2 + 214}", SK, t("否：下一轮", "no: next turn"), 330, dy)
     node(g, 490, y2 + 360, 300, 66, t("是 → 告诉你", "Yes → tells you"), [t("胶囊显示结果，gpt-live 说一句", "the capsule; gpt-live, one sentence")], AZ, AZS)
@@ -619,18 +619,18 @@ def scene_act():
     y = deps(g, y, t("前提和依赖", "Prerequisites and dependencies"), [
         (t("SkyLive 开着", "SkyLive on"), t("快捷键或托盘打开；辅助功能权限", "shortcut or tray; Accessibility permission"), t("请求按普通对话走（场景 1 / 5）", "requests go the normal way (scene 1 / 5)")),
         (t("① 转文字：gpt-live-1.2", "① Transcribe: gpt-live-1.2"), t("通话开着；打字跳过这一步", "a call is on; typing skips it"), t("打字照样能做", "typing still works")),
-        (t("② 路由：jev-latest", "② Router: jev-latest"), t("TYPESAFE_API_KEY；“谁来接一句话”选自动", "TYPESAFE_API_KEY; Who takes a request: auto"), t("重活字样交 Codex，其余进循环", "heavy work → Codex, the rest here")),
+        (t("② 路由：Decision-1.1", "② Router: Decision-1.1"), t("Foundry 部署 Decision-1.1；“谁来接一句话”选自动", "Foundry deployment Decision-1.1; Who takes a request: auto"), t("重活字样交 Codex，其余进循环", "heavy work → Codex, the rest here")),
         (t("② 即时指令", "② Instant commands"), t("设置 → SkyLive → 快速操作打开", "Settings → SkyLive → Fast actions on"), t("全部走边看边做", "everything takes the look-and-act loop")),
         (t("③ 边看边做：terra / astra", "③ Look and act: terra / astra"), t("同一 Azure 资源上部署，要能读图片", "deployed on the same resource, with images"), t("只能用 gpt-realtime 一次做完（场景 2）", "only gpt-realtime's one step (scene 2)")),
         (t("③ 截图", "③ Screenshot"), t("屏幕录制权限", "Screen Recording permission"), t("只用元素名单", "the element list only")),
         (t("③ 快捷动作（AppleScript）", "③ Shortcut actions"), t("第一次操作某个应用时允许“自动化”", "Automation allowed for that app"), t("改为在界面上点", "it clicks in the window instead")),
-        (t("④ 检查：jev-latest", "④ Check: jev-latest"), t("TYPESAFE_API_KEY；设置里选“先用决策模型”", "TYPESAFE_API_KEY; decision model first"), t("只用正在做的模型检查", "the model doing it checks alone")),
+        (t("④ 检查：Decision-1.1", "④ Check: Decision-1.1"), t("Foundry 部署 Decision-1.1；设置里选“先用决策模型”", "Foundry deployment Decision-1.1; decision model first"), t("只用正在做的模型检查", "the model doing it checks alone")),
         (t("④ 检查：terra / astra", "④ Check: terra / astra"), t("正在做的模型本身", "the model doing it"), t("设置成“关闭”就不检查", "set to Off: no check")),
         (t("交给 Codex", "Hand to Codex"), t("codex app-server；预热好的执行线程", "codex app-server; a warmed-up thread"), t("告诉你做不完", "says it could not finish")),
     ], SK)
     ns = [
         t("terra / astra 每轮拿到：目标窗口截图、带编号的元素（#3 button \"New Note\"）、屏幕文字、菜单命令、这个应用的备注；最多写 6 行就停下来看结果。", "Each turn: the screenshot, numbered elements (#3 button \"New Note\"), text, menus, the app's notes; at most 6 lines, then it looks."),
-        t("完成检查：jev-latest 只回答“做完的概率”，p ≥ 0.65 算做完；否则由正在做的模型看新截图判断，它确认做完就算数。设置里可换模型或关闭。", "The done check: jev-latest p ≥ 0.65 is done; otherwise the model doing it looks; its done stands."),
+        t("完成检查：Decision-1.1 看文字和截图，只回答“做完的概率”，p ≥ 0.65 算做完；否则由正在做的模型看新截图判断，它确认做完就算数。设置里可换模型或关闭。", "The done check: Decision-1.1, from the text and the screenshot, p ≥ 0.65 is done; otherwise the model doing it looks; its done stands."),
         t("实测（0.2.13.0，freefall 的 100 题）：计分 96 题全过，通过题中位 17.4 秒；交给 Codex 4 题；难的几步交给 astra 后，挑出的 8 道全过。", "Measured (0.2.13.0, freefall's 100 cases): all 96 scored pass, median 17.4 s; 4 to Codex; the 8 harder cases sent to astra all pass."),
     ]
     notes(g, y, t("要点", "What matters"), ns, SK)
@@ -757,13 +757,13 @@ def scene_realtime():
     r = ROLES6(t("② 谁来接", "② Who takes it"))
     y = chain(g, 100, [
         (r[0], "gpt-live-1.2", t("把话转成文字", "words to text"), AZ),
-        (r[1], t("路由器", "the router"), t("规则 + jev-latest", "rules + jev-latest"), TS),
+        (r[1], t("路由器", "the router"), t("规则 + Decision-1.1", "rules + Decision-1.1"), TS),
         (r[2], "gpt-realtime-2.1", t("一次给出全部步骤", "all steps at once"), MUTED),
         (r[3], t("操作助手", "the Operator"), t("按元素执行", "runs by element"), SK),
         (r[4], t("应用，不用模型", "the app, no model"), t("界面变了吗", "did the window change?"), OR),
         (r[5], "gpt-live-1.2", t("一句话说结果", "one sentence"), AZ)])
     node(g, 40, y, 200, 140, t("你的请求", "Your request"), [t("“点新建备忘录”", "\"Press New Note\""), t("“把这一页加到书签”", "\"Bookmark this page\""), t("或在胶囊里打字", "or type in the capsule")], OR, ORS, icon="chat")
-    diamond(g, 395, y + 70, 250, 140, [t("交给谁？", "Who takes it?"), t("规则，再问决策模型", "rules, then jev")], TS, t("路由器", "the router"))
+    diamond(g, 395, y + 70, 250, 140, [t("交给谁？", "Who takes it?"), t("规则，再问决策模型", "rules, then Decision")], TS, t("路由器", "the router"))
     node(g, 560, y, 280, 140, t("gpt-realtime 给出步骤", "gpt-realtime: the steps"), [t("拿到元素名单和菜单命令", "gets the elements and menus"), t("按下、输入、菜单、按键", "press, type, menu, keys"), t("名字必须在名单里", "names must be on the list")], MUTED, GRS, model="gpt-realtime-2.1", icon="bolt")
     node(g, 880, y, 280, 140, t("操作助手执行", "The Operator runs it"), [t("先过安全关", "past the gate first"), t("按元素执行，不动鼠标", "by element, pointer untouched"), t("打开对话框：再看一次", "a dialog opens: looks again")], SK, SKS, icon="cursor")
     arrow(g, f"M240,{y + 70} H270", OR)
@@ -786,11 +786,11 @@ def scene_realtime():
         (t("答案就在屏幕上", "The answer is on screen"), t("读出来告诉你\\n不动手", "says it\\nnothing pressed"), AZ),
         (t("撤不回的一步", "Can't be undone"), t("停下问你 → 场景 4", "stops and asks → scene 4"), OR),
         (t("没部署 gpt-realtime", "No gpt-realtime deployed"), t("“一次做完”的请求\\n直接进边看边做", "\"in one go\" goes\\nstraight to terra"), SK),
-        (t("没有决策模型的 key", "No decision-model key"), t("重活字样 → Codex\\n其余进边看边做", "heavy-work words → Codex\\nthe rest: terra"), TS),
+        (t("没有决策模型（Decision 和 Jev 都没配）", "No decision model (neither Decision nor Jev)"), t("重活字样 → Codex\\n其余进边看边做", "heavy-work words → Codex\\nthe rest: terra"), TS),
     ])
     y = deps(g, y, t("前提和依赖", "Prerequisites and dependencies"), [
         (t("SkyLive 开着", "SkyLive on"), t("快捷键或托盘打开；辅助功能权限", "shortcut or tray; Accessibility permission"), t("请求按普通对话走（场景 1 / 5）", "requests go the normal way (scene 1 / 5)")),
-        (t("② 路由：jev-latest", "② Router: jev-latest"), t("TYPESAFE_API_KEY；设置里“谁来接一句话”选自动", "TYPESAFE_API_KEY; Who takes a request: auto"), t("重活字样交给 Codex，其余进边看边做", "heavy work → Codex, the rest → terra")),
+        (t("② 路由：Decision-1.1", "② Router: Decision-1.1"), t("Foundry 部署 Decision-1.1；设置里“谁来接一句话”选自动", "Foundry deployment Decision-1.1; Who takes a request: auto"), t("重活字样交给 Codex，其余进边看边做", "heavy work → Codex, the rest → terra")),
         (t("③ gpt-realtime-2.1", "③ gpt-realtime-2.1"), t("同一 Azure 资源上部署；设置里可填部署名", "deployed on the same resource; named in Settings"), t("改由边看边做做", "the look-and-act loop does it")),
         (t("④ 元素名单", "④ The element list"), t("应用要提供辅助功能名单", "the app must expose an accessibility list"), t("terra 看截图做", "terra works from the screenshot")),
     ], MUTED)
@@ -805,9 +805,9 @@ def scene_realtime():
 
 
 def decision_map():
-    """The decision model at the centre: what the app's rules take first, what jev-latest sees and picks (one of five),
+    """The decision model at the centre: what the app's rules take first, what Decision-1.1 sees and picks (one of five),
     who does each, what goes on when one can't finish, and its second question: is it done?"""
-    g = Svg(1200, 1800, t("决策图：决策模型决定交给谁", "Decision map: the decision model picks who does it"), t("应用先用规则过滤，其余由决策模型 jev-latest 五选一：gpt-live、gpt-realtime、terra、astra 或 Codex；做的过程中它再判断一次做完了没有。", "The app's rules take a few requests first; jev-latest picks one of five for the rest: gpt-live, gpt-realtime, terra, astra or Codex; later it judges once more whether the task is done."))
+    g = Svg(1200, 1800, t("决策图：决策模型决定交给谁", "Decision map: the decision model picks who does it"), t("应用先用规则过滤，其余由决策模型 Decision-1.1 五选一：gpt-live、gpt-realtime、terra、astra 或 Codex；做的过程中它再判断一次做完了没有。", "The app's rules take a few requests first; Decision-1.1 picks one of five for the rest: gpt-live, gpt-realtime, terra, astra or Codex; later it judges once more whether the task is done."))
     header(g, t("决策图：决策模型决定交给谁", "Decision map: the decision model picks who does it"), t("开着 SkyLive 时，一句话先过应用的规则，其余都由决策模型一开始就定下交给谁；它的第二个判断是“做完了吗”", "With SkyLive on, a request meets the app's rules first; for the rest the decision model decides up front who does it, and later whether it is done"))
     node(g, 40, 108, 230, 110, t("你的一句话", "Your request"), [t("说话或打字", "spoken or typed"), t("没开 SkyLive：gpt-live 判断", "SkyLive off: gpt-live decides")], OR, ORS, icon="chat")
     node(g, 310, 108, 850, 110, t("应用先用规则过一遍（不用模型，先对上哪条就按哪条）", "The app's rules first (no model; the first match wins)"), [
@@ -815,11 +815,11 @@ def decision_map():
         t("固定说法（“打开 X”“下一页”）→ 直接做，约 0.3 秒　·　代码、测试、git、上网 → Codex", "a fixed phrase (\"open X\") → done at once, ~0.3 s  ·  code, tests, git, the web → Codex")], OR, ORS, icon="list")
     arrow(g, "M270,163 H310", OR)
     arrow(g, "M600,218 V258", TS, t("都不是", "none of these"), 650, 240)
-    g.card(40, 258, 1120, 300, t("决策模型 jev-latest：这句话交给谁？", "The decision model jev-latest: who takes this request?"), "gts", "shield")
-    node(g, 60, 318, 340, 110, t("它看到什么", "What it sees"), [t("请求的文字 + 前台应用的名字", "the request + the app in front"), t("只发文字，不看截图", "text only, no screenshot"), t("约 0.3 秒（应用里中位 0.50 秒）", "~0.3 s (0.50 s in the app)")], TS, TSS)
+    g.card(40, 258, 1120, 300, t("决策模型 Decision-1.1：这句话交给谁？", "The decision model Decision-1.1: who takes this request?"), "gts", "shield")
+    node(g, 60, 318, 340, 110, t("它看到什么", "What it sees"), [t("请求的文字 + 前台应用的名字", "the request + the app in front"), t("看文字，不看截图", "the words, no screenshot"), t("约 0.4 秒（冷启动 1.5–2.6 秒）", "~0.4 s (cold start 1.5–2.6 s)")], TS, TSS)
     node(g, 430, 318, 340, 110, t("怎么问", "How it is asked"), [t("一道五选一（choice）的题", "one choice question, five options"), t("每个选项一句说明（见下表）", "each with one line (below)"), t("它答选哪个、有多大把握", "it answers which, how sure")], TS, TSS)
-    node(g, 800, 318, 340, 110, t("没有它的时候", "Without it"), [t("没有 key、出错或超时（3 秒）", "no key, an error, 3 s timeout"), t("→ 交给 terra", "→ terra"), t("设置成“总是交给 terra”也一样", "or set to always terra")], MUTED, GRS)
-    diamond(g, 600, 494, 380, 96, [t("交给谁？五选一", "Who takes it? One of five")], TS, "jev-latest")
+    node(g, 800, 318, 340, 110, t("没有它的时候", "Without it"), [t("出错或超时（3 秒）→ 问 Jev", "an error or 3 s → Jev"), t("都没有 → 交给 terra", "neither → terra"), t("设置成“总是交给 terra”也一样", "or set to always terra")], MUTED, GRS)
+    diamond(g, 600, 494, 380, 96, [t("交给谁？五选一", "Who takes it? One of five")], TS, "Decision-1.1")
     xs = [40, 268, 496, 724, 952]
     W = 208
     bus = 580
@@ -840,8 +840,8 @@ def decision_map():
     node(g, 40, ye, 1120, 66, t("做不成就往下交", "What one can't finish goes on"), [t("gpt-realtime 做不成 → terra　·　terra、astra 写 handoff 或到上限（12 轮 / 110 秒）→ Codex　·　Codex 做不完 → 告诉你", "gpt-realtime fails → terra  ·  terra or astra hands off or hits the limit (12 turns / 110 s) → Codex  ·  Codex can't → it says so")], MUTED, GRS)
     yq = ye + 96
     g.card(40, yq, 1120, 200, t("决策模型的第二个判断：做完了吗？（terra、astra 写下“做完了”时）", "Its second question: is it done? (when terra or astra writes done)"), "gts", "shield")
-    node(g, 60, yq + 60, 340, 120, t("它看到什么", "What it sees"), [t("任务、执行过的每一行和结果", "the task, every line and result"), t("屏幕上的文字（不看截图）", "the text on screen (no image)")], TS, TSS)
-    diamond(g, 600, yq + 120, 300, 100, [t("做完的把握 p", "How sure: p")], TS, "jev-latest")
+    node(g, 60, yq + 60, 340, 120, t("它看到什么", "What it sees"), [t("任务、执行过的每一行和结果", "the task, every line and result"), t("屏幕上的文字，加上截图", "the text on screen and the screenshot")], TS, TSS)
+    diamond(g, 600, yq + 120, 300, 100, [t("做完的把握 p", "How sure: p")], TS, "Decision-1.1")
     node(g, 800, yq + 60, 340, 120, t("结果", "Then"), [t("p ≥ 0.65 → 做完", "p ≥ 0.65 → done"), t("否则正在做的模型看截图判断", "else the model doing it looks"), t("它确认做完就算数；没做完就补", "its done stands; else it goes on")], TS, TSS)
     arrow(g, f"M400,{yq + 120} H450", TS)
     arrow(g, f"M750,{yq + 120} H800", TS)
@@ -858,8 +858,8 @@ def decision_map():
         (t("重活", "codex"), t("整个项目、命令、测试、上网查新、大批文件、长任务", "a project, commands, tests, the web, long work"), t("改一个已知文件：不是这个", "editing one known file: not this")),
     ], TS, (t("选它，当…", "Pick it when"), t("不是它，当…", "Not it when")))
     ns = [
-        t("“应用”就是这个 app 自己的代码：不用模型，按固定规则判断；决策模型只看文字，看截图的是正在做的那个模型。", "\"The app\" is this app's own code, no model; the decision model reads text, the model doing it sees the screen."),
-        t("路由评测（模型层，五选一）：148 句标注选对 89.9 %，34 句留出集 94.1 %，中位 0.29 秒；只用规则 62.2 %。", "Router eval (model only, five ways): 89.9 % of 148, 94.1 % of 34 held out, median 0.29 s; rules alone 62.2 %."),
+        t("“应用”就是这个 app 自己的代码：不用模型，按固定规则判断；决策模型判断交给谁时看文字，判断做完时还看截图；它出错时由 Jev 接替。", "\"The app\" is this app's own code, no model; the decision model reads the text, and the screenshot too at the done check; Jev steps in when it fails."),
+        t("路由评测（218 句，五选一）：Decision-1.1 192 句（日常 36 句里 30 句），中位 0.40 秒；Jev 194 句（日常 28 句），0.29 秒；gpt-6-luna 178 句，0.70 秒。", "Router eval (218, five ways): Decision-1.1 192 (daily 30 of 36), median 0.40 s; Jev 194 (daily 28), 0.29 s; gpt-6-luna 178, 0.70 s."),
         t("应用里实测：路由 52 次，中位 0.50 秒；交给 astra 的 8 道难题全过（搬照片：terra 160–190 秒，astra 36 秒）。", "In the app: 52 routes, median 0.50 s; the 8 harder cases sent to astra all pass (photos: terra 160–190 s, astra 36 s)."),
     ]
     notes(g, y, t("要点", "What matters"), ns, TS)

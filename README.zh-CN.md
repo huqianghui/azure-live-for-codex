@@ -25,7 +25,7 @@
 |---|---|---|
 | 是什么 | 和 GPT-Live 实时通话，围绕你说的、共享的、拿给它看的东西；要在 Mac 上动手的活交给 Codex | 你说话或打字的同时，应用自己在邮件、日历、访达、Excel、浏览器、代码编辑器里动手 |
 | 语音、摄像头、共享画面 | 都能用：右下角开始通话，再点 **+** → 摄像头、共享窗口或共享桌面，GPT-Live 看着回答 | 自动开始通话、共享整个桌面；也可以用 **+** 改成只共享一个窗口或开摄像头 |
-| 谁决定交给谁 | gpt-live：自己答，或者委托给 Codex（打字一律交给 Codex） | 先过应用的规则，再由决策模型 jev-latest 五选一（[见下文](#一句话交给谁怎么做)） |
+| 谁决定交给谁 | gpt-live：自己答，或者委托给 Codex（打字一律交给 Codex） | 先过应用的规则，再由决策模型 Microsoft-Decision-1.1 五选一（[见下文](#一句话交给谁怎么做)） |
 | 谁去操作你的应用 | 只有 Codex，用它自己的 Computer Use | 应用自己：gpt-realtime、terra 或 astra 想好步骤，应用自带的小程序 `alc-input` 去点、去输入；只有重活才交给 Codex |
 | 在应用里做一件事要多久 | 常要 1–3 分钟（每步 5–14 秒） | 中位约 18 秒 |
 | 你能看到、能控制什么 | 对话记录和 Codex 的任务卡片 | 屏幕顶部的胶囊：正在做什么，撤不回的一步点“执行 / 取消”，连按两次 Esc 全部停下 |
@@ -140,12 +140,13 @@
 
 </summary>
 
-![Azure Live for Codex 总览：你 Mac 上的应用、Azure 和 TypeSafe 上的模型，以及 Codex](docs/images/architecture.svg)
+![Azure Live for Codex 总览：你 Mac 上的应用、Azure（Azure OpenAI 和 Foundry）上的模型，以及 Codex](docs/images/architecture.svg)
 
 | 模型 | 在哪里 | 做什么 |
 |---|---|---|
 | `gpt-live-1.2` | Azure | 实时语音和画面：转文字、回答、说出结果。用的是**客户端委托**：会话里不配置后台模型，GPT-Live 只发出“这件事要交出去”，之后由应用接手 |
-| `jev-latest`（决策模型，可选） | TypeSafe | 开着 SkyLive 时做两个判断，只发文字，各约 0.3 秒：**一句话交给谁**和**做完了没有** |
+| `Microsoft-Decision-1.1`（决策模型，默认） | Azure，你的 Foundry 资源 | 开着 SkyLive 时做两个判断：**一句话交给谁**（看文字，约 0.4 秒）和**做完了没有**（文字加截图，约 0.5–2 秒）。它只给每个选项的概率，不写文字（[怎么选](#决策模型设置--skylive)） |
+| `jev-latest`（决策模型，备用） | TypeSafe | Microsoft-Decision 出错或超时时接替；没配 Foundry 资源时代替它；只看文字，约 0.3 秒 |
 | `gpt-realtime-2.1` | Azure | 一次静默做完：按应用的元素名单，一次回复给出全部步骤；只输出文字 |
 | `gpt-6.1-terra` | Azure | 执行应用里的简单操作（路由器的“几步”）：看一眼屏幕，写出接下来的几个动作，由操作助手执行 |
 | `gpt-6.3-astra` | Azure | 执行难一点的操作（路由器的“难的几步”）：找到邮件再用上、跨两个应用、一次处理几个文件、改项目里的文件 |
@@ -155,7 +156,7 @@
 
 ### 一句话交给谁、怎么做
 
-![决策图：开着 SkyLive 吗 → 是固定说法吗 → 有重活字样吗 → jev-latest 五选一；每个方向怎么做、做不成交给谁、什么要先问你](docs/images/decisions.svg)
+![决策图：开着 SkyLive 吗 → 是固定说法吗 → 有重活字样吗 → Microsoft-Decision 五选一；每个方向怎么做、做不成交给谁、什么要先问你](docs/images/decisions.svg)
 
 交给谁，是一开始就定下的。没开 SkyLive 时由 gpt-live 判断（自己答，或者把活交给 Codex；打字一律交给 Codex），不问决策模型，因为这时应用不自己动手。开着 SkyLive 时，应用按下面的顺序判断，先对上哪条就按哪条：
 
@@ -164,7 +165,7 @@
 3. **要用密码登录**：先问你；只填用户名，密码你自己输。
 4. **固定说法**（“打开 X”“下一页”）：直接做，不用模型，约 0.3 秒。
 5. **有重活字样**（代码、测试、脚本、git、上网）：按规则交给 Codex。
-6. **其余的：决策模型 jev-latest 五选一**（约 0.3 秒，只发文字）：
+6. **其余的：决策模型 Microsoft-Decision-1.1 五选一**（约 0.4 秒，看这句话和最前面的应用）：
 
 | 它选 | 谁来做 | 适合什么 |
 |---|---|---|
@@ -174,7 +175,7 @@
 | 难的几步 | gpt-6.3-astra | 找到邮件再用上里面的内容、跨两个应用、一次处理几个文件、改项目里的文件 |
 | 重活 | Codex | 代码、命令、长任务 |
 
-没有决策模型的密钥，或它没有回答时，交给 terra；打字时没有通话，选了“只要回答”的也交给 terra 去应用里查。一个方向做不完就往下交：gpt-realtime 交给 terra，terra 或 astra 交给 Codex。不管哪个方向，撤不回的一步都先停下问你；jev-latest 有把握（p ≥ 0.65），或者正在做的模型看截图确认做完，就算做完；最后由 gpt-live 告诉你结果。
+它出错或 3 秒内没有回答时问 Jev（配了 Jev 的密钥时）；都没有时交给 terra；打字时没有通话，选了“只要回答”的也交给 terra 去应用里查。一个方向做不完就往下交：gpt-realtime 交给 terra，terra 或 astra 交给 Codex。不管哪个方向，撤不回的一步都先停下问你；决策模型有把握（p ≥ 0.65）就算做完——Microsoft-Decision 除了文字还看截图——没把握时由正在做的模型看截图确认；最后由 gpt-live 告诉你结果。
 
 每个方向的所有分支、每一步的前提和依赖，点开看：
 
@@ -212,6 +213,38 @@
 ![5. 本机的重活（Codex）](docs/images/scene-codex.svg)
 
 </details>
+
+### 决策模型（设置 → SkyLive）
+
+决策模型不写文字：给它当前情况和一个选项固定的封闭问题，它返回每个选项的概率。SkyLive 用它回答上面那两个问题。
+在**设置 → SkyLive** 里可以选三种（“完成检查”选“先用决策模型”时显示）：
+
+| 设置项 | 怎么填 |
+|---|---|
+| **决策模型的来源** | **Azure：Microsoft-Decision（Foundry）**——默认；Azure OpenAI：Decisions（gpt-6-luna）；TypeSafe：Jev |
+| **模型 / 部署名** | 你的部署名，例如 `Decision-1.1`（Jev 填 `jev-latest`） |
+| **接口地址** | Microsoft-Decision：`https://你的资源.services.ai.azure.com/providers/microsoft/v1`；Decisions 接口：`https://你的资源.openai.azure.com/openai/v1`；Jev：`https://api.typesafe.ai/v1` |
+| **密钥所在的环境变量** | 放密钥的环境变量，在登录 shell 里 export（留空用 `AZURE_DECISION_API_KEY`、`AZURE_OPENAI_API_KEY` 或 `TYPESAFE_API_KEY`）；应用不保存、不显示密钥 |
+| **拿不准时再问谁** | 正在做的模型（看截图，约 3–5 秒；默认）· gpt-6-luna（看截图，约 1–2 秒）· 先 Jev 再 gpt-6-luna |
+| **现在在用** | 哪一个在回答、看不看截图、它出错时谁接替 |
+
+要用 Microsoft-Decision，在一个 Foundry 资源里部署 `Microsoft-Decision-1.1`（模型 → 部署基础模型，GlobalStandard），
+从部署页面复制地址和密钥。没配好地址和密钥之前，有 `TYPESAFE_API_KEY` 就由 Jev 回答；两个都没有时，请求交给 terra，
+只由正在做的模型检查做完没有。
+
+对比结果（2026-12-31）：
+
+| | Microsoft-Decision-1.1 | Jev | gpt-6-luna（Decisions 接口） |
+|---|---|---|---|
+| 一句话交给谁：218 句标注好的请求（`dataset/router/`） | 192（88.1 %） | 194（89.0 %） | 178（81.7 %） |
+| 其中 36 句日常请求（`daily.json`） | **30** | 28 | 26 |
+| 每次判断用时，中位 / p90 | 0.40 / 0.43 秒（冷启动 1.5–2.6 秒） | 0.29 / 0.35 秒 | 0.70 / 1.5–2.2 秒 |
+| 拒绝或出错 | 218 次里 0 次 | 218 次里 0 次；同一天上午在应用里 40 次有 10 次（HTTP 451） | 218 次里 0 次 |
+| 做完了没有（应用里跑快速集，6 次检查，都已做完） | 0.70–0.98，都有把握，看了截图 | 0.14–0.96：有一次判“没做完”，要再问正在做的模型 | — |
+| 能看截图 | 能（最多 8 张） | 不能 | 能 |
+
+选项的说明是照着 Jev 调出来的（34 句留出题：Jev 33 句，Microsoft-Decision 29 句），所以路由的数字偏向 Jev；
+默认用 Microsoft-Decision，是因为日常请求判得更准、做完检查能看截图、也更稳定，Jev 作为它的备用。
 
 ### 路由是怎么验证的
 
@@ -274,7 +307,7 @@ safari-002（第一页还在打开时接着说下一句）第一次通过。find
 
 </summary>
 
-1. **准备**：macOS 14 或更新；装好 Codex CLI 并配置 Azure provider；登录 shell 里 export 它的密钥变量（如 `AZURE_OPENAI_API_KEY`）。在同一个 Azure 资源上部署：`gpt-live-1.2`；做简单操作的 `gpt-6.1-terra` 和做难一点操作的 `gpt-6.3-astra`（设置 → SkyLive 里都能换）；做“一次做完”的 `gpt-realtime-2.1`。可选：export `TYPESAFE_API_KEY`，给路由和完成检查用决策模型（设置 → SkyLive → 边看边做与完成检查，可以改模型、接口地址，并测试连接）。Codex 的文件权限默认只读（设置 → Codex → 文件权限）；选“完全访问”后，Codex 跑命令、改文件都不再审批。
+1. **准备**：macOS 14 或更新；装好 Codex CLI 并配置 Azure provider；登录 shell 里 export 它的密钥变量（如 `AZURE_OPENAI_API_KEY`）。在同一个 Azure 资源上部署：`gpt-live-1.2`；做简单操作的 `gpt-6.1-terra` 和做难一点操作的 `gpt-6.3-astra`（设置 → SkyLive 里都能换）；做“一次做完”的 `gpt-realtime-2.1`。建议：在 Foundry 资源里部署 `Microsoft-Decision-1.1` 并 export 它的密钥，给路由和完成检查用决策模型（[决策模型](#决策模型设置--skylive)；设置 → SkyLive 里可以改来源、部署名、接口地址，并测试连接）；`TYPESAFE_API_KEY` 给备用的 Jev。Codex 的文件权限默认只读（设置 → Codex → 文件权限）；选“完全访问”后，Codex 跑命令、改文件都不再审批。
 2. **构建**：
 
    ```bash
@@ -319,7 +352,7 @@ node scripts/macos-suite/run.mjs setup|run|teardown --in-my-account   # 完整�
 - 台前调度下，后台应用的窗口只是缩略图，截不到画面；这时只靠界面元素和屏幕上的文字。
 - 界面元素特别多的窗口（如访达的“最近使用”），读取在 2.5 秒处截断，列表可能不全。
 - 连按两次 Esc 在任何应用里都会停下 SkyLive（在计算器里连按 Esc 清屏也会）。
-- 决策模型只看文字（请求、执行过的步骤、屏幕上的文字），从不看截图；看截图的是正在做的模型（terra 或 astra），它确认做完就算数。
+- 决策模型判断交给谁时只看这句话和最前面的应用，不看屏幕。判断做完没有时，Microsoft-Decision 和 gpt-6-luna 还看截图（Jev 不看）；决策模型没把握时，由正在做的模型（terra 或 astra）看截图，它确认做完就算数。
 - Azure 的响应时间会波动：terra 的第一个字要 1–4.5 秒，一轮要 2–6 秒。
 - gpt-6.3-astra 每个 token 的价格约是 terra 的 8 倍：难一点的请求在 astra 上约 $0.13–0.17，简单的在 terra 上约 $0.01–0.04。
 - 费用大头是 GPT-Live：通话开着就按时长计费，带视频约每分钟 $0.07，远高于 terra；静音也照样计费。连续 3 分钟没说话、也没有任务在跑，会自动挂断并弹通知；按快捷键或点开始就能重新连接。

@@ -59,11 +59,21 @@ export interface Settings {
    *  first and the planner model only when it is not clear (the planner model alone when no decider key is set);
    *  "model" the planner model only; "off" no check. */
   skydiveDoneCheck: "decider" | "model" | "off";
+  /** When the decision model is not sure whether a task is done (or does not answer): "model" leaves it to the planner
+   *  model with the screenshot (as before); "luna" asks gpt-6-luna (Azure OpenAI Decisions API) with the screenshot;
+   *  "jev-luna" asks Jev with the text first, then gpt-6-luna. */
+  skydiveDoneCheckFallback: "model" | "luna" | "jev-luna";
   /** Who takes a request in Skydive (src/main/skydive/router.ts): "auto" — rules, then the decision model, pick gpt-live
    *  (answer), gpt-realtime (one step), the planner loop or Codex; "planner" — every request to the planner loop. */
   skydiveRouter: "auto" | "planner";
   /** The decision model (TypeSafe System One, e.g. Jev) and its API base. The key is the TYPESAFE_API_KEY environment
    *  variable, never stored by the app. */
+  /** Where the decision model is (src/main/skydive/decider.ts): TypeSafe's Jev, Microsoft-Decision in a Foundry
+   *  resource, or the Azure OpenAI Decisions API (gpt-6-luna). The Azure ones also see the screenshot at the done check. */
+  skydiveDeciderProvider: "typesafe" | "azure-decision" | "azure-openai";
+  /** The environment variable holding its key; "" = the provider's default (TYPESAFE_API_KEY, AZURE_DECISION_API_KEY,
+   *  AZURE_OPENAI_API_KEY). The key itself is never stored. */
+  skydiveDeciderKeyEnv: string;
   skydiveDeciderModel: string;
   skydiveDeciderBaseUrl: string;
   /** How Skydive acts: background (default: the app in use stays in front, the pointer is not used), drive (real
@@ -167,6 +177,8 @@ export interface EnvironmentInfo {
   hasAzureKey: boolean;
   /** TYPESAFE_API_KEY is set (the decision model's key). */
   hasDeciderKey?: boolean;
+  deciderKeyEnv?: string;
+  deciderInUse?: { provider: "typesafe" | "azure-decision" | "azure-openai"; model: string; images: boolean; fallback: "typesafe" | null } | null;
   codexProvider: string | null;
   problems: string[];
 }

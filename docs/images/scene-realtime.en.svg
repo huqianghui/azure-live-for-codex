@@ -28,7 +28,7 @@
 <rect x="231" y="100" width="165" height="78" rx="12" fill="#fdebf3" stroke="#b0306a" stroke-opacity="0.5"/>
 <text x="243.0" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">② Who takes it</text>
 <text x="243.0" y="143" font-size="14" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the router</text>
-<text x="243.0" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">rules + jev-latest</text>
+<text x="243.0" y="163" font-size="11.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">rules + Decision-1.1</text>
 <text x="402.0" y="145" font-size="16" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">→</text>
 <rect x="422" y="100" width="165" height="78" rx="12" fill="#f2f4f7" stroke="#7a8594" stroke-opacity="0.5"/>
 <text x="434.0" y="120" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">③ Decides the steps</text>
@@ -59,7 +59,7 @@
 <g filter="url(#sh)"><polygon points="395,200.0 520.0,270 395,340.0 270.0,270" fill="#ffffff"/></g>
 <polygon points="395,200.0 520.0,270 395,340.0 270.0,270" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
 <text x="395" y="259" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Who takes it?</text>
-<text x="395" y="277" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">rules, then jev</text>
+<text x="395" y="277" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">rules, then Decision</text>
 <text x="395" y="295" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the router</text>
 <g filter="url(#sh)"><rect x="560" y="200" width="280" height="140" rx="14" fill="#ffffff"/></g>
 <rect x="560" y="200" width="280" height="6" rx="3" fill="#7a8594"/>
@@ -147,7 +147,7 @@
 <text x="618.0" y="805" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">"in one go" goes</text>
 <text x="618.0" y="823" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">straight to terra</text>
 <rect x="879" y="760" width="261" height="72" rx="10" fill="#fdebf3" stroke="#b0306a" stroke-opacity="0.35"/>
-<text x="891.0" y="784" font-size="13" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">No decision-model key</text>
+<text x="891.0" y="784" font-size="13" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">No decision model (neither Decision nor Jev)</text>
 <text x="891.0" y="805" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">heavy-work words → Codex</text>
 <text x="891.0" y="823" font-size="12" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">the rest: terra</text>
 <g filter="url(#sh)"><rect x="40" y="870" width="1120" height="172" rx="14" fill="#ffffff"/></g>
@@ -159,8 +159,8 @@
 <text x="330" y="928" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">shortcut or tray; Accessibility permission</text>
 <text x="760" y="928" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">requests go the normal way (scene 1 / 5)</text>
 <rect x="56" y="940" width="1088" height="26" rx="6" fill="#f6f8fb"/>
-<text x="66" y="958" font-size="12.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">② Router: jev-latest</text>
-<text x="330" y="958" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">TYPESAFE_API_KEY; Who takes a request: auto</text>
+<text x="66" y="958" font-size="12.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">② Router: Decision-1.1</text>
+<text x="330" y="958" font-size="12.5" font-weight="400" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Foundry deployment Decision-1.1; Who takes a request: auto</text>
 <text x="760" y="958" font-size="12.5" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">heavy work → Codex, the rest → terra</text>
 <rect x="56" y="970" width="1088" height="26" rx="6" fill="#ffffff"/>
 <text x="66" y="988" font-size="12.5" font-weight="700" fill="#7a8594" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">③ gpt-realtime-2.1</text>

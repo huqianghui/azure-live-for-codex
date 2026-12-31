@@ -5,6 +5,8 @@
 // six-cell Excel request with one row left out.
 import type { Stream, Usage } from "./model";
 
+import { deciderAnswers, deciderRequest, deciderSeesImages, type DeciderCfg } from "../skydive/decider";
+
 export interface CheckInput {
   task: string;
   /** The planner's done text. */
@@ -95,29 +97,37 @@ export const NOT_P = 0.35;
 
 export type Decide = (c: CheckInput) => Promise<number | null>;
 
-export type DeciderOpts = { model?: string; baseUrl?: string; timeoutMs?: number; fetchImpl?: typeof fetch };
+export type DeciderOpts = { model?: string; baseUrl?: string; timeoutMs?: number; fetchImpl?: typeof fetch; images?: boolean };
 
-/** One System One question; the probability, or why there is none. */
-export async function jevAsk(apiKey: string, c: CheckInput, opts: DeciderOpts = {}): Promise<{ p: number | null; ms: number; error?: string }> {
+/** One noul question to the configured decision model; the probability, or why there is none. A decider that reads
+ *  images (Microsoft-Decision-1.1, gpt-6-luna) gets the screenshot too: Jev read text only, and a "not sure" from it
+ *  sent the check on to the planner model (seconds) — Finder's three moved photos got 0.25 and 0.33 (2026-12-29). */
+export async function decisionAsk(cfg: DeciderCfg, c: CheckInput, opts: DeciderOpts = {}): Promise<{ p: number | null; ms: number; error?: string; image?: boolean }> {
   const f = opts.fetchImpl ?? fetch;
   const t0 = Date.now();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 8000);
+  const image = deciderSeesImages(cfg) && opts.images !== false ? c.image : null;
   try {
-    const r = await f(`${(opts.baseUrl || "https://api.typesafe.ai/v1").replace(/\/$/, "")}/systemone`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: opts.model || "jev-latest", state: { text: checkText({ ...c, image: null }), context: {} }, questions: { step_done: { type: "noul", instructions: JEV_RULES } } }),
-      signal: ctrl.signal,
-    });
+    const req = deciderRequest(cfg, checkText({ ...c, image: null }), { step_done: { type: "noul", instructions: JEV_RULES } }, image);
+    const r = await f(req.url, { method: "POST", headers: req.headers, body: req.body, signal: ctrl.signal });
     if (!r.ok) return { p: null, ms: Date.now() - t0, error: `HTTP ${r.status}: ${(await r.text().catch(() => "")).slice(0, 160)}` };
-    const p = (await r.json() as { answers?: { step_done?: { noul?: unknown } } })?.answers?.step_done?.noul;
-    return typeof p === "number" && p >= 0 && p <= 1 ? { p, ms: Date.now() - t0 } : { p: null, ms: Date.now() - t0, error: "no probability in the reply" };
+    const p = deciderAnswers(cfg, await r.json()).step_done?.noul;
+    return typeof p === "number" && p >= 0 && p <= 1 ? { p, ms: Date.now() - t0, image: Boolean(image) } : { p: null, ms: Date.now() - t0, error: "no probability in the reply" };
   } catch (e) {
     return { p: null, ms: Date.now() - t0, error: ctrl.signal.aborted ? "timed out" : String((e as Error)?.message ?? e).slice(0, 160) };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** TypeSafe's Jev, as before (text only). */
+export async function jevAsk(apiKey: string, c: CheckInput, opts: DeciderOpts = {}): Promise<{ p: number | null; ms: number; error?: string }> {
+  return decisionAsk({ provider: "typesafe", apiKey, model: opts.model || "jev-latest", baseUrl: opts.baseUrl || "https://api.typesafe.ai/v1" }, c, opts);
+}
+
+export function decisionDecide(cfg: DeciderCfg, opts: DeciderOpts = {}): Decide {
+  return async (c) => (await decisionAsk(cfg, c, opts)).p;
 }
 
 /** Jev through TypeSafe's System One API (text only: images were not tried with it yet). null on any failure. */

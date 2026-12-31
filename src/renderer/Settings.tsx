@@ -271,15 +271,43 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           </Row>
           {st.skydiveDoneCheck === "decider" && (
             <>
-              <Row title={tr("决策模型", "Decision model")} desc={tr("TypeSafe 的 System One 接口，只回答“是否做完”的概率，约 0.3 秒；默认 jev-latest", "TypeSafe's System One API: it only answers how likely the task is done, in about 0.3 s; default jev-latest")}>
-                <input className="sinput" value={st.skydiveDeciderModel} placeholder="jev-latest" onChange={(e) => { setDecCheck(null); save({ skydiveDeciderModel: e.target.value.trim() }); }} />
+              <Row title={tr("拿不准时再问谁", "When it is not sure, ask")} desc={tr("决策模型判断“做完了吗”拿不准（或没有回答）时，下一步问谁；都拿不准时最后由正在做的模型看截图判断", "Who is asked next when the decision model is not sure whether a task is done (or does not answer); when no one is sure, the model doing the task looks at the screenshot last")}>
+                <select className="sselect" value={st.skydiveDoneCheckFallback ?? "model"} onChange={(e) => save({ skydiveDoneCheckFallback: e.target.value as Settings["skydiveDoneCheckFallback"] })}>
+                  <option value="model">{tr("正在做的模型（看截图，约 3–5 秒）", "The model doing it (screenshot, ~3–5 s)")}</option>
+                  <option value="luna">{tr("gpt-6-luna（看截图，约 1–2 秒），再不行才问正在做的模型", "gpt-6-luna (screenshot, ~1–2 s), then the model doing it")}</option>
+                  <option value="jev-luna">{tr("Jev（只看文字），再 gpt-6-luna，再正在做的模型", "Jev (text), then gpt-6-luna, then the model doing it")}</option>
+                </select>
               </Row>
-              <Row title={tr("接口地址", "API base")} desc={tr("默认 https://api.typesafe.ai/v1", "Default https://api.typesafe.ai/v1")}>
-                <input className="sinput" value={st.skydiveDeciderBaseUrl} placeholder="https://api.typesafe.ai/v1" onChange={(e) => { setDecCheck(null); save({ skydiveDeciderBaseUrl: e.target.value.trim() }); }} />
+              <Row title={tr("现在在用", "In use now")} desc={(() => {
+                const u = s.env.deciderInUse;
+                const name = (p: string) => ({ "azure-decision": "Microsoft-Decision", "azure-openai": "Azure OpenAI Decisions", typesafe: "TypeSafe Jev" } as Record<string, string>)[p] ?? p;
+                if (!u) return tr("没有可用的决策模型：路由交给 terra，“做完了吗”只由正在做的模型检查", "No decision model available: requests go to terra, and only the model doing a task checks it");
+                return tr(`${name(u.provider)}（${u.model}）${u.images ? "，判断“做完了吗”时看截图" : "，只看文字"}${u.fallback ? "；它出错或超时时由 TypeSafe Jev 接替" : ""}${u.provider !== (st.skydiveDeciderProvider ?? "azure-decision") ? "（选的来源还没配好地址或密钥，先用它）" : ""}`,
+                  `${name(u.provider)} (${u.model})${u.images ? ", sees the screenshot when checking a task is done" : ", text only"}${u.fallback ? "; TypeSafe Jev steps in when it fails or times out" : ""}${u.provider !== (st.skydiveDeciderProvider ?? "azure-decision") ? " (the chosen one has no address or key yet, so this one is used)" : ""}`);
+              })()} />
+              <Row title={tr("决策模型的来源", "Decision model from")} desc={tr("Microsoft-Decision 和 Azure OpenAI Decisions 判断“做完了吗”时还能看截图；地址和密钥只在本机", "Microsoft-Decision and Azure OpenAI Decisions also see the screenshot when checking whether a task is done; the address and key stay on this Mac")}>
+                <select className="sselect" value={st.skydiveDeciderProvider ?? "azure-decision"} onChange={(e) => {
+                  setDecCheck(null);
+                  const provider = e.target.value as Settings["skydiveDeciderProvider"];
+                  const d = { typesafe: { model: "jev-latest", base: "https://api.typesafe.ai/v1" }, "azure-decision": { model: "Decision-1.1", base: "" }, "azure-openai": { model: "gpt-6-luna", base: "" } }[provider];
+                  save({ skydiveDeciderProvider: provider, skydiveDeciderModel: d.model, skydiveDeciderBaseUrl: d.base, skydiveDeciderKeyEnv: "" });
+                }}>
+                  <option value="azure-decision">{tr("Azure：Microsoft-Decision（Foundry）", "Azure: Microsoft-Decision (Foundry)")}</option>
+                  <option value="azure-openai">{tr("Azure OpenAI：Decisions（gpt-6-luna）", "Azure OpenAI: Decisions (gpt-6-luna)")}</option>
+                  <option value="typesafe">{tr("TypeSafe：Jev", "TypeSafe: Jev")}</option>
+                </select>
               </Row>
-              <Row title={tr("密钥", "Key")} desc={s.env.hasDeciderKey
-                ? tr("已从环境变量 TYPESAFE_API_KEY 读到（应用不保存、不显示密钥）", "Read from the TYPESAFE_API_KEY environment variable (the app never stores or shows it)")
-                : tr("没有找到。在 ~/.zshrc 里 export TYPESAFE_API_KEY=…，然后重启应用", "Not found. export TYPESAFE_API_KEY=… in ~/.zshrc, then restart the app")} />
+              <Row title={tr("模型 / 部署名", "Model / deployment")} desc={(st.skydiveDeciderProvider ?? "azure-decision") === "typesafe" ? tr("TypeSafe 的模型名，默认 jev-latest", "TypeSafe's model name, default jev-latest") : tr("你在 Azure 上的部署名，例如 Decision-1.1、gpt-6-luna", "Your deployment's name on Azure, e.g. Decision-1.1, gpt-6-luna")}>
+                <input className="sinput" value={st.skydiveDeciderModel} placeholder={(st.skydiveDeciderProvider ?? "azure-decision") === "typesafe" ? "jev-latest" : "Decision-1.1"} onChange={(e) => { setDecCheck(null); save({ skydiveDeciderModel: e.target.value.trim() }); }} />
+              </Row>
+              <Row title={tr("接口地址", "API base")} desc={{ typesafe: tr("默认 https://api.typesafe.ai/v1", "Default https://api.typesafe.ai/v1"), "azure-decision": tr("Foundry 资源地址加 /providers/microsoft/v1，例如 https://你的资源.services.ai.azure.com/providers/microsoft/v1", "The Foundry resource plus /providers/microsoft/v1, e.g. https://your-resource.services.ai.azure.com/providers/microsoft/v1"), "azure-openai": tr("Azure OpenAI 资源的 /openai/v1，例如 https://你的资源.openai.azure.com/openai/v1", "The Azure OpenAI resource's /openai/v1, e.g. https://your-resource.openai.azure.com/openai/v1") }[st.skydiveDeciderProvider ?? "azure-decision"]}>
+                <input className="sinput" value={st.skydiveDeciderBaseUrl} placeholder={(st.skydiveDeciderProvider ?? "azure-decision") === "typesafe" ? "https://api.typesafe.ai/v1" : "https://…"} onChange={(e) => { setDecCheck(null); save({ skydiveDeciderBaseUrl: e.target.value.trim() }); }} />
+              </Row>
+              <Row title={tr("密钥所在的环境变量", "Key's environment variable")} desc={s.env.hasDeciderKey
+                ? tr(`已从环境变量 ${s.env.deciderKeyEnv} 读到（应用不保存、不显示密钥）`, `Read from the ${s.env.deciderKeyEnv} environment variable (the app never stores or shows it)`)
+                : tr(`没有找到。在 ~/.zshrc 里 export ${s.env.deciderKeyEnv}=…，然后重启应用；留空用默认变量名`, `Not found. export ${s.env.deciderKeyEnv}=… in ~/.zshrc, then restart the app; empty = the default name`)}>
+                <input className="sinput" value={st.skydiveDeciderKeyEnv ?? ""} placeholder={s.env.deciderKeyEnv} onChange={(e) => { setDecCheck(null); save({ skydiveDeciderKeyEnv: e.target.value.trim() }); }} />
+              </Row>
               <Row title={tr("测试连接", "Test connection")} desc={decCheck ?? tr("用一段编造的内容问一次，看模型、地址和密钥是否可用", "Asks once with made-up content to see whether the model, the address and the key work")}>
                 <button className="btn" disabled={!s.env.hasDeciderKey} onClick={async () => { setDecCheck(tr("正在询问…", "Asking…")); const r = await api.checkDecider(); setDecCheck(r.ok ? tr(`可用（${r.ms} ms，p=${r.p?.toFixed(2)}）`, `Works (${r.ms} ms, p=${r.p?.toFixed(2)})`) : tr(`不可用：${r.error}`, `Not available: ${r.error}`)); }}>{tr("测试", "Test")}</button>
               </Row>

@@ -25,7 +25,7 @@ The app does two things, and the **SkyLive** switch is the line between them: wh
 |---|---|---|
 | What it is | A real-time call with GPT-Live about what you say, share or show; work on your Mac is handed to Codex | While you talk or type, the app itself works in Mail, Calendar, Finder, Excel, the browser and your editor |
 | Voice, camera, screen | all there: start a call at the bottom right, then **+** → Camera, Share window or Share desktop; GPT-Live answers while looking | the call starts and the whole desktop is shared by itself; **+** shows one window or the camera instead |
-| Who decides who does it | gpt-live: it answers, or delegates to Codex (typing always goes to Codex) | the app's rules first, then the decision model jev-latest picks one of five ([below](#who-takes-a-request-and-how)) |
+| Who decides who does it | gpt-live: it answers, or delegates to Codex (typing always goes to Codex) | the app's rules first, then the decision model Microsoft-Decision-1.1 picks one of five ([below](#who-takes-a-request-and-how)) |
 | Who operates your apps | only Codex, with its own Computer Use | the app itself: gpt-realtime, terra or astra decide the steps, the app's helper `alc-input` presses and types; Codex only for heavy work |
 | Speed of a task in an app | often 1–3 minutes (5–14 s a step) | median about 18 s |
 | What you see and control | the conversation and Codex's task card | a capsule at the top: what it is doing, Run / Cancel for what can't be undone, Esc twice stops everything |
@@ -140,12 +140,13 @@ Act modes (Settings → SkyLive): **Background** (default; doesn't switch the fr
 
 </summary>
 
-![Azure Live for Codex at a glance: the app on your Mac, the models on Azure and TypeSafe, and Codex](docs/images/architecture.en.svg)
+![Azure Live for Codex at a glance: the app on your Mac, the models on Azure (Azure OpenAI and Foundry), and Codex](docs/images/architecture.en.svg)
 
 | Model | Where | Role |
 |---|---|---|
 | `gpt-live-1.2` | Azure | Voice and screen in real time: transcribes, answers, says the result. **Client delegation**: no background model in the session; GPT-Live only signals a hand-off and the app takes it from there |
-| `jev-latest` (decision model, optional) | TypeSafe | With SkyLive on, two decisions, text only, ~0.3 s each: **who takes a request** and **is it done** |
+| `Microsoft-Decision-1.1` (decision model, default) | Azure, your Foundry resource | With SkyLive on, two decisions: **who takes a request** (text, ~0.4 s) and **is it done** (text and the screenshot, ~0.5–2 s). It returns a probability for each option, never text ([choosing it](#the-decision-model-settings--skylive)) |
+| `jev-latest` (decision model, fallback) | TypeSafe | Answers when Microsoft-Decision fails or times out, or instead of it when no Foundry resource is set; text only, ~0.3 s |
 | `gpt-realtime-2.1` | Azure | In one go, silently: every step from the app's element list in one reply; text only |
 | `gpt-6.1-terra` | Azure | Simple operations in an app (the router's "several steps"): it looks at the screen, writes the next few actions, the Operator runs them |
 | `gpt-6.3-astra` | Azure | Harder operations (the router's "harder steps"): finding an email and using it, two apps, several files at once, editing a file in a project |
@@ -155,7 +156,7 @@ Act modes (Settings → SkyLive): **Background** (default; doesn't switch the fr
 
 ### Who takes a request, and how
 
-![Decision map: SkyLive on? → a fixed phrase? → heavy-work words? → jev-latest picks one of five; how each direction is done, what goes up a level, and what asks you first](docs/images/decisions.en.svg)
+![Decision map: SkyLive on? → a fixed phrase? → heavy-work words? → Microsoft-Decision picks one of five; how each direction is done, what goes up a level, and what asks you first](docs/images/decisions.en.svg)
 
 Who takes a request is decided once, up front. With SkyLive off, gpt-live decides (it answers, or hands the work to Codex; typing always goes to Codex) and the decision model is not asked: the app does not act on its own then. With SkyLive on, the app decides in this order, and the first match wins:
 
@@ -164,7 +165,7 @@ Who takes a request is decided once, up front. With SkyLive off, gpt-live decide
 3. **Logging in with a password**: it asks you first, fills in only the user name, and you type the password.
 4. **A fixed phrase** ("open X", "next slide"): done at once, no model, ~0.3 s.
 5. **Heavy-work words** (code, tests, scripts, git, the web): Codex, by rule.
-6. **Everything else: the decision model jev-latest picks one of five** (~0.3 s, text only):
+6. **Everything else: the decision model Microsoft-Decision-1.1 picks one of five** (~0.4 s, from the words and the app in front):
 
 | It picks | Who does it | For |
 |---|---|---|
@@ -174,7 +175,7 @@ Who takes a request is decided once, up front. With SkyLive off, gpt-live decide
 | Harder steps | gpt-6.3-astra | finding an email and using what it says, two apps, several files at once, editing a file in a project |
 | Heavy work | Codex | code, commands, long work |
 
-Without the decision model's key, or when it does not answer, the request goes to terra; a typed "answer" without a call also goes to terra, which reads the app. What one direction cannot finish goes on: gpt-realtime to terra, terra or astra to Codex. In every direction a step that can't be undone stops and asks you first, a task is done when jev-latest is sure (p ≥ 0.65) or the model doing it confirms it on the screenshot, and gpt-live tells you the result.
+When it fails or does not answer within 3 s, Jev is asked (when its key is set); with neither, the request goes to terra; a typed "answer" without a call also goes to terra, which reads the app. What one direction cannot finish goes on: gpt-realtime to terra, terra or astra to Codex. In every direction a step that can't be undone stops and asks you first, a task is done when the decision model is sure (p ≥ 0.65) — Microsoft-Decision looks at the screenshot as well as the text — or, when it is not, the model doing it confirms it on the screenshot; and gpt-live tells you the result.
 
 Each direction in full — every branch, and what each step depends on:
 
@@ -212,6 +213,40 @@ Each direction in full — every branch, and what each step depends on:
 ![5. Heavy work (Codex)](docs/images/scene-codex.en.svg)
 
 </details>
+
+### The decision model (Settings → SkyLive)
+
+A decision model does not write: given the situation and a closed question with fixed options, it returns a probability
+for each option. SkyLive asks it the two questions above. Three can be chosen in **Settings → SkyLive** (shown when
+"Check that it is done" is "Decision model first"):
+
+| Setting | What to set |
+|---|---|
+| **Decision model from** | **Azure: Microsoft-Decision (Foundry)** — the default; Azure OpenAI: Decisions (gpt-6-luna); TypeSafe: Jev |
+| **Model / deployment** | your deployment's name, e.g. `Decision-1.1` (Jev: `jev-latest`) |
+| **API base** | Microsoft-Decision: `https://<your-resource>.services.ai.azure.com/providers/microsoft/v1`; Decisions API: `https://<your-resource>.openai.azure.com/openai/v1`; Jev: `https://api.typesafe.ai/v1` |
+| **Key's environment variable** | the variable holding the key, exported in your login shell (empty = `AZURE_DECISION_API_KEY`, `AZURE_OPENAI_API_KEY` or `TYPESAFE_API_KEY`); the app never stores or shows the key |
+| **When it is not sure, ask** | the model doing the task (screenshot, ~3–5 s; default) · gpt-6-luna (screenshot, ~1–2 s) · Jev, then gpt-6-luna |
+| **In use now** | which one answers, whether it sees the screenshot, and which steps in when it fails |
+
+To use Microsoft-Decision, deploy `Microsoft-Decision-1.1` in a Foundry resource (Models → Deploy a base model,
+GlobalStandard) and copy its endpoint and key from the deployment's page. Until its address and key are set, Jev answers
+if `TYPESAFE_API_KEY` is there; with neither, requests go to terra and only the model doing a task checks it.
+
+How they compared (2026-12-31):
+
+| | Microsoft-Decision-1.1 | Jev | gpt-6-luna (Decisions API) |
+|---|---|---|---|
+| Who takes a request: 218 labelled requests (`dataset/router/`) | 192 (88.1 %) | 194 (89.0 %) | 178 (81.7 %) |
+| … of them the 36 everyday requests (`daily.json`) | **30** | 28 | 26 |
+| Time a decision, median / p90 | 0.40 / 0.43 s (cold start 1.5–2.6 s) | 0.29 / 0.35 s | 0.70 / 1.5–2.2 s |
+| Refused or failed | 0 of 218 | 0 of 218; 10 of 40 in the app the same morning (HTTP 451) | 0 of 218 |
+| Is it done (quick set in the app, 6 checks, all done) | 0.70–0.98, all sure, with the screenshot | 0.14–0.96: one "not done" that would go on to the planner model | — |
+| Sees the screenshot | yes (up to 8 images) | no | yes |
+
+The option descriptions were tuned on Jev (the held-out 34: Jev 33, Microsoft-Decision 29), so the router's numbers
+favour it; Microsoft-Decision is the default for the everyday requests, the screenshot at the done check and its
+reliability, with Jev as its fallback.
 
 ### How the routing was checked
 
@@ -274,7 +309,7 @@ Round-by-round records and the reason for each case: [test results](docs/TEST-RE
 
 </summary>
 
-1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy on the same Azure resource: `gpt-live-1.2`; `gpt-6.1-terra` for simple operations and `gpt-6.3-astra` for harder ones (Settings → SkyLive, both can be changed); `gpt-realtime-2.1` for what is done in one go. Optional: export `TYPESAFE_API_KEY` for the decision model that routes requests and checks they are done (Settings → SkyLive → Look and act, and the done check, where the model, its address and a connection test are). Codex's file access is read-only by default (Settings → Codex → File access); Full access lets Codex run commands and change files without approvals.
+1. **Prerequisites**: macOS 14 or later; the Codex CLI installed with an Azure provider configured, and its key variable (e.g. `AZURE_OPENAI_API_KEY`) exported in your login shell. Deploy on the same Azure resource: `gpt-live-1.2`; `gpt-6.1-terra` for simple operations and `gpt-6.3-astra` for harder ones (Settings → SkyLive, both can be changed); `gpt-realtime-2.1` for what is done in one go. Recommended: deploy `Microsoft-Decision-1.1` in a Foundry resource and export its key for the decision model that routes requests and checks they are done ([the decision model](#the-decision-model-settings--skylive)); `TYPESAFE_API_KEY` for Jev as its fallback (Settings → SkyLive → Look and act, and the done check, where the model, its address and a connection test are). Codex's file access is read-only by default (Settings → Codex → File access); Full access lets Codex run commands and change files without approvals.
 2. **Build**:
 
    ```bash
@@ -319,7 +354,7 @@ Tests touch only their own data: new files are moved to `~/E2E/quarantine` (neve
 - With Stage Manager, windows of background apps are only thumbnails and can't be captured; then it relies only on UI elements and on-screen text.
 - In windows with a very large number of UI elements (such as Finder's Recents), reading is cut off at 2.5 s and the list may be incomplete.
 - Pressing Esc twice stops SkyLive in any app (including in Calculator, where Esc twice clears the display).
-- The decision model sees text only (the request, the lines that ran, the text on screen), never the screenshot; the model doing the work (terra or astra) looks at the screenshot, and when it confirms a task is done, that stands.
+- The decision model decides who takes a request from the words and the app in front, not the screen. At the done check Microsoft-Decision and gpt-6-luna also see the screenshot (Jev does not); when the decision model is not sure, the model doing the work (terra or astra) looks at the screenshot, and when it confirms a task is done, that stands.
 - Azure's response time varies: terra's first token takes 1–4.5 s, so a turn is 2–6 s.
 - gpt-6.3-astra costs about 8 times terra per token: a harder request is about $0.13–0.17 on astra, a simple one $0.01–0.04 on terra.
 - Most of the cost is GPT-Live: billed by duration while the call is open, about $0.07 per minute with video, far more than terra — muting does not stop it. A call quiet for 3 minutes (nothing said, nothing running) hangs up by itself, with a notification; the shortcut or Start connects again.
