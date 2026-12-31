@@ -23,7 +23,7 @@ import { InputExecutor } from "./skydive/inputExecutor";
 import { EscDetector, emergencyStop } from "./skydive/stopWatch";
 import { projectRootOf, resolveSkydiveEffort, resolveSkydiveModel, skydiveCwd } from "./skydive/modelChoice";
 import { checkClick, decide, realtimeTools, route, type Route, type Step } from "./skydive/route";
-import { decisionAsk, DONE_P, NOT_P, type CheckInput } from "./planner/checker";
+import { chainDecide, decisionAsk, type CheckInput } from "./planner/checker";
 import { chooseHandler, decisionChoose } from "./skydive/router";
 import { layoutName, parseLayout } from "../shared/layout";
 import { taskIsRisky } from "./planner/gate";
@@ -71,7 +71,7 @@ const DEFAULT_SETTINGS: Settings = {
   saveConversations: true,
   saveRequests: true,
   skydiveDoneCheck: "decider",
-  skydiveDoneCheckFallback: "model",
+  skydiveDoneCheckChain: "decision-luna",
   skydiveRouter: "auto",
   skydiveDeciderProvider: "azure-decision",
   skydiveDeciderKeyEnv: "",
@@ -1166,7 +1166,7 @@ function plannerDeps(model?: string): PlannerDeps {
     // The done check (checker.ts), Settings → Skydive: the planner model (quality first, owner 2026-12-28), with a
     // decision model asked first when its key is set (TypeSafe Jev, as freefall): ~0.3 s; the planner model when unclear.
     check: state.settings.skydiveDoneCheck === "off" ? undefined : plannerStream(model),
-    decide: state.settings.skydiveDoneCheck === "decider" && decider() ? doneDecide(decider()!) : undefined,
+    decide: state.settings.skydiveDoneCheck === "decider" ? doneDecide() : undefined,
     stopped: () => plannerStop,
     log,
   };
@@ -1282,8 +1282,6 @@ function lunaDecider(): DeciderCfg | null {
   return codexCfg?.baseUrl && apiKey ? { provider: "azure-openai", baseUrl: codexCfg.baseUrl, model: DECIDER_DEFAULTS["azure-openai"].model, apiKey } : null;
 }
 
-const unsure = (p: number | null) => p === null || (p > NOT_P && p < DONE_P);
-
 /** The screenshot for a decision model, at most DECIDER_SHOT_W wide: Microsoft-Decision took a median 1.08 s (up to
  *  2.4 s) on a 1280-wide window, 0.65 s (at most 0.73 s) at 960, the same answers (0.95 / 0.23 against 0.95 / 0.17) —
  *  2026-12-31. The planner model keeps the full one. */
@@ -1297,28 +1295,44 @@ function deciderShot(jpeg: string | null): string | null {
   } catch { return jpeg; }
 }
 
-function doneDecide(cfg: DeciderCfg): (c: CheckInput) => Promise<number | null> {
+/** TypeSafe's Jev, when its key is set (the done check's stand-in, or its first step). */
+function typesafeDecider(): DeciderCfg | null {
+  const k = childEnv[DECIDER_DEFAULTS.typesafe.keyEnv];
+  return k ? { provider: "typesafe", baseUrl: DECIDER_DEFAULTS.typesafe.baseUrl, model: DECIDER_DEFAULTS.typesafe.model, apiKey: k } : null;
+}
+
+/** The done check's chain (Settings → SkyLive → "Is it done: ask"; owner, 2026-12-31). The default asks the decision
+ *  model with the text first (~0.4 s, like Jev), and only when it is not sure a model that sees the screenshot
+ *  (gpt-6-luna): Microsoft-Decision with the screenshot took ~2 s a check in the app (1.9–3.4 s, also at 960 wide),
+ *  Jev + gpt-6-luna was right 10 of 10 at ~0.5 s. Jev stands in when the first one gives no answer; the planner model
+ *  decides when no one is sure (checkTiered). */
+function doneDecide(): ((c: CheckInput) => Promise<number | null>) | undefined {
+  const dec = decider(), jev = typesafeDecider(), luna = lunaDecider();
+  const chain = state.settings.skydiveDoneCheckChain ?? "decision-luna";
+  type Step = { name: string; ask: (c: CheckInput) => ReturnType<typeof decisionAsk>; onlyIfNoAnswer?: boolean };
+  const text = (cfg: DeciderCfg, name: string): Step => ({ name, ask: (c) => decisionAsk(cfg, c, { images: false }) });
+  const image = (cfg: DeciderCfg, name: string): Step => ({ name, ask: (c) => decisionAsk(cfg, c) });
+  const steps: Step[] = [];
+  const first = chain === "jev-luna" ? jev : dec;
+  if (chain === "decision-image") { if (dec) steps.push(image(dec, `${dec.provider} + screenshot`)); }
+  else if (first) steps.push(text(first, `${first.provider} (text)`));
+  // The stand-in: Jev for the decision model, the decision model for Jev — only when the first gave no answer.
+  const standIn = first?.provider === "typesafe" ? (dec && dec.provider !== "typesafe" ? dec : null) : jev;
+  if (standIn) steps.push({ ...text(standIn, `${standIn.provider} (text, stand-in)`), onlyIfNoAnswer: true });
+  if (chain !== "decision-image") {
+    const img = chain === "decision-decision" ? (dec && DECIDER_DEFAULTS[dec.provider].images ? dec : null) : luna;
+    if (img) steps.push(image(img, `${img.provider === "azure-openai" ? "gpt-6-luna" : img.provider} + screenshot`));
+  }
+  if (!steps.length) return undefined;
   const shadows = shadowDeciders();
-  const fb = fallbackDecider();
   return async (full) => {
     const c = { ...full, image: deciderShot(full.image) };
-    const [first, ...others] = await Promise.all([decisionAsk(cfg, c), ...shadows.map((x) => decisionAsk(x, c))]);
-    let a = first;
-    if (a.p === null && fb) { a = await decisionAsk(fb, c); log("planner.check.fallback", { from: cfg.provider, error: first.error, p: a.p, ms: a.ms }); }
-    log("planner.check.decider", { provider: cfg.provider, p: a.p, ms: a.ms, image: a.image, error: a.error });
-    // Not sure: the fallback the settings name, before the planner model is asked (checkTiered).
-    const how = state.settings.skydiveDoneCheckFallback;
-    if (unsure(a.p) && how !== "model") {
-      const t0 = Date.now();
-      let p = a.p;
-      if (how === "jev-luna" && fb && cfg.provider !== "typesafe") { const j = await decisionAsk(fb, c); if (!unsure(j.p)) p = j.p; log("planner.check.fallback", { to: "jev", p: j.p, ms: j.ms }); }
-      const luna = lunaDecider();
-      if (unsure(p) && luna) { const l = await decisionAsk(luna, c); if (l.p !== null) p = l.p; log("planner.check.fallback", { to: "gpt-6-luna", p: l.p, ms: l.ms, image: l.image, error: l.error }); }
-      log("planner.check.fallback.end", { how, p, ms: Date.now() - t0 });
-      return p;
-    }
-    others.forEach((b, i) => log("planner.check.shadow", { provider: shadows[i]!.provider, model: shadows[i]!.model, p: b.p, ms: b.ms, image: b.image, error: b.error, primary: a.p }));
-    return a.p;
+    const t0 = Date.now();
+    const shadowRuns = shadows.map((x) => decisionAsk(x, c));
+    const p = await chainDecide(c, steps, (name, r) => log("planner.check.step", { name, p: r.p, ms: r.ms, error: r.error }));
+    log("planner.check.decider", { provider: chain, p, ms: Date.now() - t0 });
+    (await Promise.all(shadowRuns)).forEach((b, i) => log("planner.check.shadow", { provider: shadows[i]!.provider, model: shadows[i]!.model, p: b.p, ms: b.ms, image: b.image, error: b.error, primary: p }));
+    return p;
   };
 }
 
@@ -2364,7 +2378,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveSettings, async (e, patch: Partial<Settings>) => {
     if (!fromWin(e)) return null;
-    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveFullScreen", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveStrongModel", "saveConversations", "saveRequests", "skydiveDoneCheck", "skydiveDoneCheckFallback", "skydiveRouter", "skydiveDeciderProvider", "skydiveDeciderKeyEnv", "skydiveDeciderModel", "skydiveDeciderBaseUrl", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
+    const allowed: (keyof Settings)[] = ["liveModel", "fallbackLiveModel", "voice", "codexModel", "effort", "sandbox", "sendKeyframes", "codexPath", "allowComputerUse", "skydiveModel", "skydiveEffort", "skydiveMouseTakeover", "skydiveDirectClick", "skydiveFullScreen", "skydiveRoute", "skydiveRealtimeModel", "skydivePlanner", "skydivePlannerModel", "skydiveStrongModel", "saveConversations", "saveRequests", "skydiveDoneCheck", "skydiveDoneCheckChain", "skydiveRouter", "skydiveDeciderProvider", "skydiveDeciderKeyEnv", "skydiveDeciderModel", "skydiveDeciderBaseUrl", "skydiveShortcut", "skydiveActMode", "skydiveAppNotes", "maskPasswordApps", "backend", "workspace", "language"];
     const prev = state.settings;
     const next = { ...prev };
     for (const k of allowed) if (k in patch) (next as any)[k] = (patch as any)[k];

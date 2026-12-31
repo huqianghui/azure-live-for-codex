@@ -59,10 +59,12 @@ export interface Settings {
    *  first and the planner model only when it is not clear (the planner model alone when no decider key is set);
    *  "model" the planner model only; "off" no check. */
   skydiveDoneCheck: "decider" | "model" | "off";
-  /** When the decision model is not sure whether a task is done (or does not answer): "model" leaves it to the planner
-   *  model with the screenshot (as before); "luna" asks gpt-6-luna (Azure OpenAI Decisions API) with the screenshot;
-   *  "jev-luna" asks Jev with the text first, then gpt-6-luna. */
-  skydiveDoneCheckFallback: "model" | "luna" | "jev-luna";
+  /** Who checks whether a task is done, in turn (src/main/main.ts doneDecide): "decision-luna" — the decision model with
+   *  the text, then gpt-6-luna with the screenshot when it is not sure (default); "jev-luna" — Jev with the text, then
+   *  gpt-6-luna; "decision-decision" — the decision model with the text, then with the screenshot; "decision-image" — the
+   *  decision model with the screenshot at once. Jev or the decision model stands in when the first gives no answer;
+   *  the planner model decides when no one is sure. */
+  skydiveDoneCheckChain: "decision-luna" | "jev-luna" | "decision-decision" | "decision-image";
   /** Who takes a request in Skydive (src/main/skydive/router.ts): "auto" — rules, then the decision model, pick gpt-live
    *  (answer), gpt-realtime (one step), the planner loop or Codex; "planner" — every request to the planner loop. */
   skydiveRouter: "auto" | "planner";

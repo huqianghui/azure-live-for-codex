@@ -157,7 +157,7 @@ def routing():
         ("C", "SkyLive 边看边做", "在当前应用里一步一步做", SK, SKS, "gsk", "cursor", "gpt-6.1-terra · Decision-1.1",
          "“在 A1 输入客户，B1 输入金额……”",
          ["截图+元素", "terra 写一行", "安全关 → 执行", "看结果", "完成检查"], "中位 14 秒", 5.0,
-         "完成检查：决策模型 Decision-1.1 看文字和截图先判断，拿不准再问 terra；没做完就回去补，最多两次"),
+         "完成检查：Decision-1.1 先看文字，拿不准由 gpt-6-luna 看截图，再拿不准问 terra；没做完就回去补，最多两次"),
         ("D", "交给 Codex", "读代码、跑命令、跨应用", CX, CXS, "gcx", "terminal", "Codex 自己配置的模型",
          "“帮我检查当前项目，先不要改代码”",
          ["Live 委托 / SkyLive 交接", "应用拼出任务 + 截图", "Codex 执行", "Live 说出结论"], "1–3 分钟", 7.0,
@@ -370,7 +370,7 @@ OVERVIEW = {
                apps="你的应用", apps_l=["日历、邮件、访达", "Safari、Excel……"],
                azure="Azure OpenAI（你的资源）", ts="Foundry（你的资源）", codex="Codex（本机）",
                m_live=("gpt-live-1.2", "语音、看画面、直接回答"), m_plan=("gpt-6.1-terra · gpt-6.3-astra", "边看边做：简单的 terra，难的 astra"),
-               m_rt=("gpt-realtime-2.1", "一次做完：静默，只输出文字"), m_jev=("Decision-1.1", "决策模型：谁来接、做完了吗（看截图）"),
+               m_rt=("gpt-realtime-2.1", "一次做完：静默，只输出文字"), m_jev=("Decision-1.1", "决策模型：谁来接、做完了吗（看文字）"),
                m_cx=("codex app-server", "重活：代码、命令、跨应用"),
                scenes=["1 问问题", "2 一次做完", "3 在应用里做事", "4 撤不回的事", "5 本机的重活"]),
     "en": dict(out="docs/images/architecture.en.svg", title="Azure Live for Codex overview", desc="The modules and models; each scene has its own diagram (docs/ARCHITECTURE.md).",
@@ -383,7 +383,7 @@ OVERVIEW = {
                apps="Your apps", apps_l=["Calendar, Mail, Finder", "Safari, Excel, …"],
                azure="Azure OpenAI (your resource)", ts="Foundry (your resource)", codex="Codex (your Mac)",
                m_live=("gpt-live-1.2", "voice, screen, answers"), m_plan=("gpt-6.1-terra · gpt-6.3-astra", "look and act: terra; astra if harder"),
-               m_rt=("gpt-realtime-2.1", "in one go, silent: text only"), m_jev=("Decision-1.1", "decision model: who? done? (screen too)"),
+               m_rt=("gpt-realtime-2.1", "in one go, silent: text only"), m_jev=("Decision-1.1", "decision model: who? done? (text)"),
                m_cx=("codex app-server", "heavy work"),
                scenes=["1 Ask", "2 In one go", "3 Act in an app", "4 Can't be undone", "5 Heavy work"]),
 }
@@ -565,7 +565,7 @@ def scene_act():
         (r[1], t("应用 + 路由器", "the app + router"), t("固定说法？谁来接", "fixed phrase? who?"), TS),
         (r[2], "terra / astra", t("写几行；难的用 astra", "lines; astra if harder"), SK),
         (r[3], t("操作助手", "the Operator"), t("alc-input 调系统接口", "alc-input, macOS APIs"), SK),
-        (r[4], t("Decision → 做的模型", "Decision → the doer"), t("做完了吗", "is it done?"), TS),
+        (r[4], t("Decision → luna → 做的模型", "Decision → luna → the doer"), t("做完了吗", "is it done?"), TS),
         (r[5], "gpt-live-1.2", t("一句话说结果", "one sentence"), AZ)])
     node(g, 40, y, 200, 140, t("你的请求", "Your request"), [t("说：“明天 11 点和 Sam", "say: \"Coffee with Sam"), t("喝咖啡，加到日历”", "at 11 tomorrow\""), t("或在胶囊里打字", "or type in the capsule")], OR, ORS, icon="chat")
     node(g, 280, y, 230, 140, t("gpt-live 转文字", "gpt-live transcribes"), [t("你说完一句，应用就接过", "the app takes the sentence"), t("不等 Live 委托", "without waiting for Live"), t("（打字跳过这一步）", "(typing skips this)")], AZ, AZS, model="gpt-live-1.2", icon="chat")
@@ -589,7 +589,7 @@ def scene_act():
     for x in xs[:-1]:
         arrow(g, f"M{x + 200},{y2 + 139} H{x + 220}", SK)
     dy = y2 + 290
-    diamond(g, 640, dy, 280, 100, [t("写了 done？做完了吗？", "Done, and is it done?")], TS, "Decision → terra / astra")
+    diamond(g, 640, dy, 280, 100, [t("写了 done？做完了吗？", "Done, and is it done?")], TS, "Decision → luna → terra / astra")
     arrow(g, f"M1040,{y2 + 214} V{dy} H780", SK)
     arrow(g, f"M500,{dy} H160 V{y2 + 214}", SK, t("否：下一轮", "no: next turn"), 330, dy)
     node(g, 490, y2 + 360, 300, 66, t("是 → 告诉你", "Yes → tells you"), [t("胶囊显示结果，gpt-live 说一句", "the capsule; gpt-live, one sentence")], AZ, AZS)
@@ -624,13 +624,13 @@ def scene_act():
         (t("③ 边看边做：terra / astra", "③ Look and act: terra / astra"), t("同一 Azure 资源上部署，要能读图片", "deployed on the same resource, with images"), t("只能用 gpt-realtime 一次做完（场景 2）", "only gpt-realtime's one step (scene 2)")),
         (t("③ 截图", "③ Screenshot"), t("屏幕录制权限", "Screen Recording permission"), t("只用元素名单", "the element list only")),
         (t("③ 快捷动作（AppleScript）", "③ Shortcut actions"), t("第一次操作某个应用时允许“自动化”", "Automation allowed for that app"), t("改为在界面上点", "it clicks in the window instead")),
-        (t("④ 检查：Decision-1.1", "④ Check: Decision-1.1"), t("Foundry 部署 Decision-1.1；设置里选“先用决策模型”", "Foundry deployment Decision-1.1; decision model first"), t("只用正在做的模型检查", "the model doing it checks alone")),
+        (t("④ 检查：Decision → gpt-6-luna", "④ Check: Decision → gpt-6-luna"), t("Decision-1.1 看文字；gpt-6-luna 看截图（Azure OpenAI 上部署）", "Decision-1.1 reads the text; gpt-6-luna the screenshot"), t("只用正在做的模型检查", "the model doing it checks alone")),
         (t("④ 检查：terra / astra", "④ Check: terra / astra"), t("正在做的模型本身", "the model doing it"), t("设置成“关闭”就不检查", "set to Off: no check")),
         (t("交给 Codex", "Hand to Codex"), t("codex app-server；预热好的执行线程", "codex app-server; a warmed-up thread"), t("告诉你做不完", "says it could not finish")),
     ], SK)
     ns = [
         t("terra / astra 每轮拿到：目标窗口截图、带编号的元素（#3 button \"New Note\"）、屏幕文字、菜单命令、这个应用的备注；最多写 6 行就停下来看结果。", "Each turn: the screenshot, numbered elements (#3 button \"New Note\"), text, menus, the app's notes; at most 6 lines, then it looks."),
-        t("完成检查：Decision-1.1 看文字和截图，只回答“做完的概率”，p ≥ 0.65 算做完；否则由正在做的模型看新截图判断，它确认做完就算数。设置里可换模型或关闭。", "The done check: Decision-1.1, from the text and the screenshot, p ≥ 0.65 is done; otherwise the model doing it looks; its done stands."),
+        t("完成检查：Decision-1.1 看文字，只回答“做完的概率”，p ≥ 0.65 算做完；拿不准由 gpt-6-luna 看截图，再拿不准由正在做的模型看新截图判断，它确认做完就算数。设置里可换顺序或关闭。", "The done check: Decision-1.1 from the text, p ≥ 0.65 is done; unsure, gpt-6-luna looks at the screenshot, then the model doing it; its done stands."),
         t("实测（0.2.13.0，freefall 的 100 题）：计分 96 题全过，通过题中位 17.4 秒；交给 Codex 4 题；难的几步交给 astra 后，挑出的 8 道全过。", "Measured (0.2.13.0, freefall's 100 cases): all 96 scored pass, median 17.4 s; 4 to Codex; the 8 harder cases sent to astra all pass."),
     ]
     notes(g, y, t("要点", "What matters"), ns, SK)
@@ -840,9 +840,9 @@ def decision_map():
     node(g, 40, ye, 1120, 66, t("做不成就往下交", "What one can't finish goes on"), [t("gpt-realtime 做不成 → terra　·　terra、astra 写 handoff 或到上限（12 轮 / 110 秒）→ Codex　·　Codex 做不完 → 告诉你", "gpt-realtime fails → terra  ·  terra or astra hands off or hits the limit (12 turns / 110 s) → Codex  ·  Codex can't → it says so")], MUTED, GRS)
     yq = ye + 96
     g.card(40, yq, 1120, 200, t("决策模型的第二个判断：做完了吗？（terra、astra 写下“做完了”时）", "Its second question: is it done? (when terra or astra writes done)"), "gts", "shield")
-    node(g, 60, yq + 60, 340, 120, t("它看到什么", "What it sees"), [t("任务、执行过的每一行和结果", "the task, every line and result"), t("屏幕上的文字，加上截图", "the text on screen and the screenshot")], TS, TSS)
-    diamond(g, 600, yq + 120, 300, 100, [t("做完的把握 p", "How sure: p")], TS, "Decision-1.1")
-    node(g, 800, yq + 60, 340, 120, t("结果", "Then"), [t("p ≥ 0.65 → 做完", "p ≥ 0.65 → done"), t("否则正在做的模型看截图判断", "else the model doing it looks"), t("它确认做完就算数；没做完就补", "its done stands; else it goes on")], TS, TSS)
+    node(g, 60, yq + 60, 340, 120, t("它看到什么", "What it sees"), [t("任务、执行过的每一行和结果", "the task, every line and result"), t("屏幕上的文字（拿不准再看截图）", "the text on screen (the screenshot if unsure)")], TS, TSS)
+    diamond(g, 600, yq + 120, 300, 100, [t("做完的把握 p", "How sure: p")], TS, "Decision → gpt-6-luna")
+    node(g, 800, yq + 60, 340, 120, t("结果", "Then"), [t("p ≥ 0.65 → 做完", "p ≥ 0.65 → done"), t("拿不准：gpt-6-luna 看截图，再问正在做的模型", "unsure: gpt-6-luna, then the doer"), t("它确认做完就算数；没做完就补", "its done stands; else it goes on")], TS, TSS)
     arrow(g, f"M400,{yq + 120} H450", TS)
     arrow(g, f"M750,{yq + 120} H800", TS)
     for x in (xs[2], xs[3]):
@@ -858,7 +858,7 @@ def decision_map():
         (t("重活", "codex"), t("整个项目、命令、测试、上网查新、大批文件、长任务", "a project, commands, tests, the web, long work"), t("改一个已知文件：不是这个", "editing one known file: not this")),
     ], TS, (t("选它，当…", "Pick it when"), t("不是它，当…", "Not it when")))
     ns = [
-        t("“应用”就是这个 app 自己的代码：不用模型，按固定规则判断；决策模型判断交给谁时看文字，判断做完时还看截图；它出错时由 Jev 接替。", "\"The app\" is this app's own code, no model; the decision model reads the text, and the screenshot too at the done check; Jev steps in when it fails."),
+        t("“应用”就是这个 app 自己的代码：不用模型，按固定规则判断；决策模型看文字，检查做完了吗拿不准时由 gpt-6-luna 看截图；它出错时由 Jev 接替。", "\"The app\" is this app's own code, no model; the decision model reads the text; unsure at the done check, gpt-6-luna looks at the screenshot; Jev steps in when it fails."),
         t("路由评测（218 句，五选一）：Decision-1.1 192 句（日常 36 句里 30 句），中位 0.40 秒；Jev 194 句（日常 28 句），0.29 秒；gpt-6-luna 178 句，0.70 秒。", "Router eval (218, five ways): Decision-1.1 192 (daily 30 of 36), median 0.40 s; Jev 194 (daily 28), 0.29 s; gpt-6-luna 178, 0.70 s."),
         t("应用里实测：路由 52 次，中位 0.50 秒；交给 astra 的 8 道难题全过（搬照片：terra 160–190 秒，astra 36 秒）。", "In the app: 52 routes, median 0.50 s; the 8 harder cases sent to astra all pass (photos: terra 160–190 s, astra 36 s)."),
     ]
