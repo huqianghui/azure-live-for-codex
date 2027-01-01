@@ -290,8 +290,13 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
                 <select className="sselect" value={st.skydiveDeciderProvider ?? "azure-decision"} onChange={(e) => {
                   setDecCheck(null);
                   const provider = e.target.value as Settings["skydiveDeciderProvider"];
+                  // Keep what was filled in for this provider: choosing Microsoft-Decision again wiped its address and key
+                  // variable, and the done check quietly went to Jev (2026-12-31). Only another provider's values are reset.
                   const d = { typesafe: { model: "jev-latest", base: "https://api.typesafe.ai/v1" }, "azure-decision": { model: "Decision-1.1", base: "" }, "azure-openai": { model: "gpt-6-luna", base: "" } }[provider];
-                  save({ skydiveDeciderProvider: provider, skydiveDeciderModel: d.model, skydiveDeciderBaseUrl: d.base, skydiveDeciderKeyEnv: "" });
+                  const base = st.skydiveDeciderBaseUrl ?? "";
+                  const fits = provider === "typesafe" ? /typesafe/i.test(base) : provider === "azure-decision" ? /services\.ai\.azure\.com|\/providers\/microsoft/i.test(base) : /openai\.azure\.com|\/openai\/v1/i.test(base);
+                  const keyFits = provider !== "typesafe" && !!st.skydiveDeciderKeyEnv && !/TYPESAFE/i.test(st.skydiveDeciderKeyEnv);
+                  save({ skydiveDeciderProvider: provider, skydiveDeciderModel: fits && st.skydiveDeciderModel ? st.skydiveDeciderModel : d.model, skydiveDeciderBaseUrl: fits ? base : d.base, skydiveDeciderKeyEnv: keyFits || (provider === "typesafe" && /TYPESAFE/i.test(st.skydiveDeciderKeyEnv ?? "")) ? st.skydiveDeciderKeyEnv : "" });
                 }}>
                   <option value="azure-decision">{tr("Azure：Microsoft-Decision（Foundry）", "Azure: Microsoft-Decision (Foundry)")}</option>
                   <option value="azure-openai">{tr("Azure OpenAI：Decisions（gpt-6-luna）", "Azure OpenAI: Decisions (gpt-6-luna)")}</option>
