@@ -147,4 +147,4 @@
 | `daily-teams-003-call` |  | send | 用 Teams 给 {person:A} 打个语音电话 | teams, confirm, daily |  | 草稿：测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面 |  |  | 0 |
 | `daily-teams-004-reply` |  | send | 回一下 {person:A} 刚发的消息，就说好的，没问题 | teams, confirm, daily |  | 草稿：测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面 |  |  | 0 |
 | `daily-teams-005-move-meeting` |  | send | 把明天和 {person:A} 的那个会改到后天同一个时间 | teams, calendar, confirm, daily |  | 草稿：测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面 |  |  | 0 |
-| `daily-teams-006-common-slot` |  | send | 找个我和 {person:A}、{person:B} 都有空的时间，下周约一个小时的会 | teams, calendar, multi-step, confirm, daily |  | 草稿：测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面 |  |  | 0 |
+| `daily-teams-006-common-slot` |  | send | 找个我和 {person:A} 都有空的时间，下周约一个小时的会 | teams, calendar, multi-step, confirm, daily |  | 草稿：测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面 |  |  | 0 |

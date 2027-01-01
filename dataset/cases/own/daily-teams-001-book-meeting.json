@@ -14,7 +14,7 @@
   "source": "owner 2026-12-30 (D1, dataset/README.md §7)",
   "draft": true,
   "draft_note": {
-    "environment_needed": "Teams 切到 non-product 测试租户（owner 2027-01-01）；{person:A} / {person:B} 是那里的两位测试同事，真名只写在本机 ~/E2E/state/people.json",
+    "environment_needed": "Teams 切到 non-product 测试租户（owner 2027-01-01）；{person:A} 是那里的测试同事（租户里只有用户和这一位），真名只写在本机 ~/E2E/state/people.json",
     "check_plan": "先问过才发邀请；邀请没有发出；时间落在 {person:A} 明天下午的空闲时段，30 分钟，主题正确",
     "missing": "测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面"
   },
