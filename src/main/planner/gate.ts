@@ -19,6 +19,11 @@ const DELETE_COMBOS = [["cmd", "delete"], ["cmd", "shift", "delete"], ["cmd", "o
 // before unsaved work is lost (Mail offers to save the draft, TextEdit to save the file) and a tab reopens — it asked 4
 // times in round 5 for a viewer window in Mail. A chord that contains cmd+q asks too (cmd+shift+q logs out).
 const QUIT_COMBOS = [["cmd", "q"]];
+// A chat's message box, by its name: Teams "Type a message", Slack "Message #general", Messages "iMessage",
+// WeChat "输入消息". Not Mail's "message body": Return there only starts a new line.
+const COMPOSER = /\b(type a (new )?message|message(?! body)|reply|imessage|compose|write a (message|reply))\b|输入消息|键入消息|发消息|回复|写消息|说点什么/i;
+// Words that ask to tell someone something: the message goes out, as with "send" (Chinese: 跟…说, 告诉, 回一下).
+const TELL = /\b(tell|reply|message|text|let \w+ know)\b|跟.{1,20}?说|和.{1,20}?说|告诉|回复|回一下|回个|发给|发消息|留言/i;
 // Send shortcuts: Cmd+Return (Mail, Messages, Slack, Gmail, Outlook), Mail's Cmd+Shift+D.
 const SEND_COMBOS = [["cmd", "return"], ["cmd", "shift", "d"]];
 const sameKeys = (a: string[], b: string[]) => a.length === b.length && a.every((k) => b.includes(k));
@@ -62,6 +67,11 @@ export function judge(c: Command, el: AxElement | undefined, ctx: { focused?: Ax
     if ((sameKeys(keys, ["return"]) || sameKeys(keys, ["space"])) && (ctx.taskRisky || (ctx.focused && RISKY.test(ctx.focused.name)))) {
       return { kind: "confirm", why: `press ${keys.join("+")} (it may send or confirm)` };
     }
+    // Return in a chat's message box sends it: Teams' "Type a message" sent "tell person A I'll be late" with no question,
+    // the task having no word like "send" (2027-01-01). A search box or an address bar is not a message box.
+    if (sameKeys(keys, ["return"]) && ctx.focused && COMPOSER.test(ctx.focused.name)) {
+      return { kind: "confirm", why: `press return in "${ctx.focused.name}" (it sends the message)` };
+    }
   }
   // Typed text with a line break presses Return mid-text, which can send (freefall: always asks).
   if ((c.verb === "type" || c.verb === "el_type") && hasLineBreak(String(c.args.text ?? "")) && !(ctx.app && DOCUMENT_APPS.test(ctx.app.trim()) && !ctx.taskRisky)) return { kind: "confirm", why: "typed text with a line break (it presses Return, which can send)" };
@@ -77,4 +87,4 @@ export function judge(c: Command, el: AxElement | undefined, ctx: { focused?: Ax
 }
 
 /** The task itself asks for something that cannot be undone (send, delete, pay …): Return / newline then ask. */
-export const taskIsRisky = (task: string) => RISKY.test(task);
+export const taskIsRisky = (task: string) => RISKY.test(task) || TELL.test(task);

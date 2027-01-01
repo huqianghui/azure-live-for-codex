@@ -10,7 +10,11 @@
 - **The new Teams is seen at all.** Its window is drawn by a Chromium helper app (Microsoft Teams WebView), which was
   never asked for its accessibility tree: 0 elements, so SkyLive could not press anything in Teams. Now 55–64 (the chat
   list, Audio call, Type a message, Send), also right after Teams starts. In the test tenant SkyLive sent a chat message
-  to a colleague in 15 s and deleted it again (asked first) in ~35 s.
+  to a colleague in 18 s and deleted it again in 29 s, each asked first.
+- **Return in a chat's message box asks first.** "Tell Alex I'll be ten minutes late" was sent in Teams with no
+  question: the request had no word like "send" and "Type a message" was not a risky name. Now Return in a message
+  box (Teams, Slack, Messages, WeChat; not Mail's body, where it is a new line) asks, and asking to tell, reply to or
+  message someone counts as sending.
 
 ## 0.2.24.0 (2027-01-01)
 

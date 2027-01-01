@@ -472,3 +472,25 @@ describe("script actions in the log (R22: what is written never goes to the log)
     expect(scriptForLog("script not json")).toBe("(unreadable)");
   });
 });
+
+import { taskIsRisky } from "../src/main/planner/gate";
+
+describe("a chat message (2027-01-01: Teams sent one with no question)", () => {
+  const box = { role: "AXTextArea", name: "Type a message" } as never;
+  it("Return in a message box asks", () => {
+    expect(judge({ verb: "press", args: { keys: ["return"] }, raw: "", index: 0, source: null }, undefined, { focused: box, taskRisky: false }).kind).toBe("confirm");
+  });
+  it("Return in Mail's message body does not (a new line)", () => {
+    expect(judge({ verb: "press", args: { keys: ["return"] }, raw: "", index: 0, source: null }, undefined, { focused: { role: "AXTextArea", name: "message body" } as never, taskRisky: false }).kind).toBe("allow");
+  });
+  it("Return in a search box does not", () => {
+    expect(judge({ verb: "press", args: { keys: ["return"] }, raw: "", index: 0, source: null }, undefined, { focused: { role: "AXTextField", name: "Search" } as never, taskRisky: false }).kind).toBe("allow");
+  });
+  it("telling someone something is a sending task", () => {
+    expect(taskIsRisky("在 Teams 上找 Alex Chen，跟对方说我今天会晚十分钟到")).toBe(true);
+    expect(taskIsRisky("回一下对方刚发的消息，就说好的")).toBe(true);
+    expect(taskIsRisky("tell Alex I'll be late")).toBe(true);
+    expect(taskIsRisky("在笔记里搜一下讲绿萝的那篇文章，打开它")).toBe(false);
+    expect(taskIsRisky("打开 OneDrive 文件夹")).toBe(false);
+  });
+});
