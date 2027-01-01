@@ -59,7 +59,7 @@ let liveRestarted = false;
 async function ensureApp() {
   silence();
   try { await state(); } catch {
-    spawn("open", ["-g", "-n", "/Applications/Azure Live for Codex.app", "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", `--alc-e2e-audio=${silence()}`, ...(process.env.ALC_SHADOW_DECIDER ? [`--alc-shadow-decider=${process.env.ALC_SHADOW_DECIDER}`] : [])], { stdio: "ignore" });
+    spawn("open", ["-g", "-n", "/Applications/Azure Live for Codex.app", "--args", `--remote-debugging-port=${PORT}`, "--alc-lang=zh", `--alc-e2e-audio=${silence()}`, ...(process.env.ALC_SHADOW_DECIDER ? [`--alc-shadow-decider=${process.env.ALC_SHADOW_DECIDER}`] : []), ...(process.env.ALC_FORCE_HANDLER ? [`--alc-force-handler=${process.env.ALC_FORCE_HANDLER}`] : [])], { stdio: "ignore" });
     for (let i = 0; i < 60; i++) { await sleep(500); try { await state(); break; } catch {} }
   }
   // The page answers before its state is there: the first case of a run read undefined and failed as a harness error

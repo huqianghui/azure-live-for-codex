@@ -1447,7 +1447,12 @@ async function actSilently(text: string, input: "voice" | "text" = "voice", hop 
   // or set to "always the planner", every request goes to the planner loop as before.
   if (state.settings.skydivePlanner && hop === 0 && skydive.state.active && executorTrusted && modeRules(actMode()).acts && codexCfg?.baseUrl && apiKey && only !== "realtime") {
     if (state.settings.skydiveRouter !== "planner") {
-      const pick = await chooseHandler(text, axList?.app ?? "", routerChoose());
+      // Tests only: --alc-force-handler=answer|realtime|planner|strong|codex skips the router, to find by running it
+      // which one does a request best where the label is a judgement call (dataset/router/daily.json "unsure").
+      const forced = app.commandLine.getSwitchValue("alc-force-handler");
+      const pick = ["answer", "realtime", "planner", "strong", "codex"].includes(forced)
+        ? { handler: forced as "answer", by: "forced", confidence: 1, ms: 0 }
+        : await chooseHandler(text, axList?.app ?? "", routerChoose());
       log("skydive.router", { handler: pick.handler, by: pick.by, p: pick.confidence, ms: pick.ms, input, app: axList?.app });
       if (pick.handler === "codex") {
         prepared?.session.close(); prepared = null; axBusy = false;
