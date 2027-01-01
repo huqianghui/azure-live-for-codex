@@ -461,9 +461,34 @@ func isElectron(_ app: NSRunningApplication) -> Bool {
   if let c = chromiumCache[url.path] { return c }
   let fw = url.appendingPathComponent("Contents/Frameworks")
   let names = (try? FileManager.default.contentsOfDirectory(atPath: fw.path)) ?? []
-  let yes = names.contains { $0.hasSuffix(" Framework.framework") }
+  let yes = names.contains { $0.hasSuffix(" Framework.framework") } || !webHelperPaths(url).isEmpty
   chromiumCache[url.path] = yes
   return yes
+}
+
+/// Helper apps inside the bundle that carry a Chromium engine: the new Teams draws its whole window in
+/// "Microsoft Teams WebView.app" (Microsoft Edge Framework, in Contents/Helpers), while its own Frameworks hold only
+/// MSWebView2.framework. Its window's "Web content" group was empty (0 elements, 2027-01-01) until that helper
+/// process was asked for its accessibility tree; then 55 elements (the chat list, Audio call, Type a message, Send).
+func webHelperPaths(_ url: URL) -> [String] {
+  let dir = url.appendingPathComponent("Contents/Helpers")
+  let apps = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasSuffix(".app") }
+  return apps.map { dir.appendingPathComponent($0).path }.filter { p in
+    let f = ((try? FileManager.default.contentsOfDirectory(atPath: p + "/Contents/Frameworks")) ?? [])
+    return f.contains { $0.hasSuffix(" Framework.framework") }
+  }
+}
+
+/// Ask an app's Chromium helper processes (webHelperPaths) to build their accessibility trees.
+func askWebHelpers(_ app: NSRunningApplication) {
+  guard let url = app.bundleURL else { return }
+  let paths = webHelperPaths(url)
+  if paths.isEmpty { return }
+  for r in NSWorkspace.shared.runningApplications where paths.contains(where: { r.bundleURL?.path == $0 }) {
+    let h = AXUIElementCreateApplication(r.processIdentifier)
+    AXUIElementSetAttributeValue(h, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+    AXUIElementSetAttributeValue(h, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+  }
 }
 
 /// The front window's file, from AXDocument (a file URL in most apps), as a plain path.
@@ -576,6 +601,7 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0, tex
     AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue)
     if isElectron(app) {
       AXUIElementSetAttributeValue(root, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+      askWebHelpers(app)
       usleep(600_000)
     } else {
       usleep(300_000)  // Mail's body came on the second read only: the tree is built just after the ask
@@ -593,6 +619,7 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0, tex
   // daily-obsidian-001 listed 0 elements, the later cases (Obsidian already up) 39 (2026-12-31). Empty: ask again.
   if groups && r.items.isEmpty {
     AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+    askWebHelpers(app)
     usleep(800_000)
     r = collect(w, groups: groups)
   }
