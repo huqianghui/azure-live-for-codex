@@ -9,6 +9,8 @@
   app: Screen Recording was not granted, no screen could be listed, SkyLive shared nothing ("Nothing shared", no
   preview) and the permission prompt came back. Signing no longer asks for a timestamp (a self-signed identity gains
   nothing from one), and the build now fails unless the app is signed with "Azure Live for Codex Local Signing".
+- When the desktop cannot be shared, the capsule and a notification say so — with where to turn Screen Recording
+  on when that is the reason — instead of showing nothing.
 
 ### Changed
 - "Is it done?" asks in turn (Settings → SkyLive → "Is it done: ask in turn"). Default: the decision model with the

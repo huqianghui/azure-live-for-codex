@@ -162,10 +162,17 @@ export function App() {
       if (cmd.type === "startVoice") {
         if (!client.sessionId) await startCall();
         if (cmd.shareDesktop && client.sessionId) {
-          // The display the capsule is on (SkyLive), else the first one.
-          const screens = await api.listCaptureSources("screen").catch((e) => (setToast((e as Error).message), []));
+          // The display the capsule is on (SkyLive), else the first one. Nothing to share is said, not skipped: an
+          // ad-hoc build had no Screen Recording, the list came back empty and the capsule only showed "nothing
+          // shared" (2026-12-31).
+          const failed = (why: string) => api.liveEvent(client.sessionId ?? "", { type: "__client_error__", where: "shareDesktop", message: why.slice(0, 300) });
+          const screens = await api.listCaptureSources("screen").catch((e) => { failed(`listing screens: ${(e as Error).message}`); setToast((e as Error).message); return []; });
           const pick = pickScreen(screens, cmd.displayId);
-          if (pick) await client.shareSource("screen", pick.id, cmd.displayId && pick.displayId === cmd.displayId && cmd.label ? cmd.label : pick.name);
+          if (!pick) failed(screens.length ? "no screen matches the capsule's display" : "no screen to share");
+          else {
+            try { await client.shareSource("screen", pick.id, cmd.displayId && pick.displayId === cmd.displayId && cmd.label ? cmd.label : pick.name); }
+            catch (e) { failed(`sharing the screen: ${(e as Error).message}`); }
+          }
         }
       } else if (cmd.type === "shareDisplay") {
         // Only a shared screen follows the capsule; a shared window or the camera stays as the user chose.
