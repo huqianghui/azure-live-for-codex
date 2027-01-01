@@ -2,7 +2,7 @@
 // (owner, 2026-12-31: basic mouse and keyboard operations belong in the test set first; test efficiently, the apps
 // the person uses, not only Apple's). Each target: open a made-up document or page, put the caret in the box, type
 // with axact, read back what arrived. The input method stays as it is (Sogou Pinyin on the owner's Mac).
-//   node scripts/e2e-typing.mjs [textedit vscode chrome mail obsidian]
+//   node scripts/e2e-typing.mjs [vscode chrome obsidian teams]   (default: these; textedit, mail only when named)
 // Leaves the machine as it found it: only the windows it opened are closed, without saving; nothing of the person's.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -92,6 +92,22 @@ const targets = {
     });
     server.kill();
   },
+  // Teams' message box (its window is a Chromium helper app, Microsoft Teams WebView), in the chat already open:
+  // type, read the box back, empty it. Never sent: no return key, the box is emptied before anything else. Only
+  // when Teams is running (the person's own, signed in to the test tenant; owner, 2027-01-01).
+  async teams() {
+    if (!running("Microsoft Teams")) return console.log("skip teams: not running (sign in to the test tenant and open a chat)");
+    const pid = pidOf("Microsoft Teams");
+    const box = async () => ((await list(pid)).elements ?? []).find((e) => e.role === "AXTextArea" && /type a message|输入消息|键入消息/i.test(e.name));
+    if (!(await box())) return console.log("skip teams: no message box (open a chat first)");
+    await trial("Teams message box (WebView2)", async (text) => {
+      const b = await box();
+      const a = await act(pid, [{ press: b.name }, { type: text }]); await sleep(500);
+      const got = ((await list(pid)).texts ?? []).map((t) => t.text).join("\n");
+      await act(pid, [{ press: b.name }, { key: "a", mods: ["cmd"] }, { key: "delete", mods: [] }]); // emptied, not sent
+      return { ok: got.includes(text), got: got.slice(0, 200), typed: a.typed ?? (a.ok ? "" : a.error) };
+    });
+  },
   // Mail's message body (a web view inside a native app).
   async mail() {
     const was = running("Mail");
@@ -143,7 +159,9 @@ const targets = {
   },
 };
 
-const want = process.argv.slice(2).length ? process.argv.slice(2) : ["textedit", "vscode", "chrome", "mail", "obsidian"];
+// By default the apps the person uses; Apple's own (textedit, mail) only when named (owner, 2027-01-01: "I don't
+// want to see Apple's default apps any more").
+const want = process.argv.slice(2).length ? process.argv.slice(2) : ["vscode", "chrome", "obsidian", "teams"];
 console.log(`input method: ${(await ask({ op: "inputsource" })).id}`);
 for (const t of want) await targets[t]?.();
 const pass = results.filter((r) => r.ok).length;

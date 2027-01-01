@@ -1,0 +1,26 @@
+# My set (owner, 2027-01-01): the regression check from now on — what I do on this computer, a representative case
+# for each kind of input and each app I use; no Apple default apps. Two parts:
+#   1. basic input, no model, seconds each:   node scripts/e2e-typing.mjs          (VS Code, Chrome, Obsidian, Teams)
+#   2. the daily cases, in the real app:
+#        node scripts/macos-suite/run.mjs run $(grep -v '^#' dataset/sets/mine.txt) --in-my-account --mac-is-free
+# Own cases only: the runner does no freefall reset (no Mail, Notes, Calendar). A case joins when it runs and
+# passes in the real app; drafts (Teams: checks still to write) are listed below as comments until then.
+
+# Obsidian (D5): read, find, answer from a note, add, create, a correction mid-request, a misheard request
+daily-obsidian-001-read-diary
+daily-obsidian-002-open-article
+daily-obsidian-003-answer-from-note
+daily-obsidian-004-append-diary
+daily-obsidian-005-correction
+daily-obsidian-006-new-diary
+daily-obsidian-007-misheard-search
+
+# Teams (D1/D2, the non-product test tenant, {person:A}) — drafts, join once their checks are written and pass:
+# daily-teams-002-chat
+# daily-teams-004-reply
+# daily-teams-003-call
+# daily-teams-001-book-meeting
+# daily-teams-005-move-meeting
+# daily-teams-006-common-slot
+
+# Later (owner, 2027-01-01: OneDrive after Teams): daily-onedrive-*, daily-claude-001-make-ppt, daily-claudecode-*
