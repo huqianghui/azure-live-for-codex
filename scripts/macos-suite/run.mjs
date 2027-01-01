@@ -26,6 +26,9 @@ const FF = path.join(ROOT, "dataset/env/freefall"); // seed.json, site/, helpers
 const HOME = os.homedir();
 const E2E = path.join(HOME, "E2E");
 const PORT = Number(process.env.ALC_CDP_PORT ?? 9340);
+// Keep the display awake while the suite runs: with it asleep (then locked) macOS lists no screen, the desktop share
+// fails ("no screen to share") and every case after it fails too (2027-01-01). Ends with this process.
+if (process.platform === "darwin") spawn("caffeinate", ["-d", "-i", "-u", "-w", String(process.pid)], { stdio: "ignore", detached: true }).unref();
 const LOG = path.join(HOME, "Library/Logs/Azure Live for Codex/main.log");
 
 if (!process.argv.includes("--in-my-account")) {
