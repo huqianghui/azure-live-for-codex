@@ -16,8 +16,11 @@ const DIR = "/tmp/alc-typing";
 const TEXTS = ["绿萝 每两周浇一次 watering 2x", "Hello, world (test) #1"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const osa = (...lines) => { try { return execFileSync("osascript", lines.flatMap((l) => ["-e", l]), { encoding: "utf8", timeout: 15000 }).trim(); } catch (e) { return `ERR ${String(e.stderr ?? e).slice(0, 120)}`; } };
-const running = (app) => { try { execFileSync("pgrep", ["-f", `^/Applications/${app}.app/Contents/MacOS/`]); return true; } catch { return false; } }; // anchored: other processes carry the path in PATH
-const pidOf = (app) => { for (let i = 0; i < 40; i++) { try { return Number(execFileSync("pgrep", ["-nf", `^/Applications/${app}.app/Contents/MacOS/`], { encoding: "utf8" }).trim().split("\n")[0]); } catch {} execFileSync("sleep", ["0.25"]); } return 0; };
+// Anchored (other processes carry the path in PATH), and Apple's own apps are in /System/Applications: Mail was never
+// found, so its pid was 0, the helper read whatever app was in front, and Mail just started failed now and then.
+const appPath = (app) => `^(/System)?/Applications/${app}\\.app/Contents/MacOS/`;
+const running = (app) => { try { execFileSync("pgrep", ["-f", appPath(app)]); return true; } catch { return false; } };
+const pidOf = (app) => { for (let i = 0; i < 40; i++) { try { return Number(execFileSync("pgrep", ["-nf", appPath(app)], { encoding: "utf8" }).trim().split("\n")[0]); } catch {} execFileSync("sleep", ["0.25"]); } throw new Error(`${app} did not start`); };
 
 // The helper, one JSON command per line.
 const h = spawn(HELPER, [], { stdio: ["pipe", "pipe", "ignore"] });
@@ -94,16 +97,25 @@ const targets = {
     const was = running("Mail");
     await trial("Mail body (web view)", async (text) => {
       const id = osa('tell application "Mail"', "set m to make new outgoing message", 'set subject of m to "alc typing test"', "set visible of m to true", "activate", "return (id of m) as text", "end tell");
-      await sleep(was ? 2500 : 6000); const pid = pidOf("Mail"); // a Mail just started shows its body later
-      const l = await list(pid);
-      const body = (l.elements ?? []).find((e) => /message body|正文/i.test(e.name));
+      // A Mail just started takes ~9 s to make the message, and the list first reads the Inbox window: wait (up to
+      // 20 s) until the new message's window is the one listed and its body is in it.
+      const pid = pidOf("Mail"); let body = null;
+      for (const t0 = Date.now(); !body && Date.now() - t0 < 20000; await sleep(800)) {
+        const l = await list(pid);
+        body = l.window === "alc typing test" ? (l.elements ?? []).find((e) => /message body|正文/i.test(e.name)) : null;
+      }
       if (!body) return { ok: false, got: "the message body is not in the element list" };
       const steps = [{ press: body.name }, { type: text }];
       const a = await act(pid, steps); await sleep(500);
       const got = ((await list(pid)).texts ?? []).map((t) => t.text).join("\n"); // what the body shows (AppleScript reads only what a script set)
-      osa('tell application "Mail"', `close (first outgoing message whose id is ${id}) saving no`, "end tell");
+      // By subject, not id: after typing, the id no longer found the message, Mail asked "Save this message as a
+      // draft?" and drafts were left behind (8 found and deleted, 2027-01-01).
+      osa('tell application "Mail"', 'close (every outgoing message whose subject is "alc typing test") saving no', "end tell");
       return { ok: got.includes(text), got, typed: a.typed ?? (a.ok ? "" : a.error) };
     });
+    // Nothing of the test is kept: any draft it left (the subject is the test's own) is deleted.
+    await sleep(1000);
+    osa('tell application "Mail"', 'delete (messages of drafts mailbox whose subject is "alc typing test")', "end tell");
     if (!was) { await sleep(500); osa('tell application "Mail" to quit'); }
   },
   // Obsidian's quick switcher and search, in the test vault only (dataset/env/own/obsidian-vault).
