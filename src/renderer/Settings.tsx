@@ -271,10 +271,10 @@ export function SettingsPage({ s, save, model, skyModel, inCall, onClose, onToas
           </Row>
           {st.skydiveDoneCheck === "decider" && (
             <>
-              <Row title={tr("检查做完了吗，依次问", "Is it done: ask in turn")} desc={tr("先看文字（约 0.4 秒），拿不准再看截图；第一步没回答时由 Jev 或决策模型顶上；都拿不准时由正在做的模型看截图决定", "First from the text (~0.4 s), then from the screenshot when not sure; Jev or the decision model stands in when the first gives no answer; when no one is sure, the model doing the task looks at the screenshot")}>
-                <select className="sselect" value={st.skydiveDoneCheckChain ?? "decision-luna"} onChange={(e) => save({ skydiveDoneCheckChain: e.target.value as Settings["skydiveDoneCheckChain"] })}>
-                  <option value="decision-luna">{tr("决策模型看文字 → gpt-6-luna 看截图（默认）", "Decision model (text) → gpt-6-luna (screenshot) (default)")}</option>
-                  <option value="jev-luna">{tr("Jev 看文字 → gpt-6-luna 看截图", "Jev (text) → gpt-6-luna (screenshot)")}</option>
+              <Row title={tr("检查做完了吗，依次问", "Is it done: ask in turn")} desc={tr("先看文字，拿不准再看截图；第一步没回答时由决策模型或 Jev 顶上；都拿不准时由正在做的模型看截图决定", "First from the text, then from the screenshot when not sure; the decision model or Jev stands in when the first gives no answer; when no one is sure, the model doing the task looks at the screenshot")}>
+                <select className="sselect" value={st.skydiveDoneCheckChain ?? "jev-luna"} onChange={(e) => save({ skydiveDoneCheckChain: e.target.value as Settings["skydiveDoneCheckChain"] })}>
+                  <option value="jev-luna">{tr("Jev 看文字（约 0.5 秒）→ gpt-6-luna 看截图（默认）", "Jev (text, ~0.5 s) → gpt-6-luna (screenshot) (default)")}</option>
+                  <option value="decision-luna">{tr("决策模型看文字（约 1.5 秒）→ gpt-6-luna 看截图", "Decision model (text, ~1.5 s) → gpt-6-luna (screenshot)")}</option>
                   <option value="decision-decision">{tr("决策模型看文字 → 决策模型看截图", "Decision model (text) → decision model (screenshot)")}</option>
                   <option value="decision-image">{tr("决策模型直接看截图（约 2 秒）", "Decision model with the screenshot at once (~2 s)")}</option>
                 </select>

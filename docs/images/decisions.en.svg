@@ -148,7 +148,7 @@
 <g filter="url(#sh)"><polygon points="600,976.0 750.0,1026 600,1076.0 450.0,1026" fill="#ffffff"/></g>
 <polygon points="600,976.0 750.0,1026 600,1076.0 450.0,1026" fill="#fdebf3" stroke="#b0306a" stroke-width="2"/>
 <text x="600" y="1024" font-size="13.5" font-weight="800" fill="#b0306a" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">How sure: p</text>
-<text x="600" y="1042" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Decision → gpt-6-luna</text>
+<text x="600" y="1042" font-size="11.5" font-weight="700" fill="#7a8594" text-anchor="middle" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Jev → gpt-6-luna</text>
 <g filter="url(#sh)"><rect x="800" y="966" width="340" height="120" rx="14" fill="#ffffff"/></g>
 <rect x="800" y="966" width="340" height="6" rx="3" fill="#b0306a"/>
 <text x="814" y="998" font-size="15" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Then</text>
@@ -199,7 +199,7 @@
 <g filter="url(#sh)"><rect x="40" y="1440" width="1120" height="126" rx="14" fill="#ffffff"/></g>
 <text x="60" y="1470" font-size="15" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">What matters</text>
 <circle cx="66" cy="1495" r="4" fill="#b0306a"/>
-<text x="80" y="1500" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">"The app" is this app's own code, no model; the decision model reads the text; unsure at the done check, gpt-6-luna looks at the screenshot; Jev steps in when it fails.</text>
+<text x="80" y="1500" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">"The app" is this app's own code, no model; Decision-1.1 picks who takes it; the done check asks Jev (text), then gpt-6-luna (screenshot).</text>
 <circle cx="66" cy="1521" r="4" fill="#b0306a"/>
 <text x="80" y="1526" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Router eval (218, five ways): Decision-1.1 192 (daily 30 of 36), median 0.40 s; Jev 194 (daily 28), 0.29 s; gpt-6-luna 178, 0.70 s.</text>
 <circle cx="66" cy="1547" r="4" fill="#b0306a"/>

@@ -59,9 +59,9 @@ export interface Settings {
    *  first and the planner model only when it is not clear (the planner model alone when no decider key is set);
    *  "model" the planner model only; "off" no check. */
   skydiveDoneCheck: "decider" | "model" | "off";
-  /** Who checks whether a task is done, in turn (src/main/main.ts doneDecide): "decision-luna" — the decision model with
-   *  the text, then gpt-6-luna with the screenshot when it is not sure (default); "jev-luna" — Jev with the text, then
-   *  gpt-6-luna; "decision-decision" — the decision model with the text, then with the screenshot; "decision-image" — the
+  /** Who checks whether a task is done, in turn (src/main/main.ts doneDecide): "jev-luna" — Jev with the text, then
+   *  gpt-6-luna with the screenshot when it is not sure (default); "decision-luna" — the decision model with the text,
+   *  then gpt-6-luna; "decision-decision" — the decision model with the text, then with the screenshot; "decision-image" — the
    *  decision model with the screenshot at once. Jev or the decision model stands in when the first gives no answer;
    *  the planner model decides when no one is sure. */
   skydiveDoneCheckChain: "decision-luna" | "jev-luna" | "decision-decision" | "decision-image";
