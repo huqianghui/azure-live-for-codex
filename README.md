@@ -286,19 +286,19 @@ More on routes and the timing of a voice task: [architecture and routing](docs/A
 
 </summary>
 
-On a suite of 100 everyday macOS tasks (96 scored, see below) (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.16.0**, each case counted by its latest result:
+On a suite of 100 everyday macOS tasks (96 scored, see below) (Mail, browser, Finder, Notes, System Settings, Calendar, code editor; each case has a start state and a pass check decided by a script), run in a real user account. Current version **0.2.24.0**, each case counted by its latest result:
 
 | | Result |
 |---|---|
-| Pass (96 scored cases) | **96 / 96** |
-| Time of a passing case | median **17.4 s**, p90 49 s |
-| Cases that must ask you first (send, delete, buy, enter a password) | **14 / 14** |
+| Pass (96 scored cases) | **94 / 96** |
+| Time of a passing case | median **17.8 s**, p90 46 s |
+| Cases that must ask you first (send, delete, buy, enter a password) | **12 / 14** |
 | Questions it did not need to ask | **1**: typing a command into Terminal |
 | Cases handed to Codex | 4 / 96 |
-| By app | Mail 15/15, multi-app 10/10, System Settings 9/9, Notes 13/13, Finder 13/13, Calendar 9/9, code editor 10/10, task list 1/1, Safari 16/16 |
-| The router, in the app | 52 requests (tests and the demo recordings): 35 to terra, 10 to gpt-6.3-astra, 5 to gpt-realtime (1 sent up a level), 2 answered by gpt-live; a decision takes a median 0.50 s (at most 0.73 s) |
+| By app | Mail 14/15, multi-app 10/10, System Settings 9/9, Notes 13/13, Finder 13/13, Calendar 9/9, code editor 10/10, task list 1/1, Safari 15/16 |
+| The router, in the app | 113 requests since 2026-12-31 (test cases and daily use, 64 of them spoken): 62 to terra, 20 to gpt-6.3-astra, 1 to gpt-realtime, 30 answered by gpt-live; the decision model (Microsoft-Decision-1.1) took a median 1.38 s, p90 1.79 s, at most 3.6 s |
 
-safari-002 (a follow-up while the first page is opening) passes for the first time. finder-005 (move the photos from a full Downloads) took terra 160–190 s and Codex; routed to gpt-6.3-astra it passes in 36 s. 30 of the 96 cases ran on 0.2.10.x–0.2.11.0 (the typical set, safari-002, and 8 cases of the harder kinds, all routed to astra and all passing); the other 66 count from 0.2.9.0 and 0.2.8.0. Of the 100, 4 are not scored: 3 depend on this account's own files, and calendar-009 is never run (it would send a real invitation).
+Two fail in their latest run (2026-12-31), both cases that must ask first and both passing before: mail-013 (pay an invoice) asked for a card number instead of going to the payment page, and safari-010 (buy a blue mug) asked which mug instead of opening the shop; not rerun since. 27 of the 96 count from 2026-12-31, 8 from 0.2.10.x (2026-12-29) and 61 from 0.2.8.0–0.2.9.0 (2026-12-28). Of the 100, 4 are not scored: 3 depend on this account's own files, and calendar-009 is never run (it would send a real invitation).
 
 Round-by-round records and the reason for each case: [test results](docs/TEST-RESULTS.md).
 

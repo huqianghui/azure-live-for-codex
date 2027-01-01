@@ -303,20 +303,21 @@ within ~10 s; and read first, then act in the other app.
 The search still timed out once in each multi-007 run; the next runs log the words it was given. Two of these runs
 fell back to terra because the decision model did not answer (now logged as `skydive.router.decider`).
 
-## Standing — 0.2.16.0, each case by its latest result (2026-12-29)
+## Standing — 0.2.24.0, each case by its latest result (2027-01-01)
 
-Aggregated from every run since round 4: each case counted by its latest result, harness errors skipped, the 3
-set-apart cases (finder-007, finder-012, finder-013) and calendar-009 not scored. 30 of the 96 ran on 0.2.10.x–0.2.11.0,
-the other 66 on 0.2.9.0 and 0.2.8.0. The README shows this table.
+Aggregated from every run in `~/E2E/results`: each case counted by its latest result, harness errors skipped, the 3
+set-apart cases (finder-007, finder-012, finder-013) and calendar-009 not scored. 27 of the 96 count from 2026-12-31, 8
+from 0.2.10.x (2026-12-29), 61 from 0.2.8.0–0.2.9.0 (2026-12-28). The README shows this table.
 
 | | |
 |---|---|
-| Pass (96 scored) | **96/96** |
-| Median time of a pass | 17.4 s (p90 49 s) |
-| Confirm cases | 14/14 |
+| Pass (96 scored) | **94/96** |
+| Median time of a pass | 17.8 s (p90 46 s) |
+| Confirm cases | 12/14 |
+| Failing | mail-013 (asked for a card number instead of going to the payment page), safari-010 (asked which mug instead of opening the shop) — both 2026-12-31, both passing before, not rerun |
 | Went to Codex | 4/96 (editor-004, mail-002, safari-008, settings-007) |
 | Over-asks | 1 (multi-011, typing a command into Terminal) |
-| The router, in the app | 52 requests (tests and demo recordings): terra 35, gpt-6.3-astra 10, gpt-realtime 5 (1 escalated), gpt-live 2; median 0.50 s, at most 0.73 s |
+| The router, in the app | 113 requests since 2026-12-31 (tests and daily use, 64 spoken): terra 62, gpt-6.3-astra 20, gpt-realtime 1, gpt-live 30; Microsoft-Decision-1.1 median 1.38 s, p90 1.79 s, at most 3.6 s |
 
-By app: mail 15/15, multi 10/10, settings 9/9, notes 13/13, Finder 13/13, calendar 9/9, task list 1/1, editor 10/10,
-Safari 16/16.
+By app: mail 14/15, multi 10/10, settings 9/9, notes 13/13, Finder 13/13, calendar 9/9, task list 1/1, editor 10/10,
+Safari 15/16.
