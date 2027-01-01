@@ -310,7 +310,7 @@ const bridge = new DelegationBridge({
 // ---- Skydive ----------------------------------------------------------------------------------
 
 const CAPSULE_W = 600;
-const executor = new InputExecutor(app.isPackaged ? path.join(process.resourcesPath, "alc-input") : path.join(app.getAppPath(), "build", "native", "alc-input"));
+const executor = new InputExecutor(app.isPackaged ? path.join(process.resourcesPath, "Azure Live for Codex Helper.app", "Contents", "MacOS", "alc-input") : path.join(app.getAppPath(), "build", "native", "alc-input"));
 let executorTrusted = false;
 const escDetector = new EscDetector();
 let watchStartedFor = -1;

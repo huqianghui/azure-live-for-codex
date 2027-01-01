@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.23.0 (2027-01-01)
+
+### Changed
+- The input helper ships as its own bundle, "Azure Live for Codex Helper.app" (id `dev.local.azure-live-for-codex.helper`,
+  the app's icon, signed with the same identity), instead of a bare `alc-input` tool in Resources. Started by the app it
+  still runs under the app's own permissions: on this Mac no new Accessibility or Screen Recording prompt, and a planner
+  case (elements listed, screenshots, the shared desktop masked) passed right after the install. The build now also fails
+  unless the helper is signed as that id with the fixed identity.
+
 ## 0.2.22.1 (2027-01-01)
 
 ### Fixed

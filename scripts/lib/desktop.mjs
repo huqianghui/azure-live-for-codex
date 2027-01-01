@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const helpers = [path.join(root, "build/native/alc-input"), "/Applications/Azure Live for Codex.app/Contents/Resources/alc-input"];
+const helpers = [path.join(root, "build/native/alc-input"), "/Applications/Azure Live for Codex.app/Contents/Resources/Azure Live for Codex Helper.app/Contents/MacOS/alc-input", "/Applications/Azure Live for Codex.app/Contents/Resources/alc-input"];
 const helper = helpers.find((h) => existsSync(h));
 
 function call(cmds) {

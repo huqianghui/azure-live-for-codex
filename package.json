@@ -1,7 +1,7 @@
 {
   "name": "azure-live-for-codex",
   "productName": "Azure Live for Codex",
-  "version": "0.2.22",
+  "version": "0.2.23",
   "description": "Real-time voice and screen sharing with Azure GPT-Live, delegating work to the local Codex agent.",
   "main": ".vite/build/main.cjs",
   "private": true,
@@ -9,7 +9,7 @@
   "type": "commonjs",
   "scripts": {
     "dev": "electron-forge start",
-    "build:native": "mkdir -p build/native && swiftc -O native/alc-input.swift -o build/native/alc-input",
+    "build:native": "bash scripts/build-helper.sh",
     "build:fixture": "mkdir -p build/native && swiftc -O native/alc-fixture.swift -o build/native/alc-fixture && swiftc -O native/alc-fixture-web.swift -o build/native/alc-fixture-web",
     "package": "npm run build:native && electron-forge package",
     "make": "npm run build:native && electron-forge make && bash scripts/make-dmg.sh",

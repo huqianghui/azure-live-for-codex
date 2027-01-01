@@ -25,6 +25,12 @@ const config: ForgeConfig = {
         if (/Signature=adhoc/.test(out) || !out.includes(`Authority=${SIGN_IDENTITY}`)) {
           throw new Error(`${appPath} is not signed with "${SIGN_IDENTITY}" (ad-hoc or another identity): installing it would drop Screen Recording, the microphone and the camera. Run scripts/setup-signing.sh, or set ALC_SIGN_IDENTITY="" to build unsigned on purpose.\n${out}`);
         }
+        // The helper is its own bundle (its own name under Screen Recording and Accessibility): signed the same way.
+        const helper = path.join(appPath, "Contents/Resources/Azure Live for Codex Helper.app");
+        const h = execFileSync("/bin/sh", ["-c", `codesign -dv --verbose=2 "${helper}" 2>&1`], { encoding: "utf8" });
+        if (!h.includes("Identifier=dev.local.azure-live-for-codex.helper") || !h.includes(`Authority=${SIGN_IDENTITY}`)) {
+          throw new Error(`${helper} is not signed as dev.local.azure-live-for-codex.helper with "${SIGN_IDENTITY}".\n${h}`);
+        }
       }
     },
   },
@@ -36,7 +42,7 @@ const config: ForgeConfig = {
     buildVersion: VERSION,
     appCategoryType: "public.app-category.developer-tools",
     icon: "build/icon",
-    extraResource: ["build/trayTemplate.png", "build/trayTemplate@2x.png", "build/native/alc-input"],
+    extraResource: ["build/trayTemplate.png", "build/trayTemplate@2x.png", "build/native/Azure Live for Codex Helper.app"],
     asar: true,
     // Sign with a fixed local identity when it exists (scripts/setup-signing.sh). macOS ties privacy
     // grants (microphone, camera, Screen Recording) to the signature; ad-hoc signatures change on every
