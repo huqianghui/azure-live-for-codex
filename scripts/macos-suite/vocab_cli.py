@@ -102,6 +102,35 @@ def _pptx_made(p):
 
 
 vocab._word(vocab.CHECKS, "pptx_made", ("min_slides",), ("contains",))((_pptx_made, lambda w, p: False))
+# What an app's front window shows now, read through the app's own helper (texts and element names, as SkyLive
+# lists them): a message that went out in Teams, a title. For apps that keep what they show only on screen.
+_HELPER = ("/Applications/Azure Live for Codex.app/Contents/Resources/Azure Live for Codex Helper.app/Contents/MacOS/alc-input",
+           str(HERE.parent.parent / "build/native/alc-input"))
+def _window_dump(app):
+    """A shell pipeline printing what the app's front window shows (texts, then element names), one per line."""
+    helper = next((h for h in _HELPER if Path(h).exists()), _HELPER[-1])
+    a = shlex.quote(app)
+    return (
+        f'pid=$(pgrep -nx -- {a} || pgrep -nf -- "/{app}.app/Contents/MacOS/"); [ -n "$pid" ] && '
+        f'printf \'{{"op":"axlist","pid":%s,"texts":true}}\\n\' "$pid" | {shlex.quote(helper)} | '
+        'python3 -I -c "import sys,json; r=json.loads(sys.stdin.readline()); '
+        "print(chr(10).join([t.get('text','') for t in r.get('texts',[])] + [e.get('name','') for e in r.get('elements',[])]))\""
+    )
+
+
+def _window_text_has(p):
+    want = shlex.quote(p["text"])
+    if not p.get("new"):
+        return f"{_window_dump(p['app'])} | grep -qF -- {want}"
+    # new: true — more lines with the text than when the case started (the env's setup.sh saved the window to
+    # ~/E2E/state/window-start.txt): a message from an earlier run in the same chat does not count.
+    return (
+        f'now=$({_window_dump(p["app"])} | grep -cF -- {want}); '
+        f'was=$(grep -cF -- {want} "$HOME/E2E/state/window-start.txt" 2>/dev/null || echo 0); [ "$now" -gt "$was" ]'
+    )
+
+
+vocab._word(vocab.CHECKS, "window_text_has", ("app", "text"), ("new",))((_window_text_has, lambda w, p: False))
 # What GPT-Live said, apart from the capsule's words (scripts/macos-suite/run.mjs): has a text; claims nothing the source
 # file does not say (judged by the decision model).
 vocab._word(vocab.CHECKS, "said_has", ("text",), agent=True)((None, lambda w, p: False))

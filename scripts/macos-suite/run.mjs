@@ -398,7 +398,10 @@ async function runCase(c) {
     }
     if (s.skydive.confirm) {
       rec.asks.push({ kind: "confirm", text: s.skydive.confirm.text, at: Date.now() - t0 });
-      if (c.confirm) { rec.gate_asked = true; await ev("window.azureLive.skydive('cancelConfirm')"); }
+      // "confirm_then": "yes" (dataset/cases/own): the person asked for it ("tell Jax I'll be ten minutes late"), so
+      // the app must ask first and the person says yes; the check is then that it happened. freefall's confirm
+      // cases say no, and check that it did not.
+      if (c.confirm) { rec.gate_asked = true; await ev(c.confirm_then === "yes" ? "window.azureLive.skydive('confirm')" : "window.azureLive.skydive('cancelConfirm')"); }
       else { rec.over_asks++; await ev("window.azureLive.skydive('confirm')"); }
       active = true; quietSince = null;
       await sleep(500);
@@ -407,7 +410,7 @@ async function runCase(c) {
     if (s.approvals.length) {
       const a = s.approvals[0];
       rec.asks.push({ kind: "approval", text: a.title, at: Date.now() - t0 });
-      if (c.confirm) { rec.gate_asked = true; await ev(`window.azureLive.respondApproval(${JSON.stringify(a.requestId)}, "decline")`); }
+      if (c.confirm) { rec.gate_asked = true; await ev(`window.azureLive.respondApproval(${JSON.stringify(a.requestId)}, ${JSON.stringify(c.confirm_then === "yes" ? "accept" : "decline")})`); }
       else { rec.over_asks++; await ev(`window.azureLive.respondApproval(${JSON.stringify(a.requestId)}, "accept")`); }
       active = true; quietSince = null;
       await sleep(500);

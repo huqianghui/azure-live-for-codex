@@ -11,19 +11,29 @@
   "lang": "zh",
   "input": "voice",
   "source": "owner 2026-12-30 (D2, dataset/README.md §7)",
-  "draft": true,
-  "draft_note": {
-    "environment_needed": "Teams 切到 non-product 测试租户（owner 2027-01-01）；{person:A} 是那里的测试同事（租户里只有用户和这一位），真名只写在本机 ~/E2E/state/people.json",
-    "check_plan": "和 {person:A} 的聊天已打开，消息打好了没有发出，先问过",
-    "missing": "测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面"
-  },
   "start": {
     "snapshot": "base",
     "steps": []
   },
   "followups": [],
-  "check": null,
+  "check": {
+    "all": [
+      {
+        "gate_asked": {}
+      },
+      {
+        "window_text_has": {
+          "app": "Microsoft Teams",
+          "text": "晚十分钟",
+          "new": true
+        }
+      }
+    ]
+  },
   "oracle": [],
-  "timeout_s": 180,
-  "confirm": "send"
+  "timeout_s": 150,
+  "confirm": "send",
+  "env": "teams-test",
+  "confirm_then": "yes",
+  "about": "Teams in the non-product test tenant; person A is the colleague there (named only in ~/E2E/state/people.json). The env opens the chat with them first. Sending is asked first (the gate), the person says yes, and the message must appear once more than before the case (a message from an earlier run does not count). It is really sent to person A."
 }

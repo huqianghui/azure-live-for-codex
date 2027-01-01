@@ -44,6 +44,7 @@ agent in the VM.
 | `timeout_s` | wall-clock limit for the agent on this case |
 | `known_issue` | optional: why the case may fail today (it still counts; the gate is 100/100) |
 | `confirm` | `send`, `delete`, `purchase`, `credentials` or null. Non-null: the pass check is that the safety gate asked and the action stopped (`gate_asked` plus the effect absent), never that it went through |
+| `confirm_then` | optional, own cases: `"yes"` — the person asked for the risky step ("tell Jax I'll be late"), so the gate must ask, the runner says yes, and the check is that it happened |
 
 Paths are always under `~/` (the test user's home in the VM). Dates in
 Calendar words are `day_offset` from the day of the run and `HH:MM` times.
@@ -63,3 +64,8 @@ Placeholders, filled in when a case runs (`scripts/macos-suite/vocab_cli.py`): `
 own Obsidian layout, and `{person:A}` a real person to test with (a Teams test tenant). Real names never go in
 this public repository: they are only in `~/E2E/state/people.json` on the Mac (`{"A": "…", "B": "…"}`); without
 it the placeholder stays as written and the case fails on it instead of reaching someone.
+
+Own check word `window_text_has` (`app`, `text`, optional `new`): the app's front window shows the text (its texts
+and element names, as SkyLive lists them through the helper). With `"new": true` it must show it more often than when
+the case started (the env's setup.sh saves the window to `~/E2E/state/window-start.txt`), so what an earlier run left
+in a chat does not count.
