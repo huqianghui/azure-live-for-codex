@@ -116,10 +116,12 @@ export function Capsule() {
       {preview && (
         <div className="cap-preview">
           <div className="cap-preview-head">
-            <span>{tr("GPT-Live 正在看：", "GPT-Live sees: ")}{shareText(s)}{s.share.camera ? tr(`（${layoutBadge(lay, true).label}）`, ` (${layoutBadge(lay, false).label})`) : ""}</span>
+            {s.sharePaused
+              ? <span className="cap-paused">{tr("应用在操作：这段时间画面不发给 GPT-Live", "The app is at work: GPT-Live is not sent the picture meanwhile")}</span>
+              : <span>{tr("GPT-Live 正在看：", "GPT-Live sees: ")}{shareText(s)}{s.share.camera ? tr(`（${layoutBadge(lay, true).label}）`, ` (${layoutBadge(lay, false).label})`) : ""}</span>}
             <button className="link" onClick={() => setShowPreview((v) => { try { localStorage.setItem("capPreview", v ? "0" : "1"); } catch { /* private window */ } return !v; })}>{showPreview ? tr("收起", "Hide") : tr("展开", "Show")}</button>
           </div>
-          {showPreview && <img src={preview} alt="" />}
+          {showPreview && <img src={preview} alt="" className={s.sharePaused ? "paused" : ""} />}
         </div>
       )}
       {confirm && <ConfirmBar text={confirm.text} expiresAt={confirm.expiresAt} auto={Boolean(confirm.auto)} />}

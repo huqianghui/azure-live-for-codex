@@ -25,6 +25,11 @@ export class VideoMixer {
   private black = false;
   /** P2: fractions of the source frame drawn black (password manager windows). */
   private masks: { x: number; y: number; w: number; h: number }[] = [];
+  /** What GPT-Live receives: the picture drawn below, or black while paused. The picture itself (this.canvas) is
+   *  what the capsule's preview shows, so the person still sees the real desktop while GPT-Live gets nothing. */
+  private outCanvas: HTMLCanvasElement;
+  private outCtx: CanvasRenderingContext2D;
+  private paused = false;
   /** Called when the drawn source turns (and stays ~3 s) black, or recovers. */
   onBlackChange: ((black: boolean) => void) | null = null;
 
@@ -35,6 +40,10 @@ export class VideoMixer {
     this.canvas.width = width;
     this.canvas.height = height;
     this.ctx = this.canvas.getContext("2d", { alpha: false })!;
+    this.outCanvas = document.createElement("canvas");
+    this.outCanvas.width = width;
+    this.outCanvas.height = height;
+    this.outCtx = this.outCanvas.getContext("2d", { alpha: false })!;
     this.video = document.createElement("video");
     this.video.muted = true;
     this.video.playsInline = true;
@@ -64,7 +73,7 @@ export class VideoMixer {
 
   /** The constant output track; created on first use. */
   get track(): MediaStreamTrack {
-    if (!this.out) this.out = this.canvas.captureStream(this.fps).getVideoTracks()[0]!;
+    if (!this.out) this.out = this.outCanvas.captureStream(this.fps).getVideoTracks()[0]!;
     return this.out;
   }
 
@@ -88,6 +97,32 @@ export class VideoMixer {
     this.draw();
   }
 
+  /** While SkyLive works in an app, GPT-Live gets a black frame (it misread the small picture and made up what the
+   *  app showed, 2026-12-31); the preview keeps the real picture. */
+  setPaused(on: boolean): void {
+    if (this.paused === on) return;
+    this.paused = on;
+    this.draw();
+  }
+
+  get isPaused(): boolean {
+    return this.paused;
+  }
+
+  /** Share of bright pixels in what GPT-Live is sent, and in the picture the preview shows (for the e2e checks). */
+  brightness(): { sent: number; shown: number } {
+    const part = (c: HTMLCanvasElement) => {
+      const g = this.probe.getContext("2d", { willReadFrequently: true })!;
+      this.probe.width = 64; this.probe.height = 40;
+      g.drawImage(c, 0, 0, 64, 40);
+      const d = g.getImageData(0, 0, 64, 40).data;
+      let bright = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i]! + d[i + 1]! + d[i + 2]! > 60) bright++;
+      return bright / (d.length / 4);
+    };
+    return { sent: part(this.outCanvas), shown: part(this.canvas) };
+  }
+
   /** RGB of the drawn frame at a point of the source (fractions of the source), or null when nothing is drawn. */
   pixelAt(fx: number, fy: number): number[] | null {
     const v = this.video;
@@ -98,7 +133,8 @@ export class VideoMixer {
     return [d[0]!, d[1]!, d[2]!];
   }
 
-  /** A small JPEG of the picture GPT-Live receives, for the capsule's preview (the capsule is another window). */
+  /** A small JPEG of the shared picture, for the capsule's preview (the capsule is another window): the real picture
+   *  also while GPT-Live is sent black (paused). */
   snapshot(width = 320): string | null {
     if (!this.source && !this.cam) return null;
     const c = this.probe2 ??= document.createElement("canvas");
@@ -123,6 +159,8 @@ export class VideoMixer {
     this.video.srcObject = null;
     this.ctx.fillStyle = "#000";
     this.ctx.fillRect(0, 0, this.width, this.height);
+    this.outCtx.fillStyle = "#000";
+    this.outCtx.fillRect(0, 0, this.width, this.height);
   }
 
   dispose(): void {
@@ -132,6 +170,16 @@ export class VideoMixer {
   }
 
   private draw(): void {
+    this.compose();
+    if (this.paused) {
+      this.outCtx.fillStyle = "#000";
+      this.outCtx.fillRect(0, 0, this.width, this.height);
+    } else {
+      this.outCtx.drawImage(this.canvas, 0, 0);
+    }
+  }
+
+  private compose(): void {
     this.ctx.fillStyle = "#000";
     this.ctx.fillRect(0, 0, this.width, this.height);
     const scr = this.source && this.video.readyState >= 2 && this.video.videoWidth ? this.video : null;

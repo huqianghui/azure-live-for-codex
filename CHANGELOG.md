@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.24.0 (2027-01-01)
+
+### Changed
+- **While SkyLive works in an app, GPT-Live is sent a black frame, and the preview keeps the real picture.** Before,
+  the app's window was blacked out in the shared picture, and in the capsule's preview too, which looked like the
+  desktop share had failed. Now the whole frame sent to GPT-Live is black until the app's result (GPT-Live is told
+  this is on purpose and not to mention it). The preview still shows the real desktop, dimmed, with "The app is at
+  work: GPT-Live is not sent the picture meanwhile". Password manager windows are still blacked out, as before.
+
 ## 0.2.23.0 (2027-01-01)
 
 ### Changed

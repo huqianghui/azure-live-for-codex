@@ -28,6 +28,15 @@ export class LiveClient {
   /** P2: password manager windows, as fractions of the shared frame (desktop shares only). */
   private masks: { x: number; y: number; w: number; h: number }[] = [];
 
+  /** GPT-Live gets black frames while on (SkyLive working in an app); the preview keeps the real picture. */
+  setPaused(on: boolean): void {
+    this.paused = on;
+    this.mixer?.setPaused(on);
+  }
+  private paused = false;
+  /** Share of bright pixels sent to GPT-Live and shown in the preview (e2e checks). */
+  get brightness(): { sent: number; shown: number } | null { return this.mixer?.brightness() ?? null; }
+
   setMasks(rects: { x: number; y: number; w: number; h: number }[]): void {
     this.masks = rects;
     this.mixer?.setMasks(this.shareKind === "screen" ? rects : []);
@@ -392,6 +401,7 @@ export class LiveClient {
     await this.ensureMixer();
     await this.mixer!.setSource(track);
     this.mixer!.setMasks(kind === "screen" ? this.masks : []);
+    this.mixer!.setPaused(this.paused);
     this.mixer!.setLayout(this.layoutState);
     this.shareLabel = label;
     this.video = track;

@@ -96,6 +96,7 @@ export function App() {
     // P2 check: the colour of the outgoing frame at a point of the shared source (fractions), and the mask count.
     (window as unknown as { __alcFramePixel: (fx: number, fy: number) => unknown }).__alcFramePixel = (fx, fy) => client.framePixel(fx, fy);
     (window as unknown as { __alcMaskCount: () => number }).__alcMaskCount = () => client.maskCount;
+    (window as unknown as { __alcBrightness: () => unknown }).__alcBrightness = () => client.brightness;
     (window as unknown as { __alcPreviewVoice: (v: string, o?: object) => unknown }).__alcPreviewVoice = (v, o) => previewVoice(api, v, o);
     // The language in effect comes with every state; set it before React renders that state.
     const take = (st: AppState | null) => { if (st?.lang) setLang(st.lang); setS(st); };
@@ -186,6 +187,8 @@ export function App() {
         await client.close("user");
       } else if (cmd.type === "masks") {
         client.setMasks(cmd.rects);
+      } else if (cmd.type === "sharePause") {
+        client.setPaused(cmd.on);
       } else if (cmd.type === "setLayout") {
         if (client.cameraOn && client.screenOn) client.setLayout({ layout: cmd.layout, main: cmd.main });
       } else if (cmd.type === "cycleLayout") {

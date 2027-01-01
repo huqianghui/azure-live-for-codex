@@ -169,8 +169,11 @@ function saveSettings(): void {
 
 let pushTimer: NodeJS.Timeout | null = null;
 function snapshot(): AppState {
-  return { ...state, transcript: bridge.transcriptEntries.slice(-120), task: bridge.taskView(), history: bridge.history, share: bridge.shareState, skydive: skydive.state };
+  return { ...state, transcript: bridge.transcriptEntries.slice(-120), task: bridge.taskView(), history: bridge.history, share: bridge.shareState, sharePaused: sentPause, skydive: skydive.state };
 }
+/** GPT-Live is sent black frames while SkyLive works in an app (updateMasks). */
+let sentPause = false;
+
 function pushState(): void {
   if (pushTimer) return;
   pushTimer = setTimeout(() => {
@@ -917,20 +920,30 @@ let sentMasks: MaskRect[] = [];
 let maskTimer: NodeJS.Timeout | null = null;
 const maskNames = [...PASSWORD_PROCESS_NAMES, ...(process.env.ALC_E2E_MASK_NAMES ?? "").split(",").filter(Boolean)];
 
-/** The app the planner is working in, blacked out of the shared picture until the app's result: GPT-Live read the
- *  small picture of the diary the planner had just opened and told one that does not exist, twice, although told to
- *  wait (daily-obsidian-001, 2026-12-31). What it cannot see it cannot misread. */
+/** The app the planner is working in. While it works GPT-Live is sent black frames until the app's result: GPT-Live
+ *  read the small picture of the diary the planner had just opened and told one that does not exist, twice, although
+ *  told to wait (daily-obsidian-001, 2026-12-31). What it cannot see it cannot misread. It was that app's window
+ *  blacked out, in the preview as well, which looked like the share had failed (owner, 2027-01-01): now the whole
+ *  frame sent is black and the preview keeps the real picture, saying GPT-Live gets none of it. */
 function workedInApp(): string | null {
   return plannerRunning && axList?.app && axList.app !== app.getName() ? axList.app : null;
 }
 
 async function updateMasks(): Promise<void> {
   let rects: MaskRect[] = [];
-  const hide = workedInApp();
-  if (bridge.shareState.kind === "screen" && (state.settings.maskPasswordApps || hide) && executor.available) {
+  const pause = bridge.shareState.kind !== "none" && workedInApp() !== null;
+  if (pause !== sentPause) {
+    sentPause = pause;
+    log("share.pause", { on: pause });
+    uiCommand({ type: "sharePause", on: pause });
+    pushState();
+    bridge.instruct(pause
+      ? "应用正在操作，这段时间发给你的画面是全黑的，这是有意的；不要提画面，也不要说看不到，等应用的结果。不要播报这条说明。"
+      : "画面已恢复，之后可以照最新画面回答。不要播报这条说明。");
+  }
+  if (bridge.shareState.kind === "screen" && state.settings.maskPasswordApps && executor.available) {
     // The helper lists on-screen windows without the desktop's (excludeDesktopElements): Finder's desktop is never hidden.
-    const names = [...(state.settings.maskPasswordApps ? maskNames : []), ...(hide ? [hide] : [])];
-    const r = await executor.send({ op: "maskrects", bundles: state.settings.maskPasswordApps ? PASSWORD_APP_BUNDLES : [], names }, 3000).catch(() => null);
+    const r = await executor.send({ op: "maskrects", bundles: PASSWORD_APP_BUNDLES, names: maskNames }, 3000).catch(() => null);
     if (r?.ok && Array.isArray(r.rects)) rects = maskFractions(r.rects, sharedDisplay().bounds);
   }
   if (sameMasks(rects, sentMasks)) return;
@@ -1182,7 +1195,7 @@ async function plannerAct(text: string, model?: string): Promise<boolean | strin
   // small picture wrongly and told the user a diary that does not exist, then corrected itself when the result came
   // (daily-obsidian-001, 2026-12-31). Until the app's result, it says at most that it is on it.
   bridge.instruct(PLANNER_HOLD_RULE);
-  void updateMasks(); // and the app it works in is hidden from the shared picture now, not in up to a second
+  void updateMasks(); // and GPT-Live is sent black frames from now, not in up to a second
   try {
     // An overall cap on top of the planner's own limits: nothing may keep a request (and those after it) waiting.
     let capTimer: NodeJS.Timeout | null = null;
@@ -1210,7 +1223,7 @@ async function plannerAct(text: string, model?: string): Promise<boolean | strin
     return handToCodex(text);
   } finally {
     plannerRunning = false;
-    void updateMasks(); // the app it worked in is shown again at once
+    void updateMasks(); // and GPT-Live sees the picture again at once
     // The next queued request, unless Skydive was stopped meanwhile.
     if (plannerQueue.length && skydive.state.active && !plannerStop) {
       const next = plannerQueue.shift()!;

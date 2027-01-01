@@ -309,6 +309,8 @@ export interface AppState {
     micMuted: boolean;
   };
   share: ShareState;
+  /** SkyLive is working in an app: GPT-Live is sent black frames until its result (the preview stays real). */
+  sharePaused?: boolean;
   transcript: TranscriptEntry[];
   task: TaskView | null;
   history: TaskView[];
@@ -400,7 +402,8 @@ export type UiCommand =
   | { type: "toggleMic" }
   | { type: "interrupt" }
   /** P2: black boxes over password manager windows, as fractions of the shared frame. */
-  | { type: "masks"; rects: { x: number; y: number; w: number; h: number }[] };
+  | { type: "masks"; rects: { x: number; y: number; w: number; h: number }[] }
+  | { type: "sharePause"; on: boolean };
 
 export const IPC = {
   getState: "app:getState",

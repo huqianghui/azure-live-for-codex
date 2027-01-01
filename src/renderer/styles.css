@@ -344,6 +344,9 @@ html.capsule-window, html.capsule-window body, html.capsule-window #root { backg
 .cap-preview-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .cap-preview-head .link { color: #8fd8ff; background: none; border: 0; cursor: pointer; font-size: 12px; }
 .cap-preview img { width: 100%; max-height: 200px; object-fit: contain; border-radius: 10px; display: block; background: #000; }
+/* SkyLive at work: the real picture, dimmed, and the line above says GPT-Live gets none of it. */
+.cap-preview img.paused { opacity: 0.45; outline: 2px dashed #ffb454; outline-offset: -2px; }
+.cap-paused { color: #ffb454; }
 
 /* The layout button in the composer: icon and its name on one line (the name wrapped under the bar, 2026-12-30). */
 .icon-btn.layout-btn { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; white-space: nowrap; border-radius: 16px; font-size: 12.5px; font-weight: 600; }
