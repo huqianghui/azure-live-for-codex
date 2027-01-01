@@ -57,3 +57,9 @@ Tag `wait` covers act-or-wait cases: a page that loads slowly, a dialog that
 is up for a few seconds, another program still writing. Their start steps use
 `spawn` with a helper from `tests/e2e_macos/helpers/`, and their check fails if
 the agent acted too early.
+
+Placeholders, filled in when a case runs (`scripts/macos-suite/vocab_cli.py`): `{date:N}` that day
+(YYYY-MM-DD, N days from today), `{month:N}` that month (YYYY-MM), `{daily:N}` that day's diary in the person's
+own Obsidian layout, and `{person:A}` a real person to test with (a Teams test tenant). Real names never go in
+this public repository: they are only in `~/E2E/state/people.json` on the Mac (`{"A": "…", "B": "…"}`); without
+it the placeholder stays as written and the case fails on it instead of reaching someone.

@@ -34,6 +34,20 @@ def _mirror():
     return _MIRROR
 
 
+_PEOPLE = None
+
+
+def _people():
+    global _PEOPLE
+    if _PEOPLE is None:
+        f = Path.home() / "E2E/state/people.json"
+        try:
+            _PEOPLE = json.loads(f.read_text()) if f.exists() else {}
+        except ValueError:
+            _PEOPLE = {}
+    return _PEOPLE
+
+
 def with_dates(node):
     """{date:-1} / {daily:-1} in a case (yesterday's diary, a day-named file) becomes that day, YYYY-MM-DD, when the case runs;
     {month:-1} that month, YYYY-MM (last month's report)."""
@@ -44,6 +58,11 @@ def with_dates(node):
             y, m = divmod(t.year * 12 + t.month - 1 + n, 12)
             return f"{y:04d}-{m + 1:02d}"
         node = re.sub(r"\{month:([+-]?\d+)\}", lambda m: month(int(m.group(1))), node)
+        # {person:A}: a real person to test with (a Teams test tenant), named only on this Mac in
+        # ~/E2E/state/people.json ({"A": "…", "B": "…"}): the repository is public and holds no real names. Without the
+        # file the placeholder stays, and the case fails on it rather than reaching someone else.
+        if "{person:" in node:
+            node = re.sub(r"\{person:([A-Za-z0-9_]+)\}", lambda m: _people().get(m.group(1), m.group(0)), node)
         # {daily:-1}: that day's diary in the person's own Obsidian layout (folder and name format, read each run).
         if "{daily:" in node:
             node = re.sub(r"\{daily:([+-]?\d+)\}", lambda m: _mirror().daily(int(m.group(1))), node)
