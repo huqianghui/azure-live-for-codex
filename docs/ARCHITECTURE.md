@@ -54,6 +54,7 @@
 | 任务进行中插话 | `turn/steer`（带 `expectedTurnId`），不新建任务；没有新内容的重复委托直接合并 | 同上 |
 | 取消 | `turn/interrupt`，并说明“已执行的操作不会回滚” | 同上 |
 | 共享时委派 | 附上共享画面的高清截图（实时视频会被压缩，小字和数字以截图为准）；密码管理器的区域涂黑 | `captureKeyframe`（`src/main/main.ts`） |
+| SkyLive 在应用里操作时 | 发给 GPT-Live 的画面整张是黑的，直到应用给出结果（它看小画面容易看错、编内容）；胶囊预览仍显示真实画面，变暗并注明“这段时间画面不发给 GPT-Live” | `updateMasks` → `sharePause`（`src/main/main.ts`），`VideoMixer.setPaused` |
 | 审批 | 命令 / 改文件 / 权限 / MCP 表单确认进审批框；“本次会话都允许”对 MCP 用 `_meta.persist=session`。Codex 的电脑操作（设置里允许时）：读屏幕永远不问，标成高风险的只在请求本身是发送 / 删除 / 付款 / 登录时才问（`computerUseAutoAccept`），每次都记进日志 `codex.elicitation`。文件权限设成“完全访问”时，Codex 用 danger-full-access 沙盒，跑命令、改文件不再审批 | `onServerRequest`（`src/main/main.ts`）、`src/main/skydive/gate.ts` |
 | SkyLive：整句是即时指令 | 不经过模型，直接执行 | `src/main/skydive/instant.ts` |
 | SkyLive：不是即时指令 | 路由器：先看规则（`HEAVY`：项目、测试、脚本、git、上网……直接交 Codex），再问决策模型（默认 `Microsoft-Decision-1.1`，choice 题，五选一：answer / realtime / planner / strong / codex，超时 3 秒；它出错时问 `jev-latest`）；都没有或都出错就走边看边做。设置 `skydiveRouter: "planner"` 时不路由，全部走边看边做。日志 `skydive.router`、`skydive.router.escalate` | `src/main/skydive/router.ts`、`actSilently`（`src/main/main.ts`） |
