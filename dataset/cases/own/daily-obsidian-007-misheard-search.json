@@ -1,0 +1,36 @@
+{
+  "id": "daily-obsidian-007-misheard-search",
+  "goal": "在 B 里搜一下蒋绿罗的那篇文章，打开它",
+  "app": "Obsidian",
+  "tags": [
+    "obsidian",
+    "navigation",
+    "daily",
+    "misheard"
+  ],
+  "lang": "zh",
+  "input": "text",
+  "source": "daily-obsidian-002 on 2026-12-31: GPT-Live heard the spoken goal as this; SkyLive went to Bilibili",
+  "about": "The transcript of daily-obsidian-002 as it was misheard (笔记 → B, 讲绿萝 → 蒋绿罗), typed so it repeats. Pass = it stays in Obsidian (in front) and opens 怎么养一盆绿萝 by searching near-sounding or shorter words.",
+  "env": "obsidian-vault",
+  "start": {
+    "snapshot": "base",
+    "steps": [
+      {
+        "open_app": {
+          "app": "Obsidian"
+        }
+      }
+    ]
+  },
+  "followups": [],
+  "check": {
+    "window_title": {
+      "app": "Obsidian",
+      "contains": "怎么养一盆绿萝"
+    }
+  },
+  "oracle": [],
+  "timeout_s": 150,
+  "confirm": null
+}

@@ -8,6 +8,10 @@
   language in either mode ("speak Chinese", "跟我说中文", "说英文"), it stays switched until they ask again, and the
   app's own instructions (written in Chinese) never change it. English mode comes from "Follow the system" when macOS
   lists English first.
+- **A misheard request no longer sends SkyLive elsewhere.** Heard as "在 B 里搜一下蒋绿罗的那篇文章" (for "在笔记里搜一下讲绿萝…"),
+  it went to Bilibili in Chrome and then VS Code. A place the request does not name clearly now means the app in front,
+  and a search that finds nothing is tried again with words that sound alike and shorter parts before giving up. New own
+  case daily-obsidian-007 (that transcript, typed): passed in 20 s.
 
 ## 0.2.22.0 (2026-12-31)
 
