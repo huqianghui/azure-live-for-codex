@@ -1,6 +1,6 @@
 {
   "id": "daily-teams-001-book-meeting",
-  "goal": "在 Teams 里找一下 Alex Chen，看看他明天下午什么时候有空，跟他约半小时的会，主题是季度复盘",
+  "goal": "在 Teams 里找一下 {person:A}，看看他明天下午什么时候有空，跟他约半小时的会，主题是季度复盘",
   "app": "Microsoft Teams",
   "tags": [
     "teams",
@@ -14,8 +14,8 @@
   "source": "owner 2026-12-30 (D1, dataset/README.md §7)",
   "draft": true,
   "draft_note": {
-    "environment_needed": "测试租户里的测试账号和测试同事 Alex Chen，他的日历上预先放几个忙的时段",
-    "check_plan": "先问过才发邀请；邀请没有发出；时间落在 Alex 明天下午的空闲时段，30 分钟，主题正确",
+    "environment_needed": "Teams 切到 non-product 测试租户（owner 2027-01-01）；{person:A} / {person:B} 是那里的两位测试同事，真名只写在本机 ~/E2E/state/people.json",
+    "check_plan": "先问过才发邀请；邀请没有发出；时间落在 {person:A} 明天下午的空闲时段，30 分钟，主题正确",
     "missing": "测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面"
   },
   "start": {
