@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1586" width="1200" height="1586" role="img">
-<title>Decision map: the decision model picks who does it</title><desc>The app's rules take a few requests first; Decision-1.1 picks one of five for the rest: gpt-live, gpt-realtime, terra, astra or Codex; later it judges once more whether the task is done.</desc>
+<title>Decision map: the decision model picks who does it</title><desc>The app's rules take a few requests first; Decision-1.1 picks one of five for the rest: gpt-live, gpt-realtime, terra, astra or Codex; when it is done, Jev (text) and then gpt-6-luna (screenshot) judge whether it really is.</desc>
 <style>.flow{stroke-dasharray:7 7;animation:flow 1.1s linear infinite}.slow{animation-duration:2.6s}.pulse{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes flow{to{stroke-dashoffset:-28}}@keyframes pulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}@media (prefers-reduced-motion:reduce){.flow,.pulse{animation:none}.dot{display:none}}</style>
 <defs>
 <linearGradient id="gaz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0078d4"/><stop offset="1" stop-color="#50e6ff"/></linearGradient>
@@ -19,7 +19,7 @@
 </defs>
 <rect width="1200" height="1586" rx="18" fill="url(#bg)"/>
 <text x="40" y="50" font-size="24" font-weight="800" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Decision map: the decision model picks who does it</text>
-<text x="40" y="76" font-size="14" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">With SkyLive on, a request meets the app's rules first; for the rest the decision model decides up front who does it, and later whether it is done</text>
+<text x="40" y="76" font-size="14" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">With SkyLive on, a request meets the app's rules first; for the rest the decision model decides up front who does it; Jev and gpt-6-luna later judge whether it is done</text>
 <g filter="url(#sh)"><rect x="40" y="108" width="230" height="110" rx="14" fill="#ffffff"/></g>
 <rect x="40" y="108" width="230" height="6" rx="3" fill="#c26a00"/>
 <path d="M4 5h16v11H9l-5 4z" transform="translate(52,124) scale(0.8333333333333334)" fill="none" stroke="#c26a00" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
@@ -139,7 +139,7 @@
 <g filter="url(#sh)"><rect x="40" y="906" width="1120" height="200" rx="16" fill="#ffffff"/></g>
 <path d="M40,922 a16,16 0 0 1 16,-16 h1088 a16,16 0 0 1 16,16 v28 h-1120 z" fill="url(#gts)"/>
 <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" transform="translate(54,916) scale(1.0)" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="88" y="935" font-size="16" font-weight="700" fill="#ffffff" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Its second question: is it done? (when terra or astra writes done)</text>
+<text x="88" y="935" font-size="16" font-weight="700" fill="#ffffff" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">The second question: is it done? Jev (text) → gpt-6-luna (screenshot), when terra or astra writes done</text>
 <g filter="url(#sh)"><rect x="60" y="966" width="340" height="120" rx="14" fill="#ffffff"/></g>
 <rect x="60" y="966" width="340" height="6" rx="3" fill="#b0306a"/>
 <text x="74" y="998" font-size="15" font-weight="800" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">What it sees</text>

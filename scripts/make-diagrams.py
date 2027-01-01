@@ -806,9 +806,9 @@ def scene_realtime():
 
 def decision_map():
     """The decision model at the centre: what the app's rules take first, what Decision-1.1 sees and picks (one of five),
-    who does each, what goes on when one can't finish, and its second question: is it done?"""
-    g = Svg(1200, 1800, t("决策图：决策模型决定交给谁", "Decision map: the decision model picks who does it"), t("应用先用规则过滤，其余由决策模型 Decision-1.1 五选一：gpt-live、gpt-realtime、terra、astra 或 Codex；做的过程中它再判断一次做完了没有。", "The app's rules take a few requests first; Decision-1.1 picks one of five for the rest: gpt-live, gpt-realtime, terra, astra or Codex; later it judges once more whether the task is done."))
-    header(g, t("决策图：决策模型决定交给谁", "Decision map: the decision model picks who does it"), t("开着 SkyLive 时，一句话先过应用的规则，其余都由决策模型一开始就定下交给谁；它的第二个判断是“做完了吗”", "With SkyLive on, a request meets the app's rules first; for the rest the decision model decides up front who does it, and later whether it is done"))
+    who does each, what goes on when one can't finish, and the second question (Jev, gpt-6-luna): is it done?"""
+    g = Svg(1200, 1800, t("决策图：决策模型决定交给谁", "Decision map: the decision model picks who does it"), t("应用先用规则过滤，其余由决策模型 Decision-1.1 五选一：gpt-live、gpt-realtime、terra、astra 或 Codex；做完时由 Jev 看文字、拿不准再由 gpt-6-luna 看截图判断做完了没有。", "The app's rules take a few requests first; Decision-1.1 picks one of five for the rest: gpt-live, gpt-realtime, terra, astra or Codex; when it is done, Jev (text) and then gpt-6-luna (screenshot) judge whether it really is."))
+    header(g, t("决策图：决策模型决定交给谁", "Decision map: the decision model picks who does it"), t("开着 SkyLive 时，一句话先过应用的规则，其余都由决策模型一开始就定下交给谁；做完了吗另由 Jev 和 gpt-6-luna 判断", "With SkyLive on, a request meets the app's rules first; for the rest the decision model decides up front who does it; Jev and gpt-6-luna later judge whether it is done"))
     node(g, 40, 108, 230, 110, t("你的一句话", "Your request"), [t("说话或打字", "spoken or typed"), t("没开 SkyLive：gpt-live 判断", "SkyLive off: gpt-live decides")], OR, ORS, icon="chat")
     node(g, 310, 108, 850, 110, t("应用先用规则过一遍（不用模型，先对上哪条就按哪条）", "The app's rules first (no model; the first match wins)"), [
         t("等确认时说“是 / 不” → 那一步　·　说了“交给后台 / 批量” → Codex　·　密码登录 → 先问你", "a yes / no while a step waits → that step  ·  \"in the background\" → Codex  ·  log-in → asks"),
@@ -839,7 +839,7 @@ def decision_map():
     ye = top + 180
     node(g, 40, ye, 1120, 66, t("做不成就往下交", "What one can't finish goes on"), [t("gpt-realtime 做不成 → terra　·　terra、astra 写 handoff 或到上限（12 轮 / 110 秒）→ Codex　·　Codex 做不完 → 告诉你", "gpt-realtime fails → terra  ·  terra or astra hands off or hits the limit (12 turns / 110 s) → Codex  ·  Codex can't → it says so")], MUTED, GRS)
     yq = ye + 96
-    g.card(40, yq, 1120, 200, t("决策模型的第二个判断：做完了吗？（terra、astra 写下“做完了”时）", "Its second question: is it done? (when terra or astra writes done)"), "gts", "shield")
+    g.card(40, yq, 1120, 200, t("第二个判断：做完了吗？Jev 看文字 → gpt-6-luna 看截图（terra、astra 写下“做完了”时）", "The second question: is it done? Jev (text) → gpt-6-luna (screenshot), when terra or astra writes done"), "gts", "shield")
     node(g, 60, yq + 60, 340, 120, t("它看到什么", "What it sees"), [t("任务、执行过的每一行和结果", "the task, every line and result"), t("屏幕上的文字（拿不准再看截图）", "the text on screen (the screenshot if unsure)")], TS, TSS)
     diamond(g, 600, yq + 120, 300, 100, [t("做完的把握 p", "How sure: p")], TS, "Jev → gpt-6-luna")
     node(g, 800, yq + 60, 340, 120, t("结果", "Then"), [t("p ≥ 0.65 → 做完", "p ≥ 0.65 → done"), t("拿不准：gpt-6-luna 看截图，再问正在做的模型", "unsure: gpt-6-luna, then the doer"), t("它确认做完就算数；没做完就补", "its done stands; else it goes on")], TS, TSS)

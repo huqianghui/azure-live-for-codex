@@ -41,7 +41,7 @@
 5. 路由器的规则（`HEAVY`：代码、测试、脚本、git、上网）：交给 Codex。
 6. 决策模型五选一（choice 题，3 秒超时；默认 Microsoft-Decision-1.1，在你的 Foundry 资源上，出错或超时问 TypeSafe 的 Jev；`src/main/skydive/decider.ts`，设置 → SkyLive 选来源）：answer → gpt-live；realtime → gpt-realtime 一次做完；planner → `gpt-6.1-terra` 做简单操作；strong → 设置里“难一点的请求用”（默认 `gpt-6.3-astra`）；codex → Codex。两个都没有、都出错，或打字时没有通话却选了 answer：交给 terra。设置 `skydiveRouter: "planner"` 时跳过路由器，全部交给 terra。
 
-做不完往下交：gpt-realtime → terra；terra / astra 写 handoff 或到上限（12 轮 / 110 秒，总上限 125 秒）→ Codex。完成检查：决策模型看文字和截图（Microsoft-Decision、gpt-6-luna 能看截图，Jev 只看文字），p ≥ 0.65 算做完；拿不准时按设置“拿不准时再问谁”先问 gpt-6-luna 或 Jev，最后由正在做的模型看截图判断，它确认做完就算数。
+做不完往下交：gpt-realtime → terra；terra / astra 写 handoff 或到上限（12 轮 / 110 秒，总上限 125 秒）→ Codex。完成检查：依次问（设置 → SkyLive →“检查做完了吗，依次问”，`doneDecide` / `chainDecide`）——默认 Jev 看文字（应用里约 0.5 秒），p ≥ 0.65 算做完、≤ 0.35 算没做完；拿不准时 gpt-6-luna 看截图；Jev 没回答时由决策模型看文字顶上；都拿不准时由正在做的模型看截图判断，它确认做完就算数。
 
 ![你说一句话，应用走哪条路](images/routing.svg)
 
@@ -59,7 +59,7 @@
 | SkyLive：不是即时指令 | 路由器：先看规则（`HEAVY`：项目、测试、脚本、git、上网……直接交 Codex），再问决策模型（默认 `Microsoft-Decision-1.1`，choice 题，五选一：answer / realtime / planner / strong / codex，超时 3 秒；它出错时问 `jev-latest`）；都没有或都出错就走边看边做。设置 `skydiveRouter: "planner"` 时不路由，全部走边看边做。日志 `skydive.router`、`skydive.router.escalate` | `src/main/skydive/router.ts`、`actSilently`（`src/main/main.ts`） |
 | SkyLive：路由器选“几步” | 边看边做：每一轮截图 + 编号元素交给 `gpt-6.1-terra`，写一行执行一行，过安全关，界面稳定后看结果 | `src/main/planner/loop.ts`、`prompt.ts`、`gate.ts` |
 | SkyLive：路由器选“难的几步”（strong） | 同一个边看边做的循环，模型换成设置里的“难一点的请求用”（默认 `gpt-6.3-astra`）：找到邮件再用上、跨两个应用、一次处理几个文件、改项目里的文件；完成检查也用它 | `src/main/skydive/router.ts`、`plannerPath`（`src/main/main.ts`） |
-| SkyLive：terra / astra 写了 done | 完成检查：决策模型先判断，Microsoft-Decision 还看截图（p ≥ 0.65 算做完，< 0.35 算没做完）；拿不准时按设置先问 gpt-6-luna（看截图）或 Jev；其余情况（包括决策模型给出 < 0.35）由正在做的模型看截图判断，它确认做完就算数；没做完就带着“缺了什么”回去补，最多两次，第三次标“检查没能确认” | `src/main/planner/checker.ts`、`src/main/skydive/decider.ts` |
+| SkyLive：terra / astra 写了 done | 完成检查：Jev 先看文字（p ≥ 0.65 算做完，< 0.35 算没做完）；拿不准时 gpt-6-luna 看截图；Jev 没回答时由决策模型顶上；其余情况（包括给出 < 0.35）由正在做的模型看截图判断，它确认做完就算数；没做完就带着“缺了什么”回去补，最多两次，第三次标“检查没能确认” | `src/main/planner/checker.ts`、`src/main/skydive/decider.ts` |
 | SkyLive：路由器选“一次做完” | `gpt-realtime-2.1` 一次回复给出全部步骤（按下、输入、菜单、按键），只能从允许的工具里选；返回的每个元素名都必须在名单里，按下前再核对一次；不在名单里、不是点击、执行失败或界面没变化，就往上交给边看边做 | `src/main/skydive/route.ts`、`realtimeAct.ts` |
 | SkyLive：撤不回的操作 | 按下的元素名和请求里有发送、删除、付款、提交、退出、关闭等字样：胶囊显示“执行 / 取消”，超时取消 | `src/main/skydive/gate.ts` |
 | SkyLive：名单里没有、但画面上看得见（前台模式） | Live 说“点击 x, y”→ 换算回屏幕坐标 → 先确认那个位置属于目标应用，再点 | `src/main/skydive/directClick.ts`、`native/alc-input.swift` |
