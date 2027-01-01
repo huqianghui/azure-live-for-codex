@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.22.1 (2027-01-01)
+
+### Fixed
+- **"Speak Chinese" is followed in English mode.** The English-mode instructions said to speak English only; asked to
+  speak Chinese, GPT-Live answered "Sorry, I have to answer in English here." Now the user can switch the spoken
+  language in either mode ("speak Chinese", "跟我说中文", "说英文"), it stays switched until they ask again, and the
+  app's own instructions (written in Chinese) never change it. English mode comes from "Follow the system" when macOS
+  lists English first.
+
 ## 0.2.22.0 (2026-12-31)
 
 ### Fixed
