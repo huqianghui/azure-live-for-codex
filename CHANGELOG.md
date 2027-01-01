@@ -11,6 +11,8 @@
   nothing from one), and the build now fails unless the app is signed with "Azure Live for Codex Local Signing".
 - When the desktop cannot be shared, the capsule and a notification say so — with where to turn Screen Recording
   on when that is the reason — instead of showing nothing.
+- Choosing the decision model's provider again in Settings no longer wipes the address and key variable filled in
+  for it (the done check had quietly gone to Jev).
 
 ### Changed
 - "Is it done?" asks in turn (Settings → SkyLive → "Is it done: ask in turn"). Default: the decision model with the
