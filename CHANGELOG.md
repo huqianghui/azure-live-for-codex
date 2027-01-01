@@ -15,11 +15,11 @@
   for it (the done check had quietly gone to Jev).
 
 ### Changed
-- "Is it done?" asks in turn (Settings → SkyLive → "Is it done: ask in turn"). Default: the decision model with the
-  text (~0.4 s, as fast as Jev), then gpt-6-luna with the screenshot when it is not sure, then the model doing the
-  task. Microsoft-Decision with the screenshot took ~2 s a check in the app (1.9–3.4 s, also at 960 wide); Jev with
-  the text then gpt-6-luna was right 10 of 10 at ~0.5 s. Jev, or the decision model, stands in when the first gives
-  no answer. Other orders: Jev → gpt-6-luna; the decision model text → screenshot; the decision model with the
+- "Is it done?" asks in turn (Settings → SkyLive → "Is it done: ask in turn"). Default: Jev with the text (~0.5 s a
+  check in the app; Microsoft-Decision with the same text took 1.4–1.6 s), then gpt-6-luna with the screenshot when it
+  is not sure, then the model doing the task. Microsoft-Decision with the screenshot took ~2 s a check in the app (1.9–3.4 s, also at 960 wide); Jev with
+  the text then gpt-6-luna was right 10 of 10 at ~0.5 s. The decision model, or Jev, stands in when the first gives
+  no answer. Other orders: the decision model text → gpt-6-luna; the decision model text → screenshot; the decision model with the
   screenshot at once.
 
 ## 0.2.21.0 (2026-12-31)

@@ -145,8 +145,8 @@ Act modes (Settings → SkyLive): **Background** (default; doesn't switch the fr
 | Model | Where | Role |
 |---|---|---|
 | `gpt-live-1.2` | Azure | Voice and screen in real time: transcribes, answers, says the result. **Client delegation**: no background model in the session; GPT-Live only signals a hand-off and the app takes it from there |
-| `Microsoft-Decision-1.1` (decision model, default) | Azure, your Foundry resource | With SkyLive on, two decisions: **who takes a request** (text, ~0.4 s) and **is it done** (text, ~0.4 s; when it is not sure, gpt-6-luna looks at the screenshot). It returns a probability for each option, never text ([choosing it](#the-decision-model-settings--skylive)) |
-| `jev-latest` (decision model, stand-in) | TypeSafe | Answers when Microsoft-Decision fails or times out, or instead of it when no Foundry resource is set; text only, ~0.3 s |
+| `Microsoft-Decision-1.1` (decision model, default) | Azure, your Foundry resource | With SkyLive on, it decides **who takes a request** (text, ~0.4 s), and stands in for Jev at the done check. It returns a probability for each option, never text ([choosing it](#the-decision-model-settings--skylive)) |
+| `jev-latest` (decision model) | TypeSafe | **Is it done**, from the text, ~0.5 s a check (the default first step); for who takes a request it answers when Microsoft-Decision fails or times out, or instead of it when no Foundry resource is set |
 | `gpt-6-luna` (Decisions API) | Azure OpenAI, your resource | The done check's second look: when the text leaves it unsure, it judges from the screenshot (~2–3 s) |
 | `gpt-realtime-2.1` | Azure | In one go, silently: every step from the app's element list in one reply; text only |
 | `gpt-6.1-terra` | Azure | Simple operations in an app (the router's "several steps"): it looks at the screen, writes the next few actions, the Operator runs them |
@@ -176,7 +176,7 @@ Who takes a request is decided once, up front. With SkyLive off, gpt-live decide
 | Harder steps | gpt-6.3-astra | finding an email and using what it says, two apps, several files at once, editing a file in a project |
 | Heavy work | Codex | code, commands, long work |
 
-When it fails or does not answer within 3 s, Jev is asked (when its key is set); with neither, the request goes to terra; a typed "answer" without a call also goes to terra, which reads the app. What one direction cannot finish goes on: gpt-realtime to terra, terra or astra to Codex. In every direction a step that can't be undone stops and asks you first, a task is done when the decision model is sure from the text (p ≥ 0.65), else when gpt-6-luna is sure from the screenshot, else when the model doing it confirms it on the screenshot; and gpt-live tells you the result.
+When it fails or does not answer within 3 s, Jev is asked (when its key is set); with neither, the request goes to terra; a typed "answer" without a call also goes to terra, which reads the app. What one direction cannot finish goes on: gpt-realtime to terra, terra or astra to Codex. In every direction a step that can't be undone stops and asks you first, a task is done when Jev is sure from the text (p ≥ 0.65), else when gpt-6-luna is sure from the screenshot, else when the model doing it confirms it on the screenshot; and gpt-live tells you the result.
 
 Each direction in full — every branch, and what each step depends on:
 
@@ -227,7 +227,7 @@ for each option. SkyLive asks it the two questions above. Three can be chosen in
 | **Model / deployment** | your deployment's name, e.g. `Decision-1.1` (Jev: `jev-latest`) |
 | **API base** | Microsoft-Decision: `https://<your-resource>.services.ai.azure.com/providers/microsoft/v1`; Decisions API: `https://<your-resource>.openai.azure.com/openai/v1`; Jev: `https://api.typesafe.ai/v1` |
 | **Key's environment variable** | the variable holding the key, exported in your login shell (empty = `AZURE_DECISION_API_KEY`, `AZURE_OPENAI_API_KEY` or `TYPESAFE_API_KEY`); the app never stores or shows the key |
-| **Is it done: ask in turn** | the decision model with the text, then gpt-6-luna with the screenshot (default) · Jev, then gpt-6-luna · the decision model with the text, then with the screenshot · the decision model with the screenshot at once (~2 s). The model doing the task decides when no one is sure |
+| **Is it done: ask in turn** | Jev with the text (~0.5 s), then gpt-6-luna with the screenshot (default) · the decision model with the text (~1.5 s), then gpt-6-luna · the decision model with the text, then with the screenshot · the decision model with the screenshot at once (~2 s). The model doing the task decides when no one is sure |
 | **In use now** | which one answers, whether it sees the screenshot, and which steps in when it fails |
 
 To use Microsoft-Decision, deploy `Microsoft-Decision-1.1` in a Foundry resource (Models → Deploy a base model,
@@ -247,8 +247,8 @@ How they compared (2026-12-31):
 
 The option descriptions were tuned on Jev (the held-out 34: Jev 33, Microsoft-Decision 29), so the router's numbers
 favour it; Microsoft-Decision is the default for the everyday requests, the screenshot at the done check and its
-reliability, with Jev as its stand-in. At the done check it reads the text first, as fast as Jev; the screenshot
-goes to gpt-6-luna only when the text leaves it unsure, since Microsoft-Decision with a screenshot took ~2 s a check.
+reliability, with Jev as its stand-in. The done check asks Jev with the text first (~0.5 s a check in the app; Microsoft-Decision took
+1.4–1.6 s with the same text, ~2 s with the screenshot); only when the text leaves it unsure does gpt-6-luna look at the screenshot.
 
 ### How the routing was checked
 
@@ -356,7 +356,7 @@ Tests touch only their own data: new files are moved to `~/E2E/quarantine` (neve
 - With Stage Manager, windows of background apps are only thumbnails and can't be captured; then it relies only on UI elements and on-screen text.
 - In windows with a very large number of UI elements (such as Finder's Recents), reading is cut off at 2.5 s and the list may be incomplete.
 - Pressing Esc twice stops SkyLive in any app (including in Calculator, where Esc twice clears the display).
-- The decision model decides who takes a request from the words and the app in front, not the screen; at the done check it reads the text, and the screenshot is looked at only when that leaves it unsure (gpt-6-luna, then the model doing the work, whose done stands).
+- The decision model decides who takes a request from the words and the app in front, not the screen; at the done check Jev reads the text, and the screenshot is looked at only when that leaves it unsure (gpt-6-luna, then the model doing the work, whose done stands).
 - Azure's response time varies: terra's first token takes 1–4.5 s, so a turn is 2–6 s.
 - gpt-6.3-astra costs about 8 times terra per token: a harder request is about $0.13–0.17 on astra, a simple one $0.01–0.04 on terra.
 - Most of the cost is GPT-Live: billed by duration while the call is open, about $0.07 per minute with video, far more than terra — muting does not stop it. A call quiet for 3 minutes (nothing said, nothing running) hangs up by itself, with a notification; the shortcut or Start connects again.

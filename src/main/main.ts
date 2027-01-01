@@ -71,7 +71,7 @@ const DEFAULT_SETTINGS: Settings = {
   saveConversations: true,
   saveRequests: true,
   skydiveDoneCheck: "decider",
-  skydiveDoneCheckChain: "decision-luna",
+  skydiveDoneCheckChain: "jev-luna",
   skydiveRouter: "auto",
   skydiveDeciderProvider: "azure-decision",
   skydiveDeciderKeyEnv: "",
@@ -1302,14 +1302,14 @@ function typesafeDecider(): DeciderCfg | null {
   return k ? { provider: "typesafe", baseUrl: DECIDER_DEFAULTS.typesafe.baseUrl, model: DECIDER_DEFAULTS.typesafe.model, apiKey: k } : null;
 }
 
-/** The done check's chain (Settings → SkyLive → "Is it done: ask"; owner, 2026-12-31). The default asks the decision
- *  model with the text first (~0.4 s, like Jev), and only when it is not sure a model that sees the screenshot
- *  (gpt-6-luna): Microsoft-Decision with the screenshot took ~2 s a check in the app (1.9–3.4 s, also at 960 wide),
+/** The done check's chain (Settings → SkyLive → "Is it done: ask"; owner, 2026-12-31). The default asks Jev with the
+ *  text first (~0.5 s a check in the app; Microsoft-Decision with the same text took 1.4–1.6 s), and only when it is
+ *  not sure a model that sees the screenshot (gpt-6-luna): Microsoft-Decision with the screenshot took ~2 s a check in the app (1.9–3.4 s, also at 960 wide),
  *  Jev + gpt-6-luna was right 10 of 10 at ~0.5 s. Jev stands in when the first one gives no answer; the planner model
  *  decides when no one is sure (checkTiered). */
 function doneDecide(): ((c: CheckInput) => Promise<number | null>) | undefined {
   const dec = decider(), jev = typesafeDecider(), luna = lunaDecider();
-  const chain = state.settings.skydiveDoneCheckChain ?? "decision-luna";
+  const chain = state.settings.skydiveDoneCheckChain ?? "jev-luna";
   type Step = { name: string; ask: (c: CheckInput) => ReturnType<typeof decisionAsk>; onlyIfNoAnswer?: boolean };
   const text = (cfg: DeciderCfg, name: string): Step => ({ name, ask: (c) => decisionAsk(cfg, c, { images: false }) });
   const image = (cfg: DeciderCfg, name: string): Step => ({ name, ask: (c) => decisionAsk(cfg, c) });

@@ -117,7 +117,7 @@
 <text x="629.4" y="589.94" font-size="13" font-weight="600" fill="#18202a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">完成检查</text>
 <path d="M114,612 H686.4" stroke="#6d3fd6" stroke-opacity="0.18" stroke-width="4" stroke-linecap="round" fill="none"/>
 <circle class="dot" r="6" fill="#6d3fd6" stroke="#ffffff" stroke-width="2"><animateMotion dur="5.8s" repeatCount="indefinite" path="M114,612 H686.4" keyPoints="0;0;1;1" keyTimes="0;0.000;0.862;1" calcMode="linear"/><animate attributeName="opacity" dur="5.8s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.000;0.000;0.862;0.863;1"/></circle>
-<text x="106" y="632" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">完成检查：Decision-1.1 先看文字，拿不准由 gpt-6-luna 看截图，再拿不准问 terra；没做完就回去补，最多两次</text>
+<text x="106" y="632" font-size="13" font-weight="400" fill="#4f5b69" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">完成检查：Jev 先看文字，拿不准由 gpt-6-luna 看截图，再拿不准问 terra；没做完就回去补，最多两次</text>
 <g filter="url(#sh)"><rect x="80" y="664" width="1090" height="148" rx="16" fill="#ffffff"/></g>
 <rect x="80" y="664" width="10" height="148" rx="5" fill="url(#gcx)"/>
 <path d="M60,704 H80" fill="none" stroke="#13804c" stroke-opacity="0.25" stroke-width="5" stroke-linecap="round"/>

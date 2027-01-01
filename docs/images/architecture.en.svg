@@ -79,7 +79,7 @@
 <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" transform="translate(824,424) scale(1.0)" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="858" y="443" font-size="16" font-weight="700" fill="#ffffff" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Foundry (your resource)</text>
 <rect x="830" y="458" width="310" height="44" rx="12" fill="#fdebf3" stroke="#b0306a" stroke-opacity="0.45"/>
-<text x="846" y="485" font-size="13" font-weight="700" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Decision-1.1 · decision model: who? done? (text)</text>
+<text x="846" y="485" font-size="13" font-weight="700" fill="#b0306a" text-anchor="start" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Segoe UI, Helvetica, Arial, sans-serif">Decision-1.1 · decision model: who takes it? (text)</text>
 <g filter="url(#sh)"><rect x="810" y="528" width="350" height="140" rx="16" fill="#ffffff"/></g>
 <path d="M810,544 a16,16 0 0 1 16,-16 h318 a16,16 0 0 1 16,16 v28 h-350 z" fill="url(#gcx)"/>
 <path d="M3.5 5h17v14h-17zM7 10l3 2-3 2M12 15h5" transform="translate(824,538) scale(1.0)" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
