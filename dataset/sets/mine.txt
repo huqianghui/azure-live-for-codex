@@ -15,8 +15,10 @@ daily-obsidian-005-correction
 daily-obsidian-006-new-diary
 daily-obsidian-007-misheard-search
 
-# Teams (D1/D2, the non-product test tenant, {person:A}) — drafts, join once their checks are written and pass:
-# daily-teams-002-chat
+# Teams (D1/D2, the non-product test tenant, {person:A}): send a message (asked first), then delete it (asked first)
+daily-teams-002-chat
+daily-teams-007-delete-message
+# drafts, join once their checks are written and pass:
 # daily-teams-004-reply
 # daily-teams-003-call
 # daily-teams-001-book-meeting

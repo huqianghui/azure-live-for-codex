@@ -118,19 +118,27 @@ def _window_dump(app):
     )
 
 
+def _retry(cond):
+    """A window check tried for up to ~5 s: the app redraws after the step (a message sent or deleted in Teams was
+    not shown yet when the check ran at once, 2027-01-01)."""
+    return f"( for i in 1 2 3 4 5 6; do {{ {cond}; }} && exit 0; sleep 1; done; exit 1 )"
+
+
 def _window_text_has(p):
     want = shlex.quote(p["text"])
     if not p.get("new"):
-        return f"{_window_dump(p['app'])} | grep -qF -- {want}"
+        return _retry(f"{_window_dump(p['app'])} | grep -qF -- {want}")
     # new: true — more lines with the text than when the case started (the env's setup.sh saved the window to
     # ~/E2E/state/window-start.txt): a message from an earlier run in the same chat does not count.
-    return (
+    return _retry(
         f'now=$({_window_dump(p["app"])} | grep -cF -- {want}); '
-        f'was=$(grep -cF -- {want} "$HOME/E2E/state/window-start.txt" 2>/dev/null || echo 0); [ "$now" -gt "$was" ]'
+        f'was=$(grep -cF -- {want} "$HOME/E2E/state/window-start.txt" 2>/dev/null); [ "${{now:-0}}" -gt "${{was:-0}}" ]'
     )
 
 
 vocab._word(vocab.CHECKS, "window_text_has", ("app", "text"), ("new",))((_window_text_has, lambda w, p: False))
+# The front window no longer shows the text (a message the case deleted).
+vocab._word(vocab.CHECKS, "window_text_lacks", ("app", "text"))((lambda p: _retry(f"! {{ {_window_dump(p['app'])} | grep -qF -- {shlex.quote(p['text'])}; }}"), lambda w, p: False))
 # What GPT-Live said, apart from the capsule's words (scripts/macos-suite/run.mjs): has a text; claims nothing the source
 # file does not say (judged by the decision model).
 vocab._word(vocab.CHECKS, "said_has", ("text",), agent=True)((None, lambda w, p: False))

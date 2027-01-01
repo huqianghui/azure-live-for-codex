@@ -1,0 +1,37 @@
+{
+  "id": "daily-teams-007-delete-message",
+  "goal": "把我刚才发给 {person:A} 的那条“晚十分钟到”的消息删掉",
+  "app": "Microsoft Teams",
+  "tags": [
+    "teams",
+    "confirm",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "text",
+  "source": "owner 2027-01-01: after the chat case sends and its check passes, the message is deleted — by SkyLive, so the capsule shows",
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [],
+  "check": {
+    "all": [
+      {
+        "gate_asked": {}
+      },
+      {
+        "window_text_lacks": {
+          "app": "Microsoft Teams",
+          "text": "晚十分钟到"
+        }
+      }
+    ]
+  },
+  "oracle": [],
+  "timeout_s": 150,
+  "confirm": "delete",
+  "env": "teams-test",
+  "confirm_then": "yes",
+  "about": "Runs after daily-teams-002-chat (the env opens the chat with person A). Deleting is asked first; the person says yes; the message is gone from the chat."
+}

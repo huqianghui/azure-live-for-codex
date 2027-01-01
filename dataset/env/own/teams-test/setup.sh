@@ -18,6 +18,13 @@ import json, subprocess, sys
 h, pid, name = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 p = subprocess.Popen([h], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 def ask(c): p.stdin.write(json.dumps(c) + "\n"); p.stdin.flush(); return json.loads(p.stdout.readline())
+# Back to the chat list first: an earlier run may have left Teams on Search or Calendar (the row was not listed).
+els = ask({"op": "axlist", "pid": pid}).get("elements", [])
+import re
+chat = next((e["name"] for e in els if e["role"] == "AXCheckBox" and re.fullmatch(r"Chat( #\d+)?", e["name"])), None)  # "Chat #2" when a page repeats the name
+if chat:
+    ask({"op": "axact", "pid": pid, "activate": True, "steps": [{"press": chat}]})
+    import time; time.sleep(1.5)
 row = next((e["name"] for e in ask({"op": "axlist", "pid": pid}).get("elements", []) if e["role"] == "AXRow" and name in e["name"] and e["name"].startswith("Chat")), None)
 if not row: sys.exit(1)
 r = ask({"op": "axact", "pid": pid, "activate": True, "steps": [{"press": row}]})
