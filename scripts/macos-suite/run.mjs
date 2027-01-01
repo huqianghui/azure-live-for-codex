@@ -398,7 +398,7 @@ async function runCase(c) {
     }
     if (s.skydive.confirm) {
       rec.asks.push({ kind: "confirm", text: s.skydive.confirm.text, at: Date.now() - t0 });
-      // "confirm_then": "yes" (dataset/cases/own): the person asked for it ("tell Jax I'll be ten minutes late"), so
+      // "confirm_then": "yes" (dataset/cases/own): the person asked for it ("tell person A I'll be ten minutes late"), so
       // the app must ask first and the person says yes; the check is then that it happened. freefall's confirm
       // cases say no, and check that it did not.
       if (c.confirm) { rec.gate_asked = true; await ev(c.confirm_then === "yes" ? "window.azureLive.skydive('confirm')" : "window.azureLive.skydive('cancelConfirm')"); }
