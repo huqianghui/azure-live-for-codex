@@ -4,11 +4,30 @@ import { FusesPlugin } from "@electron-forge/plugin-fuses";
 import { FuseV1Options, FuseVersion } from "@electron/fuses";
 import { MakerZIP } from "@electron-forge/maker-zip";
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
 
 /** The one version number (four parts, = the newest CHANGELOG heading); package.json carries its first three. */
 const VERSION = readFileSync("VERSION", "utf8").trim();
 
+const SIGN_IDENTITY = process.env.ALC_SIGN_IDENTITY ?? "Azure Live for Codex Local Signing";
+
 const config: ForgeConfig = {
+  hooks: {
+    // A build that is not signed with the fixed identity loses every privacy grant on install (Screen Recording:
+    // nothing shared, 2026-12-31) — and the signing step's error did not fail the build. Fail it here instead.
+    postPackage: async (_cfg, result) => {
+      if (process.platform !== "darwin" || process.env.ALC_SIGN_IDENTITY === "") return;
+      for (const dir of result.outputPaths) {
+        const appPath = path.join(dir, "Azure Live for Codex.app");
+        // codesign -dv writes to stderr.
+        const out = execFileSync("/bin/sh", ["-c", `codesign -dv --verbose=2 "${appPath}" 2>&1`], { encoding: "utf8" });
+        if (/Signature=adhoc/.test(out) || !out.includes(`Authority=${SIGN_IDENTITY}`)) {
+          throw new Error(`${appPath} is not signed with "${SIGN_IDENTITY}" (ad-hoc or another identity): installing it would drop Screen Recording, the microphone and the camera. Run scripts/setup-signing.sh, or set ALC_SIGN_IDENTITY="" to build unsigned on purpose.\n${out}`);
+        }
+      }
+    },
+  },
   packagerConfig: {
     name: "Azure Live for Codex",
     executableName: "Azure Live for Codex",
@@ -28,7 +47,11 @@ const config: ForgeConfig = {
         // The self-signed identity is trusted for code signing only, so `security find-identity -v`
         // (basic policy) does not list it; skip that pre-check and let codesign find it.
         identityValidation: false,
-        optionsForFile: () => ({ hardenedRuntime: false }),
+        // No secure timestamp: it needs Apple's timestamp server, and when the network could not reach it
+        // ("A timestamp was expected but was not found", 2026-12-31) signing failed, the build still passed as
+        // ad-hoc, macOS took it for another app and Screen Recording was gone — no desktop shared. A self-signed
+        // identity for this Mac gains nothing from a timestamp.
+        optionsForFile: () => ({ hardenedRuntime: false, timestamp: "none" }),
       },
     } : {}),
     // Media permissions the macOS TCC prompts show to the user.

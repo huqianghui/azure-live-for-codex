@@ -2,6 +2,14 @@
 
 ## 0.2.22.0 (2026-12-31)
 
+### Fixed
+- **Builds could come out ad-hoc signed, and then nothing was shared.** Signing asked Apple's timestamp server;
+  when the network could not reach it ("A timestamp was expected but was not found") signing failed, electron-forge
+  still reported the build as fine, and the app was ad-hoc signed (Identifier=Electron). macOS took it for another
+  app: Screen Recording was not granted, no screen could be listed, SkyLive shared nothing ("Nothing shared", no
+  preview) and the permission prompt came back. Signing no longer asks for a timestamp (a self-signed identity gains
+  nothing from one), and the build now fails unless the app is signed with "Azure Live for Codex Local Signing".
+
 ### Changed
 - "Is it done?" asks in turn (Settings → SkyLive → "Is it done: ask in turn"). Default: the decision model with the
   text (~0.4 s, as fast as Jev), then gpt-6-luna with the screenshot when it is not sure, then the model doing the
