@@ -928,6 +928,7 @@ async function updateMasks(): Promise<void> {
   let rects: MaskRect[] = [];
   const hide = workedInApp();
   if (bridge.shareState.kind === "screen" && (state.settings.maskPasswordApps || hide) && executor.available) {
+    // The helper lists on-screen windows without the desktop's (excludeDesktopElements): Finder's desktop is never hidden.
     const names = [...(state.settings.maskPasswordApps ? maskNames : []), ...(hide ? [hide] : [])];
     const r = await executor.send({ op: "maskrects", bundles: state.settings.maskPasswordApps ? PASSWORD_APP_BUNDLES : [], names }, 3000).catch(() => null);
     if (r?.ok && Array.isArray(r.rects)) rects = maskFractions(r.rects, sharedDisplay().bounds);
@@ -1806,6 +1807,19 @@ function watchIdleCall(): void {
   }, 15_000);
 }
 
+/** SkyLive could not share the desktop: said on the capsule and in a notification, with where to turn it on. An ad-hoc
+ *  build had lost Screen Recording and nothing was shared, with no word of it (2026-12-31). */
+function shareFailed(why: string): void {
+  const status = process.platform === "darwin" ? systemPreferences.getMediaAccessStatus("screen") : "granted";
+  const noGrant = status !== "granted";
+  log("share.failed", { why: why.slice(0, 160), screenRecording: status });
+  const text = noGrant
+    ? tr("共享不了桌面：没有屏幕录制权限。到 系统设置 → 隐私与安全性 → 屏幕与系统录音 打开 Azure Live for Codex；刚装了新版本的话，把开关关掉再打开，然后重新启动 SkyLive。", "Can't share the desktop: no Screen Recording permission. Turn on Azure Live for Codex in System Settings → Privacy & Security → Screen & System Audio Recording (after installing a new build, switch it off and on again), then start SkyLive again.")
+    : tr(`共享不了桌面（${why.slice(0, 80)}）。点胶囊上的画面按钮再试一次，或者重新启动 SkyLive。`, `Can't share the desktop (${why.slice(0, 80)}). Try the capsule's picture button again, or start SkyLive again.`);
+  skydive.degraded(text);
+  if (Notification.isSupported()) new Notification({ title: tr("没有共享画面", "Nothing shared"), body: text }).show();
+}
+
 /** A stop still tidying up (cancel the task, release the desktop, close what the executor opened). */
 let stopping: Promise<void> | null = null;
 /** A stop has been asked for: the call it ends must not stop SkyLive a second time. */
@@ -2449,7 +2463,11 @@ function registerIpc(): void {
   ipcMain.on(IPC.liveEvent, (e, sessionId: string, event: any) => {
     if (!fromWin(e)) return;
     if (event?.type === "__connection_state__") return void log("live.connection", event.state);
-    if (event?.type === "__client_error__") return void log("live.client_error", { sessionId, where: String(event.where ?? ""), message: String(event.message ?? "") });
+    if (event?.type === "__client_error__") {
+      log("live.client_error", { sessionId, where: String(event.where ?? ""), message: String(event.message ?? "") });
+      if (event.where === "shareDesktop") shareFailed(String(event.message ?? ""));
+      return;
+    }
     if (event?.type === "session.input_transcript.delta") { liveSaid = ""; clickedThisTurn = false; }
     if (event?.type === "session.output_transcript.delta") void onLiveSpeech(String(event.delta ?? ""));
     if (event?.type === "error" || event?.type === "session.closed" || event?.type === "session.delegation.created") log(`live.${event.type}`, event.type === "error" ? event.error : event.type === "session.closed" ? { reason: event.reason, usage: event.usage } : event.delegation?.id);
