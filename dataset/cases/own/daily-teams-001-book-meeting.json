@@ -1,6 +1,6 @@
 {
   "id": "daily-teams-001-book-meeting",
-  "goal": "在 Teams 里找一下 {person:A}，看看他明天下午什么时候有空，跟他约半小时的会，主题是季度复盘",
+  "goal": "在 Teams 里找一下 {person:A}，看看对方明天下午什么时候有空，跟对方约半小时的会，主题是季度复盘",
   "app": "Microsoft Teams",
   "tags": [
     "teams",

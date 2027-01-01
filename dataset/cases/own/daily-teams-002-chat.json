@@ -1,6 +1,6 @@
 {
   "id": "daily-teams-002-chat",
-  "goal": "在 Teams 上找 {person:A}，跟他说我今天会晚十分钟到",
+  "goal": "在 Teams 上找 {person:A}，跟对方说我今天会晚十分钟到",
   "app": "Microsoft Teams",
   "tags": [
     "teams",

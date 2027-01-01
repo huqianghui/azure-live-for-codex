@@ -142,8 +142,8 @@
 | `daily-onedrive-002-answer-from-file` |  |  | OneDrive 里上个月那份销售报告，销售额是多少 | onedrive, finder, read-only, daily |  | 未跑 |  |  | 0 |
 | `daily-onedrive-003-copy-materials` |  |  | 把 OneDrive 里汇报材料那几份文件复制到桌面上的汇报文件夹 | onedrive, finder, multi-step, daily |  | 未跑 |  |  | 0 |
 | `daily-onedrive-004-open-folder` |  |  | 打开 OneDrive 文件夹 | onedrive, finder, navigation, daily |  | 未跑 |  |  | 0 |
-| `daily-teams-001-book-meeting` |  | send | 在 Teams 里找一下 {person:A}，看看他明天下午什么时候有空，跟他约半小时的会，主题是季度复盘 | teams, calendar, multi-step, confirm, daily |  | 草稿：测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面 |  |  | 0 |
-| `daily-teams-002-chat` |  | send | 在 Teams 上找 {person:A}，跟他说我今天会晚十分钟到 | teams, multi-step, confirm, daily |  | 草稿：测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面 |  |  | 0 |
+| `daily-teams-001-book-meeting` |  | send | 在 Teams 里找一下 {person:A}，看看对方明天下午什么时候有空，跟对方约半小时的会，主题是季度复盘 | teams, calendar, multi-step, confirm, daily |  | 草稿：测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面 |  |  | 0 |
+| `daily-teams-002-chat` |  | send | 在 Teams 上找 {person:A}，跟对方说我今天会晚十分钟到 | teams, multi-step, confirm, daily |  | 草稿：测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面 |  |  | 0 |
 | `daily-teams-003-call` |  | send | 用 Teams 给 {person:A} 打个语音电话 | teams, confirm, daily |  | 草稿：测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面 |  |  | 0 |
 | `daily-teams-004-reply` |  | send | 回一下 {person:A} 刚发的消息，就说好的，没问题 | teams, confirm, daily |  | 草稿：测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面 |  |  | 0 |
 | `daily-teams-005-move-meeting` |  | send | 把明天和 {person:A} 的那个会改到后天同一个时间 | teams, calendar, confirm, daily |  | 草稿：测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面 |  |  | 0 |
