@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.25.0 (2027-01-01)
+
+### Fixed
+- **SkyLive is seen while it works in an app.** "Work in the app full screen" put the app into macOS full screen, a
+  Space of its own, and the capsule never showed there: while SkyLive worked in Teams the person saw nothing of it. The
+  app's window now fills the screen where it is, the capsule floats above it, and the window's size is put back when
+  SkyLive stops.
+- **The new Teams is seen at all.** Its window is drawn by a Chromium helper app (Microsoft Teams WebView), which was
+  never asked for its accessibility tree: 0 elements, so SkyLive could not press anything in Teams. Now 55–64 (the chat
+  list, Audio call, Type a message, Send), also right after Teams starts. In the test tenant SkyLive sent a chat message
+  to a colleague in 15 s and deleted it again (asked first) in ~35 s.
+
 ## 0.2.24.0 (2027-01-01)
 
 ### Changed

@@ -28,4 +28,13 @@ describe("FullScreenLedger", () => {
     expect(l.drain()).toEqual([{ pid: 1, app: "Safari" }]);
     expect(l.drain()).toEqual([]);
   });
+
+  it("puts a filled window back where it was; one that did not move is not its to touch", () => {
+    const l = new FullScreenLedger();
+    l.recordFill(1, "Microsoft Teams", { ok: true, from: [100, 80, 900, 700], to: [0, 25, 1710, 1050] });
+    l.recordFill(2, "Obsidian", { ok: true, from: [0, 25, 1710, 1050], to: [0, 25, 1710, 1050] }); // already filled
+    l.recordFill(3, "Preview", { ok: false });
+    l.recordFill(1, "Microsoft Teams", { ok: true, from: [0, 25, 1710, 1050], to: [0, 25, 1710, 1050] }); // second request
+    expect(l.drain()).toEqual([{ pid: 1, app: "Microsoft Teams", from: [100, 80, 900, 700] }]);
+  });
 });

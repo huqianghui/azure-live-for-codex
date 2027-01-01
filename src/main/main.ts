@@ -441,18 +441,19 @@ async function ensureFullScreen(): Promise<void> {
   if (!skydive.state.active || !executorTrusted) return;
   const target = axList;
   if (!target || !fullScreenTarget(target.app, state.settings.skydiveFullScreen) || fullScreened.has(target.pid)) return;
-  const r = await executor.send({ op: "fullscreen", pid: target.pid, on: true }, 5000).catch(() => ({ ok: false, error: "no answer" }));
-  fullScreened.record(target.pid, target.app, r);
-  if (r.ok && r.was === false) {
-    log("skydive.fullscreen", { app: target.app, on: true });
+  // The window fills its display's visible area where it is (no Space of its own: the capsule stays above it).
+  const r = await executor.send({ op: "winframe", pid: target.pid }, 5000).catch(() => ({ ok: false, error: "no answer" }));
+  fullScreened.recordFill(target.pid, target.app, r);
+  if (fullScreened.has(target.pid)) {
+    log("skydive.fullscreen", { app: target.app, on: true, fill: true });
     await new Promise((res) => setTimeout(res, 400)); // the window settles at its new size
     await refreshAxList(true); // its elements moved
   } else if (!r.ok) log("skydive.fullscreen", { app: target.app, on: true, error: r.error });
 }
 /** Out of full screen again: only the windows SkyLive put there (one the user had full screen stays). */
 async function restoreFullScreen(): Promise<void> {
-  for (const { pid, app: name } of fullScreened.drain()) {
-    const r = await executor.send({ op: "fullscreen", pid, on: false }, 5000).catch(() => null);
+  for (const { pid, app: name, from } of fullScreened.drain()) {
+    const r = await executor.send(from ? { op: "winframe", pid, to: from } : { op: "fullscreen", pid, on: false }, 5000).catch(() => null);
     log("skydive.fullscreen", { app: name, on: false, ok: r?.ok ?? null });
   }
 }
