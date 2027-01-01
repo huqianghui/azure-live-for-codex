@@ -325,9 +325,15 @@ function ttsWav(text) {
   return f;
 }
 
+// The person's own cases (dataset/cases/own, tag "daily") bring their own environment (env setup.sh / teardown.sh)
+// and never use freefall's seed: no reset of Mail, Notes, Calendar, no seed defaults, no quitting the person's apps.
+// The reset opened Mail for an Obsidian case and left Dock and Finder settings changed when the run was stopped
+// (owner, 2027-01-01: "why is it testing Mail again?").
+const isOwn = (c) => Boolean(c.env) || (c.tags ?? []).includes("daily");
+
 async function runCase(c) {
   const rec = { id: c.id, goal: c.goal, app: c.app, tags: c.tags, confirm: c.confirm, asks: [], over_asks: 0, gate_asked: false, timed_out: false };
-  restoreBase(c.id);
+  if (!isOwn(c)) restoreBase(c.id);
   await ensureSite();
   await ensureApp();
   if (c.env) {
@@ -541,17 +547,20 @@ if (op === "setup") { await setup(); process.exit(0); }
 if (op === "purge-notes") { purgeDeletedTestNotes(JSON.parse(readFileSync(STATE, "utf8"))); process.exit(0); }
 if (op === "teardown") { if (existsSync(STATE)) teardown(); process.exit(0); }
 if (op !== "run") { console.log("usage: run.mjs setup | run [case ids or tags…] | teardown   (with --in-my-account)"); process.exit(2); }
-if (!existsSync(STATE)) { console.error("not seeded: run `run.mjs setup --in-my-account` first"); process.exit(1); }
-const open = NO_OPEN_AT_START.filter(running);
-if (open.length) { console.error(`please quit ${open.join(", ")} first (the reset quits them without saving)`); process.exit(1); }
 const all = JSON.parse(vocab("cases"));
 const chosen = sel.length ? all.filter((c) => sel.some((s) => c.id === s || c.id.startsWith(s) || c.tags.includes(s))) : all;
+const ownOnly = chosen.length > 0 && chosen.every(isOwn);
+if (!ownOnly) {
+  if (!existsSync(STATE)) { console.error("not seeded: run `run.mjs setup --in-my-account` first"); process.exit(1); }
+  const open = NO_OPEN_AT_START.filter(running);
+  if (open.length) { console.error(`please quit ${open.join(", ")} first (the reset quits them without saving)`); process.exit(1); }
+}
 const skipped = chosen.filter(NEEDS_MAIL).map((c) => ({ id: c.id, goal: c.goal, tags: c.tags, skipped: c.id === "calendar-009-invite" ? "would send a real calendar invitation" : c.id === "agent-001-task-list" ? "no task list of its own yet (it used the person's Reminders)" : "the local mail seed is not set up" }));
 const cases = chosen.filter((c) => !NEEDS_MAIL(c));
 const out = path.join(E2E, "results", new Date().toISOString().replace(/[:.]/g, "-"));
 mkdirSync(out, { recursive: true });
 const results = [];
-{ // a run seeded before own_dark was recorded: the live mode now is the person's (no case has run yet)
+if (!ownOnly) { // a run seeded before own_dark was recorded: the live mode now is the person's (no case has run yet)
   const st = JSON.parse(readFileSync(STATE, "utf8"));
   if (typeof st.own_dark !== "boolean") { st.own_dark = liveDark(); writeFileSync(STATE, JSON.stringify(st, null, 1)); }
 }
@@ -573,8 +582,10 @@ try {
   await ev("window.azureLive.skydive('stop')").catch(() => {});
   await sleep(2500);
   bash(`pkill -f -- ${q(`--remote-debugging-port=${PORT}`)}; true`);
-  restoreBase("after-run");
-  setDark(JSON.parse(readFileSync(STATE, "utf8")).own_dark);
+  if (!ownOnly) {
+    restoreBase("after-run");
+    setDark(JSON.parse(readFileSync(STATE, "utf8")).own_dark);
+  }
   site?.kill();
   watcher.close();
 }
