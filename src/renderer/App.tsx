@@ -184,7 +184,8 @@ export function App() {
         }
       } else if (cmd.type === "endVoice") {
         await client.stopShare();
-        await client.close("user");
+        // "suspend": the call on hold while a long backend task runs; SkyLive stays on (main).
+        await client.close(cmd.reason ?? "user");
       } else if (cmd.type === "masks") {
         client.setMasks(cmd.rects);
       } else if (cmd.type === "sharePause") {

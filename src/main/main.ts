@@ -45,7 +45,7 @@ import { fitInside, initialBounds, minSizeFor, sameRect } from "../shared/fit";
 import { formatNotes, notesFor, notesLine, parseNotes } from "../shared/notes";
 import { maskFractions, PASSWORD_APP_BUNDLES, PASSWORD_PROCESS_NAMES, sameMasks, type MaskRect } from "../shared/masks";
 import { getLang, resolveLang, setLang, tr } from "../shared/i18n";
-import { IPC, type UiCommand, type AppState, type OverlayMark, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary, type ThreadHistory, type ConversationEntry } from "../shared/types";
+import { IPC, type UiCommand, type AppState, type OverlayMark, type ApprovalDecision, type ApprovalView, type CaptureSource, type Settings, type ShareState, type ThreadSummary, type ThreadHistory, type ConversationEntry, type TaskView } from "../shared/types";
 
 const DEFAULT_SETTINGS: Settings = {
   language: "system",
@@ -225,7 +225,7 @@ const bridge = new DelegationBridge({
   }),
   onReply: () => journal.replied(),
   onTaskStart: (id) => journal.taskStarted(id),
-  onTaskEnd: (t) => journal.taskEnded(t),
+  onTaskEnd: (t) => { journal.taskEnded(t); if (liveSuspended) resumeAfterTask(t); },
   sendLive: (event) => win?.webContents.send(IPC.liveSend, event),
   ensureThread: async () => (taskBackend === "claude" ? `claude:${Date.now()}` : ensureThread()),
   startTurn: async ({ threadId, text, imagePaths, model, effort, readOnly }) => {
@@ -1699,13 +1699,36 @@ setInterval(() => {
   const secs = Math.round((Date.now() - t.startedAt) / 1000);
   const who = String(t.threadId ?? "").startsWith("claude:") ? "Claude" : "Codex";
   const step = [...t.steps].reverse().find((x) => x.kind !== "info")?.text ?? "";
-  skydive.acting(tr(`${who} 在做 · ${secs} 秒`, `${who} working · ${secs} s`) + (step ? ` · ${step.slice(0, 40)}` : ""));
+  skydive.acting(tr(`${who} 在做 · ${secs} 秒`, `${who} working · ${secs} s`) + (liveSuspended ? tr("（通话已挂起，不计费）", " (call on hold, not billed)") : "") + (step ? ` · ${step.slice(0, 40)}` : ""));
+  // Work handed to Codex or Claude may take half an hour (owner, 2027-01-02): no limit, and no question whether to
+  // wait. After a minute the call goes on hold so GPT-Live is not billed meanwhile; it comes back with the result.
   if (secs >= 60 && lastNoticeTask !== t.id) {
     lastNoticeTask = t.id;
     log("skydive.backend.slow", { who, secs, request: t.request.slice(0, 60) });
-    bridge.instruct(`后台的 ${who} 已经做了一分钟还没结果。用一句话告诉用户还在做，问要不要等，说“取消”可以停下。不要播报这条说明。`);
+    bridge.instruct(`后台的 ${who} 还在做，可能要比较久。用一句话告诉用户：做完会提醒，这段时间先把通话挂起，不计费。不要播报这条说明。`);
+    setTimeout(() => {
+      const still = bridge.task && bridge.task.id === t.id && (bridge.task.status === "running" || bridge.task.status === "preparing");
+      if (!still || !skydive.state.active || state.live.status !== "connected") return;
+      liveSuspended = true;
+      log("live.suspend", { who, secs: Math.round((Date.now() - t.startedAt) / 1000) });
+      uiCommand({ type: "endVoice", reason: "suspend" });
+    }, 8000);
   }
 }, 3000);
+
+/** The call is on hold while a long backend task runs (not billed); the result to say once it is back. */
+let liveSuspended = false;
+let resultToSay: string | null = null;
+/** A task ended while the call was on hold: a notification, and the call back (SkyLive still on) to say the result. */
+function resumeAfterTask(t: TaskView): void {
+  liveSuspended = false;
+  const who = String(t.threadId ?? "").startsWith("claude:") ? "Claude" : "Codex";
+  const result = (t.finalText || t.error || tr("没有返回内容", "no text returned")).replace(/\s+/g, " ").slice(0, 400);
+  resultToSay = `${t.status === "completed" ? "做完了" : "没做完"}：${result}`;
+  log("live.resume", { who, status: t.status });
+  if (Notification.isSupported()) new Notification({ title: tr(`${who} ${t.status === "completed" ? "做完了" : "停下了"}`, `${who} ${t.status === "completed" ? "finished" : "stopped"}`), body: result.slice(0, 200) }).show();
+  if (skydive.state.active) uiCommand({ type: "startVoice", shareDesktop: true });
+}
 
 let shortcutRegistered: string | null = null;
 /** (Re)register the Skydive shortcut from settings; falls back to Control+Space if the new one is taken. */
@@ -2470,6 +2493,8 @@ function registerIpc(): void {
       state.live = { ...state.live, status: "connected", sessionId: r.sessionId, usageSeconds: 0 };
       callStart = { at: Date.now(), index: bridge.transcriptEntries.length };
       bridge.sessionStarted(r.sessionId);
+      // Back from hold: the result of the task that ran meanwhile is said now.
+      if (resultToSay) { const say = resultToSay; resultToSay = null; setTimeout(() => bridge.instruct(`通话挂起期间，后台任务${say}。用一两句话把结果告诉用户。不要播报这条说明。`), 1500); }
     } else {
       state.live = { ...state.live, status: "error", error: r.error ?? tr("创建会话失败", "Could not create the session") };
     }
@@ -2529,7 +2554,7 @@ function registerIpc(): void {
     keepConversation();
     // SkyLive and its call go together (owner, 2026-12-29: the call ended in the window and the capsule stayed, its
     // buttons dead). Hung up by the user: SkyLive stops too. Dropped: one reconnect, then SkyLive stops.
-    if (!skydive.state.active || stopRequested || ["superseded", "restart", "app_quit"].includes(reason)) return;
+    if (!skydive.state.active || stopRequested || ["superseded", "restart", "app_quit", "suspend"].includes(reason)) return;
     if (reason === "user") { void stopSkydive("call-ended"); return; }
     if (Date.now() - reconnectAt > 60_000) {
       reconnectAt = Date.now();

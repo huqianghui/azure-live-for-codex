@@ -402,7 +402,7 @@ export type UiCommand =
   | { type: "toggleCamera" }
   /** SkyLive: the capsule was dragged to another display; the shared screen follows it. */
   | { type: "shareDisplay"; displayId: string; label: string }
-  | { type: "endVoice" }
+  | { type: "endVoice"; reason?: "suspend" }
   | { type: "toggleMic" }
   | { type: "interrupt" }
   /** P2: black boxes over password manager windows, as fractions of the shared frame. */
