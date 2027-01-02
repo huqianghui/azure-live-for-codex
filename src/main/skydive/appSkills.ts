@@ -9,6 +9,17 @@ export interface AppSkill {
 
 export const APP_SKILLS: AppSkill[] = [
   {
+    // Seen in Claude desktop (2027-01-02, daily-copilot-002): the deck it made stayed in its own outputs folder
+    // (~/Library/Application Support/Claude*/local-agent-mode-sessions/…/outputs/), not where the person asked.
+    names: ["Claude"],
+    text: [
+      "Claude：新对话 press New（侧栏收起时先 press Show sidebar）。提示词 type 到 Write your prompt to Claude，再 press Send message：这是给 Claude 的提示，不是发给人的消息。",
+      "要 Claude 用别的应用里的资料（比如 Copilot 的回答）：先读出那段文字，把要点写进给 Claude 的提示里。",
+      "Claude 做 PPT、文档要一两分钟：wait，直到右侧出现那个文件的标签（Close tab 文件名）再继续。",
+      "它做的文件在它自己的 outputs 文件夹，不在桌面。要放到桌面：在文件标签上 press Show in Finder，访达会打开那个文件夹；再 script finder.copy 把文件复制到 ~/Desktop。",
+    ].join("\n"),
+  },
+  {
     names: ["Microsoft Teams", "Teams"],
     text: [
       "Teams：左侧应用栏有 Activity、Calendar、Calls、Chat 等，点一下切换页面。",

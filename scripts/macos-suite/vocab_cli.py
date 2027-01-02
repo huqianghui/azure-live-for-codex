@@ -95,7 +95,7 @@ vocab.CASE_APPS = vocab.CASE_APPS + OWN_APPS
 def _pptx_made(p):
     want = shlex.quote(p.get("contains", ""))
     return (
-        'f=$(find "$HOME/Desktop" "$HOME/Downloads" -maxdepth 2 -name "*.pptx" -newer "$HOME/E2E/state/case-start" 2>/dev/null | head -1); '
+        'f=$(find "$HOME/Desktop" "$HOME/Downloads" -maxdepth 2 -name "*.pptx" ! -name "~\\$*" -newer "$HOME/E2E/state/case-start" 2>/dev/null | head -1); '
         f'[ -n "$f" ] && [ "$(unzip -l "$f" | grep -cE "ppt/slides/slide[0-9]+\\.xml")" -ge {int(p["min_slides"])} ]'
         + (f' && unzip -p "$f" "ppt/slides/*.xml" | grep -qF -- {want}' if p.get("contains") else "")
     )

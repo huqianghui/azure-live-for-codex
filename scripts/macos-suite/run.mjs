@@ -431,6 +431,10 @@ async function runCase(c) {
     await sleep(2500);
   }
   rec.ms = (doneAt ?? Date.now()) - t0;
+  // A Codex task still running when the case is over is stopped too, not only on a timeout: one kept working after
+  // its case ended and saved a deck to the Desktop 3 minutes later, which the next case then "found" (2027-01-02).
+  const left = await ev("window.azureLive.getState().then((s) => s.task && (s.task.status === 'running' || s.task.status === 'preparing'))").catch(() => false);
+  if (left) { rec.task_stopped = true; await ev("window.azureLive.cancelTask()").catch(() => {}); await sleep(1500); }
   await sleep(1500); // the app's last writes land (a note saved, a file renamed)
   // GPT-Live may still be saying the answer when the app is quiet: the words were cut off mid-sentence
   // (daily-obsidian-001, 2026-12-31). Wait until they have not changed for 3 s, at most 20 s.
