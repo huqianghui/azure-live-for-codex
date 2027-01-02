@@ -12,7 +12,13 @@ export type Handler = "answer" | "realtime" | "planner" | "strong" | "codex";
 /** Heavy work for Codex at once: code across a project, commands, tests, scripts, the web, batch work. */
 import { deciderAnswers, deciderRequest, type DeciderCfg } from "./decider";
 
-export const HEAVY = /项目|仓库|代码库|单元测试|跑.*测试|脚本|git\b|依赖|dev server|重构|refactor|批量|全部转|所有的?\s*\S*(都)?(转|改)|上网|网上|天气|最新的?.*文档|\brepo\b|run (the )?tests|\bscript\b|\binstall\b|codebase|\bnpm\b|\bpython\b.*run/i;
+export const HEAVY = /项目|仓库|代码库|单元测试|跑.*测试|脚本|git\b|依赖|dev server|重构|refactor|批量|全部转|所有的?\s*\S*(都)?(转|改)|\brepo\b|run (the )?tests|\bscript\b|\binstall\b|codebase|\bnpm\b|\bpython\b.*run/i;
+
+/** The web in general goes to Codex (it searches), unless the request names the app to use: "用 Copilot 网上查一下…"
+ *  is work in Copilot, and went to Codex by this rule (daily-copilot-001, 2027-01-02). */
+export const WEB_HEAVY = /上网|网上|天气|最新的?.*文档/i;
+export const NAMES_APP = /(用|在|通过|打开|去)\s*[A-Za-z][\w .-]*|浏览器|\b(in|with|using) [A-Z][\w]+/;
+export const isHeavy = (text: string) => HEAVY.test(text) || (WEB_HEAVY.test(text) && !NAMES_APP.test(text));
 
 export const ROUTER_QUESTION = "Which handler should take this request from the user of a Mac? Choose by what has to be done, not by the words alone.";
 
@@ -32,7 +38,7 @@ export interface RouteChoice { handler: Handler; by: "rules" | "decider" | "defa
 /** Rules, then the decision model; with neither, the planner (as before the router). */
 export async function chooseHandler(text: string, app: string, choose?: Choose): Promise<RouteChoice> {
   const t0 = Date.now();
-  if (HEAVY.test(text)) return { handler: "codex", by: "rules", confidence: null, ms: 0 };
+  if (isHeavy(text)) return { handler: "codex", by: "rules", confidence: null, ms: 0 };
   const c = choose ? await choose(text, app).catch(() => null) : null;
   if (c) return { handler: c.choice, by: "decider", confidence: c.confidence, ms: Date.now() - t0 };
   return { handler: "planner", by: "default", confidence: null, ms: Date.now() - t0 };

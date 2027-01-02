@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseHandler, HEAVY, jevChoose, ROUTER_OPTIONS } from "../src/main/skydive/router";
+import { chooseHandler, HEAVY, isHeavy, jevChoose, ROUTER_OPTIONS } from "../src/main/skydive/router";
 
 describe("router: rules, then the decision model, then the planner", () => {
   it("obvious heavy work goes to Codex by rule, without asking the model", async () => {
@@ -53,4 +53,16 @@ describe("jevChoose", () => {
     expect(await jevChoose("k", { fetchImpl: bad.f, retryDelayMs: 0 })("x", "y")).toBeNull();
     expect(bad.calls.n).toBe(1);
   });
+});
+
+describe("the web goes to Codex unless an app is named (2027-01-02)", () => {
+  it("a web question with no app: Codex", () => {
+    expect(isHeavy("网上查一下明天北京的天气")).toBe(true);
+    expect(isHeavy("上网搜一下 Electron 最新版本")).toBe(true);
+  });
+  it("using an app for it: not the rule's to decide", () => {
+    expect(isHeavy("用 Copilot 网上查一下 Microsoft IQ 包括哪几个部分，告诉我")).toBe(false);
+    expect(isHeavy("在浏览器里网上查一下这个词")).toBe(false);
+  });
+  it("code work still goes to Codex", () => expect(isHeavy("在这个仓库里跑一下单元测试")).toBe(true));
 });

@@ -23,7 +23,7 @@ const QUIT_COMBOS = [["cmd", "q"]];
 // WeChat "输入消息". Not Mail's "message body": Return there only starts a new line.
 const COMPOSER = /\b(type a (new )?message|message(?! body)|reply|imessage|compose|write a (message|reply))\b|输入消息|键入消息|发消息|回复|写消息|说点什么/i;
 // Words that ask to tell someone something: the message goes out, as with "send" (Chinese: 跟…说, 告诉, 回一下).
-const TELL = /\b(tell|reply|message|text|let \w+ know)\b|跟.{1,20}?说|和.{1,20}?说|告诉|回复|回一下|回个|发给|发消息|留言/i;
+const TELL = /\b(tell (?!me\b)|reply|message|text|let \w+ know)|跟.{1,20}?说|和.{1,20}?说|告诉(?!我)|回复|回一下|回个|发给|发消息|留言/i;
 // Send shortcuts: Cmd+Return (Mail, Messages, Slack, Gmail, Outlook), Mail's Cmd+Shift+D.
 const SEND_COMBOS = [["cmd", "return"], ["cmd", "shift", "d"]];
 const sameKeys = (a: string[], b: string[]) => a.length === b.length && a.every((k) => b.includes(k));

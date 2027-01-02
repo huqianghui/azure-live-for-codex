@@ -492,5 +492,8 @@ describe("a chat message (2027-01-01: Teams sent one with no question)", () => {
     expect(taskIsRisky("tell Alex I'll be late")).toBe(true);
     expect(taskIsRisky("在笔记里搜一下讲绿萝的那篇文章，打开它")).toBe(false);
     expect(taskIsRisky("打开 OneDrive 文件夹")).toBe(false);
+    // "tell me" asks for an answer, not a message (daily-copilot-001 asked before Copilot's query, 2027-01-02)
+    expect(taskIsRisky("用 Copilot 网上查一下 Microsoft IQ 包括哪几个部分，告诉我")).toBe(false);
+    expect(taskIsRisky("tell me what is on my calendar")).toBe(false);
   });
 });
