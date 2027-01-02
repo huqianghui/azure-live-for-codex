@@ -1,0 +1,31 @@
+{
+  "id": "daily-copilot-002-claude-ppt",
+  "goal": "用 Copilot 网上查一下 Microsoft IQ 包括哪几个部分，再让 Claude 桌面版根据查到的内容做一个五页的 PPT，保存到桌面",
+  "app": "Copilot",
+  "tags": [
+    "copilot",
+    "claude",
+    "multi-app",
+    "ppt",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2027-01-02: gather material with Microsoft Copilot (Web IQ / Work IQ / Fabric IQ), then Claude desktop makes a new PPT",
+  "about": "Across two apps: read Copilot's answer, give it to Claude desktop, wait for the deck, get it to the Desktop. Pass = a .pptx made during the case, 5 slides or more, naming Fabric IQ. Teardown moves it to ~/E2E/cleanup.",
+  "env": "copilot-claude-ppt",
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [],
+  "check": {
+    "pptx_made": {
+      "min_slides": 5,
+      "contains": "Fabric IQ"
+    }
+  },
+  "oracle": [],
+  "timeout_s": 480,
+  "confirm": null
+}

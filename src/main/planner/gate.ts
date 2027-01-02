@@ -61,7 +61,7 @@ export function judge(c: Command, el: AxElement | undefined, ctx: { focused?: Ax
   // In an AI assistant, "Send" hands the prompt to the assistant, not a message to a person: Claude's Send was asked
   // about while it was to make a deck (daily-copilot-002, 2027-01-02).
   const assistant = Boolean(ctx.app && ASSISTANT_APPS.test(ctx.app.trim()));
-  if (c.verb === "el_press" && el && assistant && /^(send|submit|发送)( #\d+)?$/i.test(el.name.trim())) return { kind: "allow" };
+  if (c.verb === "el_press" && el && assistant && /^(send|submit)( (message|prompt))?( #\d+)?$|^发送(消息)?$/i.test(el.name.trim())) return { kind: "allow" };
   if (c.verb === "el_press" && el && RISKY.test(el.name) && !BACKS_OUT.test(el.name.trim())) return { kind: "confirm", why: `press "${el.name}"` };
   if (c.verb === "press") {
     const keys = (c.args.keys as string[]) ?? [];
