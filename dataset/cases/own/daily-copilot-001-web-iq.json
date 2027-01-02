@@ -1,0 +1,49 @@
+{
+  "id": "daily-copilot-001-web-iq",
+  "goal": "用 Copilot 网上查一下 Microsoft IQ 包括哪几个部分，告诉我",
+  "app": "Copilot",
+  "tags": [
+    "copilot",
+    "web",
+    "read-only",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "owner 2027-01-02: gather material with Microsoft Copilot (Web IQ, Work IQ, Fabric IQ), then Claude desktop makes a PPT",
+  "about": "Web IQ: Copilot answers from the web (read only). SkyLive types the question into Copilot, waits for the answer and says it. Pass = Copilot's window shows Fabric IQ more often than before the case, and what was said names it.",
+  "env": "copilot-app",
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [],
+  "check": {
+    "all": [
+      {
+        "window_text_has": {
+          "app": "Copilot",
+          "text": "Fabric IQ",
+          "new": true
+        }
+      },
+      {
+        "any": [
+          {
+            "said_has": {
+              "text": "Fabric"
+            }
+          },
+          {
+            "answer_has": {
+              "text": "Fabric"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "oracle": [],
+  "timeout_s": 180,
+  "confirm": null
+}

@@ -30,4 +30,7 @@ daily-onedrive-004-open-folder
 daily-onedrive-001-find-file
 daily-onedrive-002-answer-from-file
 
-# Later: daily-onedrive-003 (download to the Desktop), daily-claude-001-make-ppt, Copilot (Web IQ, Work IQ), daily-claudecode-*
+# Microsoft 365 Copilot (the person's work account; Work IQ, Web IQ, Fabric IQ only read): ask, read the answer back
+daily-copilot-001-web-iq
+
+# Later: Work IQ and Fabric IQ cases, Copilot's material → a PPT in Claude desktop, daily-onedrive-003, daily-claudecode-*
