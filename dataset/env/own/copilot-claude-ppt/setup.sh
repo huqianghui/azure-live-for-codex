@@ -5,10 +5,10 @@ set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 bash "$HERE/../copilot-app/setup.sh" || exit $?
 [ -d /Applications/Claude.app ] || { echo "Claude desktop is not installed" >&2; exit 2; }
-open -a Claude; sleep 6
-pid=$(pgrep -nf "/Applications/Claude.app/Contents/MacOS/Claude") || { echo "Claude did not start" >&2; exit 2; }
 H="/Applications/Azure Live for Codex.app/Contents/Resources/Azure Live for Codex Helper.app/Contents/MacOS/alc-input"
 [ -x "$H" ] || H="$(cd "$HERE/../../../.." && pwd)/build/native/alc-input"
+printf '{"op":"open","name":"Claude","activate":true}\n' | "$H" >/dev/null; sleep 4  # the helper brings it to this desktop
+pid=$(pgrep -nf "/Applications/Claude.app/Contents/MacOS/Claude") || { echo "Claude did not start" >&2; exit 2; }
 python3 -I - "$H" "$pid" <<'PY' || { echo "no New button in Claude" >&2; exit 2; }
 import json, subprocess, sys, time
 h, pid = sys.argv[1], int(sys.argv[2])

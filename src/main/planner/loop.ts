@@ -127,7 +127,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
     return end("limit", text, turns);
   };
 
-  let waitedMs = 0, waitTurns = 0;
+  let waitedMs = 0, waitTurns = 0, modelRetries = 0;
   for (let turn = 1; turn <= MAX_TURNS + waitTurns; turn++) {
     const linesBefore = lines;
     if (d.stopped()) return end("stopped", "", turn - 1);
@@ -209,6 +209,15 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       if (!streamDone) ctrl.abort();
     } catch (e) {
       d.log("planner.error", { turn, error: String(e).slice(0, 200) });
+      // The model failing once (Azure "response.failed", 429, 5xx) is not the task failing: the same turn again, at most
+      // twice. One ended the Copilot → Claude deck at turn 12 while Claude was making it (2027-01-02).
+      if (modelRetries < 2 && /response\.failed|\b(429|500|502|503|504)\b|timed? ?out|ECONNRESET|overloaded/i.test(String((e as Error)?.message ?? e))) {
+        modelRetries++;
+        d.log("planner.retry", { turn, retry: modelRetries });
+        await sleep(1500);
+        turn--;
+        continue;
+      }
       return end("failed", String((e as Error).message ?? e), turn);
     }
     const linesThisTurn = history.slice(-Math.max(0, lines - linesBefore)).map((h) => h.split(" → ")[0]).join("\n");

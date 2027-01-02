@@ -530,3 +530,27 @@ describe("waiting for another app does not use up the turns (2027-01-02)", () =>
   }, 30000);
 });
 
+describe("the model failing once is retried (2027-01-02)", () => {
+  // A real (short) sleep: with an instant one the stream's rejection lost the race and was never seen.
+  const shortSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.min(ms, 20)));
+  it("response.failed, then done: done", async () => {
+    let n = 0;
+    const t = deps(['done "ok"']);
+    t.d.sleep = shortSleep;
+    const inner = t.d.stream;
+    t.d.stream = async (req, onDelta, sig) => { if (n++ === 0) throw new Error('planner model: {"type":"response.failed"}'); return inner(req, onDelta, sig); };
+    const r = await runPlanner("read the note", t.d);
+    expect(r.status).toBe("done");
+    expect(n).toBe(2); // the failed call, then the same turn again
+  });
+  it("a failure that is not the model's stays a failure", async () => {
+    const t = deps(['done "ok"']);
+    let calls = 0;
+    t.d.sleep = shortSleep;
+    t.d.stream = async () => { calls++; throw new Error("bad request: unsupported parameter temperature"); };
+    const r = await runPlanner("read the note", t.d);
+    expect(r.status).toBe("failed");
+    expect(calls).toBe(1); // not retried
+  });
+});
+

@@ -3,10 +3,12 @@
 # owner, 2027-01-02). Saves what its window shows, so a check counts only what the case added. Exit 2 = refused.
 set -uo pipefail
 [ -d /Applications/Copilot.app ] || { echo "Microsoft 365 Copilot is not installed" >&2; exit 2; }
-open -a Copilot; sleep 6
-pid=$(pgrep -nf "/Copilot.app/Contents/MacOS/") || { echo "Copilot did not start" >&2; exit 2; }
 H="/Applications/Azure Live for Codex.app/Contents/Resources/Azure Live for Codex Helper.app/Contents/MacOS/alc-input"
 [ -x "$H" ] || H="$(cd "$(dirname "$0")/../../../.." && pwd)/build/native/alc-input"
+# Opened through the helper: its window may be on another desktop, where nothing of it can be listed; the helper
+# brings it here (open -a did not: Claude listed 0 elements, 2027-01-02).
+printf '{"op":"open","name":"Copilot","activate":true}\n' | "$H" >/dev/null; sleep 4
+pid=$(pgrep -nf "/Copilot.app/Contents/MacOS/") || { echo "Copilot did not start" >&2; exit 2; }
 # A new conversation: the last run's answer on screen was read back instead of asking again (2027-01-02).
 python3 -I - "$H" "$pid" <<'PY' || { echo "no New button in Copilot" >&2; exit 2; }
 import json, subprocess, sys, time
