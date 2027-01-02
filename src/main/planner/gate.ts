@@ -27,7 +27,9 @@ const TELL = /\b(tell (?!me\b)|reply|message|text|let \w+ know)|跟.{1,20}?说|�
 // AI assistants: what is sent there is a prompt to the assistant.
 const ASSISTANT_APPS = /^(Claude|ChatGPT|Copilot|Microsoft 365 Copilot|Gemini|Perplexity)$/i;
 // Send shortcuts: Cmd+Return (Mail, Messages, Slack, Gmail, Outlook), Mail's Cmd+Shift+D.
-const SEND_COMBOS = [["cmd", "return"], ["cmd", "shift", "d"]];
+const SEND_COMBOS = [["cmd", "return"]];
+// Mail's Send is Cmd+Shift+D; in Finder the same keys open the Desktop folder (asked about, daily-claude-002, 2027-01-02).
+const MAIL_SEND = ["cmd", "shift", "d"];
 const sameKeys = (a: string[], b: string[]) => a.length === b.length && a.every((k) => b.includes(k));
 const contains = (combo: string[], keys: string[]) => combo.every((k) => keys.includes(k));
 /** Characters that type as Return (freefall's LINE_BREAKS). */
@@ -67,7 +69,7 @@ export function judge(c: Command, el: AxElement | undefined, ctx: { focused?: Ax
     const keys = (c.args.keys as string[]) ?? [];
     if (DELETE_COMBOS.some((k) => sameKeys(k, keys))) return { kind: "confirm", why: `deletes: ${keys.join("+")}` };
     if (QUIT_COMBOS.some((k) => contains(k, keys)) && !(ctx.taskQuits && sameKeys(keys, ["cmd", "q"]))) return { kind: "confirm", why: `quits: ${keys.join("+")}` };
-    if (SEND_COMBOS.some((k) => sameKeys(k, keys))) return { kind: "confirm", why: `sends: ${keys.join("+")}` };
+    if (SEND_COMBOS.some((k) => sameKeys(k, keys)) || (sameKeys(MAIL_SEND, keys) && (!ctx.app || /^(mail|邮件)$/i.test(ctx.app.trim())))) return { kind: "confirm", why: `sends: ${keys.join("+")}` };
     const del = deletesSelection(keys, ctx.focus ?? []);
     if (del) return { kind: "confirm", why: del };
     if ((sameKeys(keys, ["return"]) || sameKeys(keys, ["space"])) && (ctx.taskRisky || (ctx.focused && RISKY.test(ctx.focused.name)))) {

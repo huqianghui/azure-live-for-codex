@@ -564,3 +564,9 @@ describe("work across apps gets a larger budget (2027-01-02)", () => {
   }, 30000);
 });
 
+describe("Cmd+Shift+D sends only in Mail (2027-01-02)", () => {
+  const j = (app: string) => judge({ verb: "press", args: { keys: ["cmd", "shift", "d"] }, raw: "", index: 0, source: null }, undefined, { taskRisky: false, app }).kind;
+  it("Mail: asked", () => expect(j("Mail")).toBe("confirm"));
+  it("Finder: the Desktop folder, no question", () => expect(j("Finder")).toBe("allow"));
+});
+

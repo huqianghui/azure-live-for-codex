@@ -313,6 +313,8 @@ export interface AppState {
   share: ShareState;
   /** SkyLive is working in an app: GPT-Live is sent black frames until its result (the preview stays real). */
   sharePaused?: boolean;
+  /** The planner loop is working on a request (also while it waits for another app), for tests and the capsule. */
+  plannerBusy?: boolean;
   transcript: TranscriptEntry[];
   task: TaskView | null;
   history: TaskView[];

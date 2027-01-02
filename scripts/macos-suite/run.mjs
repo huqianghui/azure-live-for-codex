@@ -294,7 +294,9 @@ async function setup() {
 }
 
 // ---- one case ----------------------------------------------------------------------------------------------
-const busy = (s) => (s.task && (s.task.status === "running" || s.task.status === "preparing")) || ["acting", "starting"].includes(s.skydive.phase) || s.skydive.confirm || s.approvals.length;
+// plannerBusy: the planner still works, also while it waits for another app (Claude making a deck) — the quiet check
+// ended daily-claude-002 at 112 s while Claude was at it (2027-01-02).
+const busy = (s) => (s.task && (s.task.status === "running" || s.task.status === "preparing")) || ["acting", "starting"].includes(s.skydive.phase) || s.skydive.confirm || s.approvals.length || s.plannerBusy;
 function logSince(mark) { try { return readFileSync(LOG).subarray(mark).toString("utf8").split("\n").filter((l) => / skydive\.(route|act|act\.continue|act\.refused|confirm\.ask|instant|route\.skip|window\.fit)| task\.| codex\.turn/.test(l)); } catch { return []; } }
 
 // ---- a case's own environment ---------------------------------------------------------------------------------

@@ -171,7 +171,7 @@ function saveSettings(): void {
 
 let pushTimer: NodeJS.Timeout | null = null;
 function snapshot(): AppState {
-  return { ...state, transcript: bridge.transcriptEntries.slice(-120), task: bridge.taskView(), history: bridge.history, share: bridge.shareState, sharePaused: sentPause, skydive: skydive.state };
+  return { ...state, transcript: bridge.transcriptEntries.slice(-120), task: bridge.taskView(), history: bridge.history, share: bridge.shareState, sharePaused: sentPause, plannerBusy: plannerRunning, skydive: skydive.state };
 }
 /** GPT-Live is sent black frames while SkyLive works in an app (updateMasks). */
 let sentPause = false;
@@ -1195,6 +1195,7 @@ function plannerDeps(model?: string): PlannerDeps {
 async function plannerAct(text: string, model?: string): Promise<boolean | string> {
   plannerStop = false;
   plannerRunning = true;
+  pushState();
   skydive.acting(tr(`在做：${text.slice(0, 40)}`, `Working: ${text.slice(0, 40)}`));
   // GPT-Live heard the request and sees the shared screen: while the planner opened yesterday's diary, it read the
   // small picture wrongly and told the user a diary that does not exist, then corrected itself when the result came
@@ -1228,6 +1229,7 @@ async function plannerAct(text: string, model?: string): Promise<boolean | strin
     return handToCodex(text);
   } finally {
     plannerRunning = false;
+    pushState();
     void updateMasks(); // and GPT-Live sees the picture again at once
     // The next queued request, unless Skydive was stopped meanwhile.
     if (plannerQueue.length && skydive.state.active && !plannerStop) {
