@@ -714,6 +714,7 @@ function askConfirm(steps: Step[], list: AxList, text: string, reasons: string[]
     skydive.settle();
   }, ms);
   pendingConfirm = { kind: "steps", steps, list, text, timer };
+  wakeFromHold(String(text));
   axBusy = true; // keep the list the steps refer to
   log("skydive.confirm.ask", { reasons, steps: redactSteps(steps), app: list.app, auto });
   skydive.setConfirm({ text: desc, expiresAt: Date.now() + ms, auto });
@@ -765,6 +766,7 @@ function askConfirmCodex(request: string, shown: string, reasons: string[]): voi
   clearConfirm("replaced");
   const timer = setTimeout(() => { clearConfirm("timeout"); skydive.acting(tr("没有等到确认，已取消", "No confirmation; cancelled")); skydive.settle(); }, CONFIRM_MS);
   pendingConfirm = { kind: "codex", request, text: shown, timer };
+  wakeFromHold(String(shown));
   log("skydive.confirm.ask", { reasons, codex: true });
   skydive.setConfirm({ text: shown, expiresAt: Date.now() + CONFIRM_MS });
   skydive.acting(tr(`等你确认：${shown}`, `Waiting for you to confirm: ${shown}`));
@@ -1033,6 +1035,7 @@ function plannerConfirm(what: string, why: string): Promise<boolean> {
     clearConfirm("replaced");
     const timer = setTimeout(() => { clearConfirm("timeout"); skydive.acting(tr("没有等到确认，已取消", "No confirmation; cancelled")); }, CONFIRM_MS);
     pendingConfirm = { kind: "planner", text: what, timer, resolve };
+    wakeFromHold(String(what));
     log("skydive.confirm.ask", { reasons: [why], planner: true });
     skydive.setConfirm({ text: what, expiresAt: Date.now() + CONFIRM_MS });
     skydive.acting(tr(`等你确认：${what}`, `Waiting for you to confirm: ${what}`));
@@ -1719,12 +1722,22 @@ setInterval(() => {
 /** The call is on hold while a long backend task runs (not billed); the result to say once it is back. */
 let liveSuspended = false;
 let resultToSay: string | null = null;
+/** Something needs the person while the call is on hold (an approval, a confirmation): a notification, and the call
+ *  back to ask — the task waited on an approval nobody could hear (2027-01-02). */
+function wakeFromHold(what: string): void {
+  if (!liveSuspended) return;
+  liveSuspended = false;
+  log("live.resume", { why: "needs the person" });
+  resultToSay = `后台任务需要用户确认：${what.slice(0, 200)}。用一句话请用户确认（在应用里允许或拒绝，或者说确认、取消）。不要播报这条说明。`;
+  if (Notification.isSupported()) new Notification({ title: tr("需要你确认", "Needs your OK"), body: what.slice(0, 200) }).show();
+  if (skydive.state.active) uiCommand({ type: "startVoice", shareDesktop: true });
+}
 /** A task ended while the call was on hold: a notification, and the call back (SkyLive still on) to say the result. */
 function resumeAfterTask(t: TaskView): void {
   liveSuspended = false;
   const who = String(t.threadId ?? "").startsWith("claude:") ? "Claude" : "Codex";
   const result = (t.finalText || t.error || tr("没有返回内容", "no text returned")).replace(/\s+/g, " ").slice(0, 400);
-  resultToSay = `${t.status === "completed" ? "做完了" : "没做完"}：${result}`;
+  resultToSay = `通话挂起期间，后台任务${t.status === "completed" ? "做完了" : "没做完"}：${result}。用一两句话把结果告诉用户。不要播报这条说明。`;
   log("live.resume", { who, status: t.status });
   if (Notification.isSupported()) new Notification({ title: tr(`${who} ${t.status === "completed" ? "做完了" : "停下了"}`, `${who} ${t.status === "completed" ? "finished" : "stopped"}`), body: result.slice(0, 200) }).show();
   if (skydive.state.active) uiCommand({ type: "startVoice", shareDesktop: true });
@@ -2181,6 +2194,7 @@ function onServerRequest(req: ServerRequest): void {
   state.approvals = [...state.approvals, view];
   // One spoken prompt per burst: computer use can ask several times within a few hundred ms.
   if (first) bridge.approvalRequested(view.title);
+  if (first) wakeFromHold(view.title);
   pushState();
 }
 
@@ -2494,7 +2508,7 @@ function registerIpc(): void {
       callStart = { at: Date.now(), index: bridge.transcriptEntries.length };
       bridge.sessionStarted(r.sessionId);
       // Back from hold: the result of the task that ran meanwhile is said now.
-      if (resultToSay) { const say = resultToSay; resultToSay = null; setTimeout(() => bridge.instruct(`通话挂起期间，后台任务${say}。用一两句话把结果告诉用户。不要播报这条说明。`), 1500); }
+      if (resultToSay) { const say = resultToSay; resultToSay = null; setTimeout(() => bridge.instruct(say), 1500); }
     } else {
       state.live = { ...state.live, status: "error", error: r.error ?? tr("创建会话失败", "Could not create the session") };
     }
@@ -2554,6 +2568,9 @@ function registerIpc(): void {
     keepConversation();
     // SkyLive and its call go together (owner, 2026-12-29: the call ended in the window and the capsule stayed, its
     // buttons dead). Hung up by the user: SkyLive stops too. Dropped: one reconnect, then SkyLive stops.
+    // On hold for a long backend task: the server reports the end as close_requested, not our "suspend" — so the
+    // flag decides, or the call was back 2 s later and billed again (2027-01-02).
+    if (liveSuspended) return;
     if (!skydive.state.active || stopRequested || ["superseded", "restart", "app_quit", "suspend"].includes(reason)) return;
     if (reason === "user") { void stopSkydive("call-ended"); return; }
     if (Date.now() - reconnectAt > 60_000) {

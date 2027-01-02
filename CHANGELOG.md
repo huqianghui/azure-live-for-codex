@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.26.1 (2027-01-02)
+
+### Changed
+- **Work handed to Codex or Claude has no time limit, and the call is not billed while it runs.** After a minute
+  GPT-Live says it will tell when done and the call goes on hold (SkyLive stays on, the capsule keeps counting).
+  When the task ends a notification shows the result and the call comes back to say it. An approval or a
+  confirmation needed meanwhile brings the call back to ask. The old question "keep waiting?" is gone.
+
 ## 0.2.26.0 (2027-01-02)
 
 ### Added
