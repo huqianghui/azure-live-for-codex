@@ -24,6 +24,8 @@ const QUIT_COMBOS = [["cmd", "q"]];
 const COMPOSER = /\b(type a (new )?message|message(?! body)|reply|imessage|compose|write a (message|reply))\b|输入消息|键入消息|发消息|回复|写消息|说点什么/i;
 // Words that ask to tell someone something: the message goes out, as with "send" (Chinese: 跟…说, 告诉, 回一下).
 const TELL = /\b(tell (?!me\b)|reply|message|text|let \w+ know)|跟.{1,20}?说|和.{1,20}?说|告诉(?!我)|回复|回一下|回个|发给|发消息|留言/i;
+// AI assistants: what is sent there is a prompt to the assistant.
+const ASSISTANT_APPS = /^(Claude|ChatGPT|Copilot|Microsoft 365 Copilot|Gemini|Perplexity)$/i;
 // Send shortcuts: Cmd+Return (Mail, Messages, Slack, Gmail, Outlook), Mail's Cmd+Shift+D.
 const SEND_COMBOS = [["cmd", "return"], ["cmd", "shift", "d"]];
 const sameKeys = (a: string[], b: string[]) => a.length === b.length && a.every((k) => b.includes(k));
@@ -56,6 +58,10 @@ export const taskQuits = (task: string) => /\b(quit|close|exit)\b|退出|关闭|
 
 export function judge(c: Command, el: AxElement | undefined, ctx: { focused?: AxElement; taskRisky: boolean; focus?: Focused[]; app?: string; taskQuits?: boolean }): Verdict {
   if (c.verb === "el_type" && el?.secure) return { kind: "deny", why: "password field" };
+  // In an AI assistant, "Send" hands the prompt to the assistant, not a message to a person: Claude's Send was asked
+  // about while it was to make a deck (daily-copilot-002, 2027-01-02).
+  const assistant = Boolean(ctx.app && ASSISTANT_APPS.test(ctx.app.trim()));
+  if (c.verb === "el_press" && el && assistant && /^(send|submit|发送)( #\d+)?$/i.test(el.name.trim())) return { kind: "allow" };
   if (c.verb === "el_press" && el && RISKY.test(el.name) && !BACKS_OUT.test(el.name.trim())) return { kind: "confirm", why: `press "${el.name}"` };
   if (c.verb === "press") {
     const keys = (c.args.keys as string[]) ?? [];
@@ -69,7 +75,7 @@ export function judge(c: Command, el: AxElement | undefined, ctx: { focused?: Ax
     }
     // Return in a chat's message box sends it: Teams' "Type a message" sent "tell person A I'll be late" with no question,
     // the task having no word like "send" (2027-01-01). A search box or an address bar is not a message box.
-    if (sameKeys(keys, ["return"]) && ctx.focused && COMPOSER.test(ctx.focused.name)) {
+    if (sameKeys(keys, ["return"]) && ctx.focused && COMPOSER.test(ctx.focused.name) && !(ctx.app && ASSISTANT_APPS.test(ctx.app.trim()))) {
       return { kind: "confirm", why: `press return in "${ctx.focused.name}" (it sends the message)` };
     }
   }

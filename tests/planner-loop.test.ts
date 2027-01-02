@@ -497,3 +497,15 @@ describe("a chat message (2027-01-01: Teams sent one with no question)", () => {
     expect(taskIsRisky("tell me what is on my calendar")).toBe(false);
   });
 });
+
+describe("an AI assistant's Send is a prompt, not a message (2027-01-02)", () => {
+  const send = { role: "AXButton", name: "Send", describe: "Send" } as never;
+  const j = (app: string) => judge({ verb: "el_press", args: { target: "1" }, raw: "", index: 0, source: null }, send, { taskRisky: true, app }).kind;
+  it("Claude, Copilot, ChatGPT: no question", () => {
+    for (const a of ["Claude", "Copilot", "ChatGPT"]) expect(j(a), a).toBe("allow");
+  });
+  it("Teams, Mail: still asked", () => {
+    for (const a of ["Microsoft Teams", "Mail"]) expect(j(a), a).toBe("confirm");
+  });
+});
+

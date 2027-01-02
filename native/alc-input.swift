@@ -617,7 +617,10 @@ func axList(skip: pid_t, pid: pid_t, prefer: pid_t = 0, frontWas: pid_t = 0, tex
   var r = collect(w, groups: groups)
   // Asked once per process, an Electron app that had only just started never built its tree: every turn of
   // daily-obsidian-001 listed 0 elements, the later cases (Obsidian already up) 39 (2026-12-31). Empty: ask again.
-  if groups && r.items.isEmpty {
+  // Claude desktop listed nothing on the first reads for a few seconds after it came up (2027-01-02): up to 3 tries.
+  var tries = 0
+  while groups && r.items.isEmpty && tries < 3 {
+    tries += 1
     AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue)
     askWebHelpers(app)
     usleep(800_000)
