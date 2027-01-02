@@ -16,7 +16,8 @@ export const APP_SKILLS: AppSkill[] = [
       "Claude：新对话 press New（侧栏收起时先 press Show sidebar）。提示词 type 到 Write your prompt to Claude，再 press Send message：这是给 Claude 的提示，不是发给人的消息。",
       "要 Claude 用别的应用里的资料（比如 Copilot 的回答）：先读出那段文字，把要点写进给 Claude 的提示里。",
       // Owner, 2027-01-02: Claude's skills belong in the making — a deck is prepared with /presentation-prep, then made with /pptx.
-      "让 Claude 做 PPT：先用它的技能 /presentation-prep 理清目的、听众和大纲（它提问时，用请求里给的内容回答，没给的按常见做法定），再用 /pptx 按大纲做成幻灯片。在输入框 type /，会弹出技能列表，pick 那一项，再接着 type 要求。做文档、表格也先用对应的技能（/docx、/xlsx）。",
+      // Owner, 2027-01-02: all three, by the request — made from what was given, prepared together, or quick.
+      "让 Claude 做 PPT，按请求分三种：①给了内容、要做出来（默认）：一条提示先用 /presentation-prep，把目的、听众、页数、要点都写进去，并写明“不用逐步提问，直接给出大纲”，它给出大纲后再用 /pptx 做成文件；②用户说“帮我理一下 / 准备一下 / 讨论一下这个 PPT”：只用 /presentation-prep，它的提问不要替用户回答，用 say 把它问的告诉用户，然后停下；③用户说“快速 / 简单 / 直接做一个”：直接用 /pptx。在输入框 type /，会弹出技能列表，pick 那一项，再接着 type 要求。做文档、表格也先用对应的技能（/docx、/xlsx）。",
       "Claude 做 PPT、文档要一两分钟：wait，直到右侧出现那个文件的标签（Close tab 文件名）再继续。",
       "它做的文件在它自己的 outputs 文件夹，不在桌面。要放到桌面：在文件标签上 press Show in Finder，访达会打开那个文件夹；再 script finder.copy 把文件复制到 ~/Desktop。",
     ].join("\n"),

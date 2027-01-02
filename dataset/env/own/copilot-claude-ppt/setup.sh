@@ -9,7 +9,9 @@ H="/Applications/Azure Live for Codex.app/Contents/Resources/Azure Live for Code
 [ -x "$H" ] || H="$(cd "$HERE/../../../.." && pwd)/build/native/alc-input"
 printf '{"op":"open","name":"Claude","activate":true}\n' | "$H" >/dev/null; sleep 4  # the helper brings it to this desktop
 pid=$(pgrep -nf "/Applications/Claude.app/Contents/MacOS/Claude") || { echo "Claude did not start" >&2; exit 2; }
-python3 -I - "$H" "$pid" <<'PY' || exit 2
+# A new conversation when Claude can be read now; if not (its window on another desktop while the test app starts),
+# the case goes on: starting a new conversation is in Claude's app notes, the planner does it (2027-01-02).
+python3 -I - "$H" "$pid" <<'PY' || echo "note: Claude's New was not pressed here; the planner starts the conversation" >&2
 import json, re, subprocess, sys, time
 h, pid = sys.argv[1], int(sys.argv[2])
 p = subprocess.Popen([h], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
