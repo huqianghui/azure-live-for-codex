@@ -554,3 +554,13 @@ describe("the model failing once is retried (2027-01-02)", () => {
   });
 });
 
+describe("work across apps gets a larger budget (2027-01-02)", () => {
+  it("with the strong budget, acting every turn goes past 12", async () => {
+    const t = deps(["press #1"], { budget: { turns: 16, ms: 220_000 } });
+    t.d.list = async () => ({ app: "Notes", pid: 42, window: `Notes ${t.acts.length}`, elements: ELS });
+    const r = await runPlanner("gather in Copilot, then a deck in Claude", t.d);
+    expect(r.status).toBe("limit");
+    expect(t.turns()).toBe(16);
+  }, 30000);
+});
+

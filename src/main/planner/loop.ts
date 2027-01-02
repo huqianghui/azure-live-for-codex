@@ -40,6 +40,8 @@ export interface PlannerDeps {
   check?: Stream;
   /** A fast decision model asked first (Jev); the check model only when it is not clear. */
   decide?: Decide;
+  /** A larger budget for work across apps (the strong model): acting turns and acting time. */
+  budget?: { turns: number; ms: number };
 }
 export type PlannerResult = { status: "done" | "handoff" | "asked" | "stopped" | "failed" | "limit"; text: string; turns: number; ms: number; usage: Usage; lines: number };
 
@@ -53,6 +55,9 @@ const MAX_MS = 110_000; // under the suite's 120 s and the person's patience
  *  MAX_TURNS: the owner's daily "Copilot gathers, Claude makes the deck" ran out at 12 turns / 110 s with the material
  *  pasted and the deck not asked for yet (2027-01-02: "make sure they can finish"). Everything together stops here. */
 export const LONG_MAX_MS = 300_000;
+/** Work across two apps (the strong model: Copilot gathers, Claude makes the deck) needs more acting than 12 turns /
+ *  110 s — the daily flow stopped at 12 acting turns with the deck not asked for yet (2027-01-02). */
+export const STRONG_BUDGET = { turns: 24, ms: 220_000 };
 /** At most this many turns that only waited are not counted. */
 const MAX_WAIT_TURNS = 18;
 /** Time kept for the last look at the time limit: a Finder list alone takes up to 7 s, and the app's 125 s cap cut the
@@ -128,11 +133,12 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
   };
 
   let waitedMs = 0, waitTurns = 0, modelRetries = 0;
-  for (let turn = 1; turn <= MAX_TURNS + waitTurns; turn++) {
+  const maxTurns = d.budget?.turns ?? MAX_TURNS, maxMs = d.budget?.ms ?? MAX_MS;
+  for (let turn = 1; turn <= maxTurns + waitTurns; turn++) {
     const linesBefore = lines;
     if (d.stopped()) return end("stopped", "", turn - 1);
     const spent = Date.now() - t0;
-    if (spent - waitedMs > MAX_MS - (d.check ? LIMIT_CHECK_MS : 0) || spent > LONG_MAX_MS - (d.check ? LIMIT_CHECK_MS : 0)) return atLimit(tr("时间到了，还没做完", "Out of time before it was done"), turn - 1);
+    if (spent - waitedMs > maxMs - (d.check ? LIMIT_CHECK_MS : 0) || spent > LONG_MAX_MS - (d.check ? LIMIT_CHECK_MS : 0)) return atLimit(tr("时间到了，还没做完", "Out of time before it was done"), turn - 1);
     const tList = Date.now();
     const list = await d.list();
     if (!list) return end("failed", tr("读不到当前应用", "Could not read the app in use"), turn - 1);
@@ -255,7 +261,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       if (why !== "still") d.log("planner.settle", { turn, why });
     }
   }
-  return atLimit(tr("步数到了上限，还没做完", "Reached the step limit before it was done"), MAX_TURNS + waitTurns);
+  return atLimit(tr("步数到了上限，还没做完", "Reached the step limit before it was done"), maxTurns + waitTurns);
 }
 
 /** A script action for the log: its name and what a read looked for (the words a search used), never the text it

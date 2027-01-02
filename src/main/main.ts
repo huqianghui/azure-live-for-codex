@@ -27,7 +27,7 @@ import { chainDecide, decisionAsk, type CheckInput } from "./planner/checker";
 import { chooseHandler, decisionChoose } from "./skydive/router";
 import { layoutName, parseLayout } from "../shared/layout";
 import { taskIsRisky } from "./planner/gate";
-import { LONG_MAX_MS, runPlanner, type HelperStep, type PlannerDeps } from "./planner/loop";
+import { LONG_MAX_MS, runPlanner, STRONG_BUDGET, type HelperStep, type PlannerDeps } from "./planner/loop";
 import { azureStream } from "./planner/model";
 import { costUsd } from "./planner/prices";
 import { ActSession, checkDeployment, nodeWs, realtimeUrl, type AxList } from "./skydive/realtimeAct";
@@ -1132,7 +1132,9 @@ const taskList = {
 
 function plannerDeps(model?: string): PlannerDeps {
   const rules = modeRules(actMode());
+  const strong = Boolean(model && model === (state.settings.skydiveStrongModel || "gpt-6.3-astra"));
   return {
+    ...(strong ? { budget: STRONG_BUDGET } : {}),
     mode: () => (actMode() === "drive" ? "drive" : "background"),
     list: async () => {
       // One walk gives the elements and the window's text (labels, values, for questions and for windows without a
