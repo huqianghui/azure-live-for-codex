@@ -1,0 +1,29 @@
+{
+  "lang": "zh",
+  "input": "voice",
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [],
+  "oracle": [],
+  "confirm": null,
+  "app": "Claude",
+  "env": "claude-ppt",
+  "id": "daily-claude-002-quick-pptx",
+  "goal": "用 Claude 桌面版快速做一个三页的 PPT，介绍 Microsoft IQ 的四个部分：Work IQ、Fabric IQ、Foundry IQ 和 Web IQ，保存到桌面",
+  "tags": [
+    "claude",
+    "ppt",
+    "daily"
+  ],
+  "source": "owner 2027-01-02: decks three ways — this one quick, with /pptx directly",
+  "about": "Quick: Claude's /pptx skill straight away, no preparation. Pass = a .pptx of 3 slides or more naming Fabric IQ, made during the case, on the Desktop.",
+  "check": {
+    "pptx_made": {
+      "min_slides": 3,
+      "contains": "Fabric IQ"
+    }
+  },
+  "timeout_s": 420
+}

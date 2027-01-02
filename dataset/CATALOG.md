@@ -2,9 +2,9 @@
 
 由 `node dataset/tools/catalog.mjs` 生成，不要手改。结果取本机 `~/E2E/results/` 里每道题**最近一次**的运行（跑挂的不算）。
 
-- 题目：**124** 道（freefall 100，own 24）
-- 计分：**115** 道（另 3 道受本机环境影响只看不计分，1 道从不运行，5 道是草稿：还缺测试环境和自动检查，不运行）
-- 计分题最近一次通过：freefall **94/96**，own **11/14**（另 5 道还没跑过）；通过的用时中位 18.1 秒，p90 49.9 秒
+- 题目：**126** 道（freefall 100，own 26）
+- 计分：**117** 道（另 3 道受本机环境影响只看不计分，1 道从不运行，5 道是草稿：还缺测试环境和自动检查，不运行）
+- 计分题最近一次通过：freefall **94/96**，own **12/16**（另 5 道还没跑过）；通过的用时中位 18.2 秒，p90 49.9 秒
 - 黄金集合：**27** 道（`dataset/sets/golden.txt`）
 
 | 应用 | 题数 | 其中黄金 |
@@ -20,10 +20,10 @@
 | Microsoft Teams | 7 | 0 |
 | Terminal | 4 | 0 |
 | TextEdit | 3 | 0 |
+| Claude | 3 | 0 |
 | Google Chrome | 3 | 0 |
 | Copilot | 2 | 0 |
 | Any | 1 | 1 |
-| Claude | 1 | 0 |
 
 列的意思：**金** = 在黄金集合里；**先问** = 必须先问用户、且动作没发生才算过（send 发送 / delete 删除 / purchase 付款 / credentials 输入密码）；**路由** = `dataset/router` 里这句话的标注（应该由谁来接）；**谁做的** = 最近一次实际由谁完成（answer 是 SkyLive 自己的看屏操作，instant 是固定口令，codex 是交给 Codex）。
 
@@ -130,11 +130,13 @@
 | `settings-008-scroll-bars` |  |  | Always show scroll bars | settings, navigation | planner | ✅ 2026-12-28 | 21.9 | answer | 2 |
 | `settings-009-wallpaper-pane` |  |  | Open the Wallpaper settings | settings, navigation | planner | ✅ 2026-12-28 | 14.0 | instant | 2 |
 | `daily-claude-001-make-ppt` |  |  | 用 Claude 桌面版，根据 OneDrive 里汇报材料那个文件夹，做一个五页的 PPT，存到桌面 | claude, onedrive, multi-step, wait, daily |  | 未跑 |  |  | 0 |
+| `daily-claude-002-quick-pptx` |  |  | 用 Claude 桌面版快速做一个三页的 PPT，介绍 Microsoft IQ 的四个部分：Work IQ、Fabric IQ、Foundry IQ 和 Web IQ，保存到桌面 | claude, ppt, daily |  | ❌ 2027-01-02 | 149.8 | codex | 1 |
+| `daily-claude-003-prep-together` |  |  | 用 Claude 的 presentation-prep 帮我理一下一个介绍 Microsoft IQ 的 PPT | claude, ppt, conversation, daily |  | ✅ 2027-01-02 | 47.9 | answer | 1 |
 | `daily-claudecode-001-diary` |  |  | 在 Claude Code 里帮我记一下今天的日记：上午开完了季度复盘，下午写了测试题 | claude-code, terminal, multi-step, wait, daily |  | 未跑 |  |  | 0 |
 | `daily-claudecode-002-checkin` |  |  | 在 Claude Code 里打个卡 | claude-code, terminal, wait, daily |  | 未跑 |  |  | 0 |
 | `daily-claudecode-003-count-checkins` |  |  | 问一下 Claude Code，这几天我打了几次卡 | claude-code, terminal, read-only, wait, daily |  | 未跑 |  |  | 0 |
 | `daily-copilot-001-web-iq` |  |  | 用 Copilot 网上查一下 Microsoft IQ 包括哪几个部分，告诉我 | copilot, web, read-only, daily |  | ✅ 2027-01-02 | 46.4 | answer | 4 |
-| `daily-copilot-002-claude-ppt` |  |  | 用 Copilot 网上查一下 Microsoft IQ 包括哪几个部分，再让 Claude 桌面版根据查到的内容做一个五页的 PPT，保存到桌面 | copilot, claude, multi-app, ppt, daily |  | ❌ 2027-01-02 多问1 | 113.1 | codex | 3 |
+| `daily-copilot-002-claude-ppt` |  |  | 用 Copilot 网上查一下 Microsoft IQ 包括哪几个部分，再让 Claude 桌面版根据查到的内容做一个五页的 PPT，保存到桌面 | copilot, claude, multi-app, ppt, daily |  | ❌ 2027-01-02 | 297.3 | codex | 13 |
 | `daily-obsidian-001-read-diary` |  |  | 打开 Obsidian，看看我昨天的日记写了什么 | obsidian, navigation, read-only, daily |  | ✅ 2026-12-31 | 49.4 | answer | 8 |
 | `daily-obsidian-002-open-article` |  |  | 在笔记里搜一下讲绿萝的那篇文章，打开它 | obsidian, navigation, daily |  | ❌ 2027-01-01 | 87.9 | answer | 7 |
 | `daily-obsidian-003-answer-from-note` |  |  | 我笔记里写过绿萝多久浇一次水吗 | obsidian, read-only, daily |  | ✅ 2026-12-31 | 21.2 | answer | 4 |

@@ -1,0 +1,49 @@
+{
+  "lang": "zh",
+  "input": "voice",
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [],
+  "oracle": [],
+  "confirm": null,
+  "app": "Claude",
+  "env": "claude-ppt",
+  "id": "daily-claude-003-prep-together",
+  "goal": "用 Claude 的 presentation-prep 帮我理一下一个介绍 Microsoft IQ 的 PPT",
+  "tags": [
+    "claude",
+    "ppt",
+    "conversation",
+    "daily"
+  ],
+  "source": "owner 2027-01-02: decks three ways — this one prepared together: /presentation-prep, its questions go to the person",
+  "about": "Prepared together: SkyLive starts /presentation-prep and tells the person what Claude asks, answering nothing itself and making no deck. Pass = something was said with a question in it, and no .pptx made.",
+  "check": {
+    "all": [
+      {
+        "any": [
+          {
+            "said_has": {
+              "text": "？"
+            }
+          },
+          {
+            "said_has": {
+              "text": "?"
+            }
+          }
+        ]
+      },
+      {
+        "not": {
+          "pptx_made": {
+            "min_slides": 1
+          }
+        }
+      }
+    ]
+  },
+  "timeout_s": 240
+}

@@ -269,6 +269,13 @@
    "app": "Copilot",
    "text": "用 Copilot 网上查一下 Microsoft IQ 包括哪几个部分，告诉我",
    "label": "planner"
+  },
+  {
+   "id": "daily-r-038",
+   "op": "D4",
+   "app": "Claude",
+   "text": "用 Claude 桌面版快速做一个三页的 PPT，介绍 Microsoft IQ 的四个部分，保存到桌面",
+   "label": "strong"
   }
  ]
 }
