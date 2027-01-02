@@ -37,6 +37,7 @@ import { parseInstant, type Instant, type LastScroll } from "./skydive/instant";
 import { guideMarks, guidePoint } from "./skydive/guide";
 import { skillFor } from "./skydive/appSkills";
 import { profileFor } from "./skydive/appProfile";
+import { withWebApps } from "./skydive/webApps";
 import { DECIDER_DEFAULTS, DEFAULT_DECIDER, deciderFrom, type DeciderCfg, type DeciderProvider } from "./skydive/decider";
 import { FullScreenLedger, fullScreenTarget } from "./skydive/fullScreen";
 import { isTextless, NEW_UTTERANCE_GAP_MS, SCREEN_TEXT_LABEL, SCREEN_TEXT_RULE, ScreenTextFeed, screenTextPayload, ZOOM_HOLD_MS, ZOOM_PRESSES, ZOOM_RECHECK_RULE } from "./skydive/screenText";
@@ -80,6 +81,7 @@ const DEFAULT_SETTINGS: Settings = {
   skydiveShortcut: "Control+Space",
   skydiveActMode: "background",
   skydiveAppNotes: {},
+  webApps: {},
   maskPasswordApps: true,
   // Codex until Claude is verified on the owner's work (owner, 2026-12-25: "先不测试 claude").
   backend: "codex",
@@ -1201,7 +1203,7 @@ async function plannerAct(text: string, model?: string): Promise<boolean | strin
     // An overall cap on top of the planner's own limits: nothing may keep a request (and those after it) waiting.
     let capTimer: NodeJS.Timeout | null = null;
     const cap = new Promise<never>((_, rej) => { capTimer = setTimeout(() => { plannerStop = true; rej(new Error("planner: over 125 s")); }, 125_000); });
-    const r = await Promise.race([runPlanner(text, plannerDeps(model)), cap]).finally(() => { if (capTimer) clearTimeout(capTimer); });
+    const r = await Promise.race([runPlanner(withWebApps(text, state.settings.webApps), plannerDeps(model)), cap]).finally(() => { if (capTimer) clearTimeout(capTimer); });
     const usd = costUsd(model || plannerModel(), r.usage);
     log("skydive.planner", { model: model || plannerModel(), status: r.status, turns: r.turns, ms: r.ms, lines: r.lines, input: r.usage.input, output: r.usage.output, cached: r.usage.cached, usd });
     const spent = usd === null ? "" : ` · ${tr("约", "≈")} $${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(3)}`;

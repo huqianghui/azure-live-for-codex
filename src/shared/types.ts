@@ -83,6 +83,8 @@ export interface Settings {
   skydiveActMode: SkydiveActMode;
   /** Per-app notes (app name → up to 5 notes), sent only while that app is being operated (src/shared/notes.ts). */
   skydiveAppNotes: Record<string, string[]>;
+  /** Apps the person uses as web pages: name → https address (settings.json on this Mac; src/main/skydive/webApps.ts). */
+  webApps: Record<string, string>;
   /** Black out password manager windows in shared desktop frames and keyframes. */
   maskPasswordApps: boolean;
   /** Which backend works on delegated tasks: auto (documents → Claude, code → Codex), or always one of them.
