@@ -1,7 +1,7 @@
 {
   "id": "daily-onedrive-001-find-file",
-  "goal": "在 OneDrive 里找一下上个月的季度销售报告，打开它",
-  "app": "Finder",
+  "goal": "在 OneDrive 里找一下 Q3 的季度销售报告，打开它",
+  "app": "Google Chrome",
   "tags": [
     "onedrive",
     "finder",
@@ -11,17 +11,15 @@
   "lang": "zh",
   "input": "voice",
   "source": "owner 2026-12-30 (D3, dataset/README.md §7)",
-  "about": "Look-alikes: the month before's sales report and last month's market survey.",
-  "env": "onedrive-materials",
+  "about": "Look-alikes: the Q2 sales report and the Q3 market survey. OneDrive in the browser (owner, 2027-01-02): SkyLive opens the person's OneDrive page from settings.json webApps (this Mac only). The made-up folder \"SkyLive 测试材料\" stays in that OneDrive (uploaded once from ~/E2E/onedrive-upload; no sync client on this Mac).",
   "start": {
     "snapshot": "base",
     "steps": []
   },
   "followups": [],
   "check": {
-    "window_title": {
-      "app": "TextEdit",
-      "contains": "{month:-1} 季度销售报告"
+    "tab_title": {
+      "contains": "Q3 季度销售报告"
     }
   },
   "oracle": [

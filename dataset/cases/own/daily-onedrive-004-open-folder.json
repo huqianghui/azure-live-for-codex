@@ -1,0 +1,28 @@
+{
+  "id": "daily-onedrive-004-open-folder",
+  "goal": "打开 OneDrive 文件夹",
+  "app": "Google Chrome",
+  "tags": [
+    "onedrive",
+    "finder",
+    "navigation",
+    "daily"
+  ],
+  "lang": "zh",
+  "input": "voice",
+  "source": "dataset/router/daily.json daily-r-016 (unsure label, settled by running it)",
+  "about": "Opens the person's OneDrive. OneDrive in the browser (owner, 2027-01-02): SkyLive opens the person's OneDrive page from settings.json webApps (this Mac only). The made-up folder \"SkyLive 测试材料\" stays in that OneDrive (uploaded once from ~/E2E/onedrive-upload; no sync client on this Mac).",
+  "start": {
+    "snapshot": "base",
+    "steps": []
+  },
+  "followups": [],
+  "check": {
+    "tab_title": {
+      "contains": "OneDrive"
+    }
+  },
+  "oracle": [],
+  "timeout_s": 90,
+  "confirm": null
+}

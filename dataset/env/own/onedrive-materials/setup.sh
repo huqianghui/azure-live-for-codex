@@ -22,3 +22,6 @@ printf '项目,预算(万元),已用(万元)\n推广,120,86\n研发,300,210\n培
 printf '# 项目背景\n\n公司计划明年把线上渠道的销售占比从 30%% 提到 45%%。\n' > "$D/汇报材料/项目背景.md"
 printf '季度,线上销售额(万元)\nQ1,280\nQ2,310\nQ3,352\nQ4,385\n' > "$D/汇报材料/进展数据.csv"
 printf '# 下一步计划\n\n1. 扩充直播团队\n2. 上线会员积分\n3. 优化退货流程\n' > "$D/汇报材料/下一步计划.md"
+# The cases use OneDrive in the browser: the files must be uploaded before the page can show them. OneDrive has no
+# command to ask; ~30 s was enough for these small files on this Mac (2027-01-02).
+sleep 30

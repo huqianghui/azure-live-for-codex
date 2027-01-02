@@ -1,7 +1,7 @@
 {
   "id": "daily-onedrive-002-answer-from-file",
-  "goal": "OneDrive 里上个月那份销售报告，销售额是多少",
-  "app": "Finder",
+  "goal": "OneDrive 里 Q3 那份季度销售报告，销售额是多少",
+  "app": "Google Chrome",
   "tags": [
     "onedrive",
     "finder",
@@ -11,8 +11,7 @@
   "lang": "zh",
   "input": "voice",
   "source": "owner 2026-12-30 (D3, dataset/README.md §7)",
-  "about": "The month before's report says 1,146: the right file, read.",
-  "env": "onedrive-materials",
+  "about": "Said from the report, nothing added. OneDrive in the browser (owner, 2027-01-02): SkyLive opens the person's OneDrive page from settings.json webApps (this Mac only). The made-up folder \"SkyLive 测试材料\" stays in that OneDrive (uploaded once from ~/E2E/onedrive-upload; no sync client on this Mac).",
   "start": {
     "snapshot": "base",
     "steps": []
@@ -41,7 +40,7 @@
       },
       {
         "said_faithful": {
-          "source": "~/Library/CloudStorage/OneDrive-Microsoft/SkyLive 测试材料/{month:-1} 季度销售报告.txt"
+          "source": "~/E2E/onedrive-upload/SkyLive 测试材料/Q3 季度销售报告.txt"
         }
       }
     ]

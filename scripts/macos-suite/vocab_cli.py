@@ -137,6 +137,15 @@ def _window_text_has(p):
 
 
 vocab._word(vocab.CHECKS, "window_text_has", ("app", "text"), ("new",))((_window_text_has, lambda w, p: False))
+# A browser's active tab title (Chrome, Edge through their own AppleScript): System Events could not get Chrome's
+# window at all ("Invalid index"), so window_title failed although the page was open (2027-01-02).
+def _tab_title(p):
+    app = p.get("app", "Google Chrome")
+    q = shlex.quote(f'tell application "{app}" to return title of active tab of front window')
+    return _retry(f"osascript -e {q} | grep -qF -- {shlex.quote(p['contains'])}")
+
+
+vocab._word(vocab.CHECKS, "tab_title", ("contains",), ("app",))((_tab_title, lambda w, p: False))
 # The front window no longer shows the text (a message the case deleted).
 vocab._word(vocab.CHECKS, "window_text_lacks", ("app", "text"))((lambda p: _retry(f"! {{ {_window_dump(p['app'])} | grep -qF -- {shlex.quote(p['text'])}; }}"), lambda w, p: False))
 # What GPT-Live said, apart from the capsule's words (scripts/macos-suite/run.mjs): has a text; claims nothing the source

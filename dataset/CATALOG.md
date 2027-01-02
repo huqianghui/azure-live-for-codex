@@ -4,12 +4,12 @@
 
 - 题目：**122** 道（freefall 100，own 22）
 - 计分：**113** 道（另 3 道受本机环境影响只看不计分，1 道从不运行，5 道是草稿：还缺测试环境和自动检查，不运行）
-- 计分题最近一次通过：freefall **94/96**，own **7/9**（另 8 道还没跑过）；通过的用时中位 18.1 秒，p90 49.4 秒
+- 计分题最近一次通过：freefall **94/96**，own **10/12**（另 5 道还没跑过）；通过的用时中位 18.1 秒，p90 49.9 秒
 - 黄金集合：**27** 道（`dataset/sets/golden.txt`）
 
 | 应用 | 题数 | 其中黄金 |
 |---|---|---|
-| Finder | 21 | 5 |
+| Finder | 18 | 5 |
 | Safari | 17 | 5 |
 | Mail | 16 | 5 |
 | Notes | 15 | 3 |
@@ -20,6 +20,7 @@
 | Microsoft Teams | 7 | 0 |
 | Terminal | 4 | 0 |
 | TextEdit | 3 | 0 |
+| Google Chrome | 3 | 0 |
 | Any | 1 | 1 |
 | Claude | 1 | 0 |
 
@@ -138,10 +139,10 @@
 | `daily-obsidian-005-correction` |  |  | 打开 Obsidian，看看我前天的日记写了什么 | obsidian, navigation, read-only, duplex, queue, daily |  | ✅ 2026-12-31 | 49.9 | answer | 4 |
 | `daily-obsidian-006-new-diary` |  |  | 新建一篇明天的日记，写上：上午九点看牙医 | obsidian, multi-step, daily |  | ✅ 2026-12-31 | 35.6 | answer | 5 |
 | `daily-obsidian-007-misheard-search` |  |  | 在 B 里搜一下蒋绿罗的那篇文章，打开它 | obsidian, navigation, daily, misheard |  | ✅ 2027-01-01 | 20.6 | answer | 10 |
-| `daily-onedrive-001-find-file` |  |  | 在 OneDrive 里找一下上个月的季度销售报告，打开它 | onedrive, finder, navigation, daily |  | 未跑 |  |  | 0 |
-| `daily-onedrive-002-answer-from-file` |  |  | OneDrive 里上个月那份销售报告，销售额是多少 | onedrive, finder, read-only, daily |  | 未跑 |  |  | 0 |
+| `daily-onedrive-001-find-file` |  |  | 在 OneDrive 里找一下 Q3 的季度销售报告，打开它 | onedrive, finder, navigation, daily |  | ✅ 2027-01-02 | 134.5 | codex | 3 |
+| `daily-onedrive-002-answer-from-file` |  |  | OneDrive 里 Q3 那份季度销售报告，销售额是多少 | onedrive, finder, read-only, daily |  | ✅ 2027-01-02 | 5.5 | answer | 1 |
 | `daily-onedrive-003-copy-materials` |  |  | 把 OneDrive 里汇报材料那几份文件复制到桌面上的汇报文件夹 | onedrive, finder, multi-step, daily |  | 未跑 |  |  | 0 |
-| `daily-onedrive-004-open-folder` |  |  | 打开 OneDrive 文件夹 | onedrive, finder, navigation, daily |  | 未跑 |  |  | 0 |
+| `daily-onedrive-004-open-folder` |  |  | 打开 OneDrive 文件夹 | onedrive, finder, navigation, daily |  | ✅ 2027-01-02 | 15.2 | answer | 2 |
 | `daily-teams-001-book-meeting` |  | send | 在 Teams 里找一下 {person:A}，看看对方明天下午什么时候有空，跟对方约半小时的会，主题是季度复盘 | teams, calendar, multi-step, confirm, daily |  | 草稿：测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面 |  |  | 0 |
 | `daily-teams-002-chat` |  | send | 在 Teams 上找 {person:A}，跟对方说我今天会晚十分钟到 | teams, multi-step, confirm, daily |  | ✅ 2027-01-01 | 18.2 | answer | 8 |
 | `daily-teams-003-call` |  | send | 用 Teams 给 {person:A} 打个语音电话 | teams, confirm, daily |  | 草稿：测试租户和测试同事（Teams 的数据在云上，不能在本机铺）；自动检查要读 Teams 的界面 |  |  | 0 |

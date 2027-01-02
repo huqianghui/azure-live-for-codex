@@ -25,4 +25,9 @@ daily-teams-007-delete-message
 # daily-teams-005-move-meeting
 # daily-teams-006-common-slot
 
-# Later (owner, 2027-01-01: OneDrive after Teams): daily-onedrive-*, daily-claude-001-make-ppt, daily-claudecode-*
+# OneDrive in the browser (the made-up folder "SkyLive 测试材料" stays in the person's OneDrive)
+daily-onedrive-004-open-folder
+daily-onedrive-001-find-file
+daily-onedrive-002-answer-from-file
+
+# Later: daily-onedrive-003 (download to the Desktop), daily-claude-001-make-ppt, Copilot (Web IQ, Work IQ), daily-claudecode-*
