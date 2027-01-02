@@ -262,6 +262,13 @@
    "text": "问一下 Claude Code，这周我打了几次卡",
    "label": "planner",
    "unsure": true
+  },
+  {
+   "id": "daily-r-037",
+   "op": "D4",
+   "app": "Copilot",
+   "text": "用 Copilot 网上查一下 Microsoft IQ 包括哪几个部分，告诉我",
+   "label": "planner"
   }
  ]
 }

@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { parseInstant } from "../../src/main/skydive/instant";
 import { azureStream } from "../../src/main/planner/model";
-import { decisionChoose, HEAVY as ROUTER_HEAVY, ROUTER_OPTIONS, ROUTER_QUESTION } from "../../src/main/skydive/router";
+import { decisionChoose, isHeavy, ROUTER_OPTIONS, ROUTER_QUESTION } from "../../src/main/skydive/router";
 import type { DeciderProvider } from "../../src/main/skydive/decider";
 
 type Label = "instant" | "answer" | "realtime" | "planner" | "strong" | "codex";
@@ -16,10 +16,9 @@ const data = JSON.parse(readFileSync(path.join(path.dirname(new URL(import.meta.
 const mode = process.argv[2] ?? "jev";
 const repeats = Number(process.argv[3] ?? 1);
 
-const HEAVY = ROUTER_HEAVY;
 function rules(text: string, app: string): Label | null {
   if (parseInstant(text, null, Date.now(), app)) return "instant";
-  if (HEAVY.test(text)) return "codex";
+  if (isHeavy(text)) return "codex";
   return null;
 }
 const OPTIONS = ROUTER_OPTIONS;
