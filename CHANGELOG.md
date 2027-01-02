@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.26.0 (2027-01-02)
+
+### Added
+- **Apps used in the browser.** An app that is not installed is used through its web page; settings.json
+  `webApps` names the person's own addresses (OneDrive), kept on this Mac only.
+- **Jobs done with the skills the app installed.** SkyLive and Codex look first for an installed skill, plugin, MCP
+  tool or subagent for the job. Claude desktop makes a deck three ways: quick (/pptx), prepared together
+  (/presentation-prep, its questions told to the person), or from given material (prep without questions, then /pptx).
+
+### Changed
+- **Long work across apps can finish.** Waiting for another app (Copilot answering, Claude making a deck) counts
+  toward neither the planner's turns nor its time; work across two apps gets 24 acting turns and 220 s; all within
+  5 minutes. A model failure (response.failed, 429, 5xx) retries the same turn.
+- The router leaves work in an app the request names to that app (a question to Copilot, a deck in Claude), not to
+  Codex's web search or long work. Router eval (Decision-1.1): cases 133 → 135/148, holdout 29 → 31/34, daily
+  30/36 → 32/38.
+
+### Fixed
+- Submitting a prompt in an AI assistant (Send, Send message) is not asked about; "tell me" is not sending; Finder's
+  Cmd+Shift+D (the Desktop folder) is not Mail's Send.
+- An Electron app that lists nothing is asked up to 3 times (Claude desktop).
+
 ## 0.2.25.0 (2027-01-01)
 
 ### Fixed

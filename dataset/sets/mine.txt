@@ -33,4 +33,10 @@ daily-onedrive-002-answer-from-file
 # Microsoft 365 Copilot (the person's work account; Work IQ, Web IQ, Fabric IQ only read): ask, read the answer back
 daily-copilot-001-web-iq
 
-# Later: Work IQ and Fabric IQ cases, Copilot's material → a PPT in Claude desktop, daily-onedrive-003, daily-claudecode-*
+# Claude desktop decks, three ways (its own skills): quick (/pptx), prepared together (/presentation-prep), and from
+# Copilot's material (prep without questions, then /pptx) — the last one is long (~7 min, the planner then Codex)
+daily-claude-002-quick-pptx
+daily-claude-003-prep-together
+daily-copilot-002-claude-ppt
+
+# Later: Work IQ and Fabric IQ cases, daily-onedrive-003, daily-claudecode-*

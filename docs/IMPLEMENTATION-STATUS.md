@@ -65,3 +65,7 @@ Codex · **H** still needs the owner's hands-on / listening check. Details: [`VE
 | R58 | The new Teams is listed (its Chromium helper app is asked for its tree) | 0.2.25.0 | verified with real apps: 0 → 63 elements, also 10 s after a Teams restart; e2e-typing teams 2/2 |
 | R59 | "Full screen" fills the window in place (no Space of its own), so the capsule stays visible; the size is put back | 0.2.25.0 | unit-tested (ledger) · verified in the installed app (capsule seen over Teams while it acted, with --alc-record) |
 | R60 | Return in a message box asks first; "tell / reply / 跟…说 / 回一下" count as sending | 0.2.25.0 | unit-tested · verified with real apps (daily-teams-002-chat: asked "按 return", then sent, 18 s) |
+| R61 | Web apps (settings webApps) and no app needed for a web service | 0.2.26.0 | unit-tested · verified with real apps (OneDrive in Chrome: open 15 s, answer 5.5 s, find 134 s) |
+| R62 | Waiting does not use up the planner's budget; strong work 24 turns / 220 s; 5 min in all; model failures retried | 0.2.26.0 | unit-tested · verified with real apps (Claude quick deck 217 s; Copilot → Claude deck 450 s, finished by Codex) |
+| R63 | Router: work in a named app stays with that app | 0.2.26.0 | router eval (Decision-1.1): 135/148, 31/34, 32/38 |
+| R64 | Installed skills first (planner prompt, Claude app notes: three deck ways; Codex instructions) | 0.2.26.0 | verified with real apps (daily-claude-002 /pptx, daily-claude-003 /presentation-prep) |
