@@ -27,7 +27,7 @@ import { chainDecide, decisionAsk, type CheckInput } from "./planner/checker";
 import { chooseHandler, decisionChoose } from "./skydive/router";
 import { layoutName, parseLayout } from "../shared/layout";
 import { taskIsRisky } from "./planner/gate";
-import { runPlanner, type HelperStep, type PlannerDeps } from "./planner/loop";
+import { LONG_MAX_MS, runPlanner, type HelperStep, type PlannerDeps } from "./planner/loop";
 import { azureStream } from "./planner/model";
 import { costUsd } from "./planner/prices";
 import { ActSession, checkDeployment, nodeWs, realtimeUrl, type AxList } from "./skydive/realtimeAct";
@@ -1202,7 +1202,7 @@ async function plannerAct(text: string, model?: string): Promise<boolean | strin
   try {
     // An overall cap on top of the planner's own limits: nothing may keep a request (and those after it) waiting.
     let capTimer: NodeJS.Timeout | null = null;
-    const cap = new Promise<never>((_, rej) => { capTimer = setTimeout(() => { plannerStop = true; rej(new Error("planner: over 125 s")); }, 125_000); });
+    const cap = new Promise<never>((_, rej) => { capTimer = setTimeout(() => { plannerStop = true; rej(new Error("planner: over the long limit")); }, LONG_MAX_MS + 15_000); });
     const r = await Promise.race([runPlanner(withWebApps(text, state.settings.webApps), plannerDeps(model)), cap]).finally(() => { if (capTimer) clearTimeout(capTimer); });
     const usd = costUsd(model || plannerModel(), r.usage);
     log("skydive.planner", { model: model || plannerModel(), status: r.status, turns: r.turns, ms: r.ms, lines: r.lines, input: r.usage.input, output: r.usage.output, cached: r.usage.cached, usd });

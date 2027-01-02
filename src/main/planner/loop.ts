@@ -49,6 +49,12 @@ const READ_ONLY_ACTIONS = new Set(["calendar.find", "notes.find", "notes.read", 
 /** The done check may send the planner back this many times; a third done stands, marked as not confirmed. */
 const MAX_CHECK_REJECTS = 2;
 const MAX_MS = 110_000; // under the suite's 120 s and the person's patience
+/** Waiting for another app's work (Copilot answering, Claude making a deck) counts toward neither MAX_MS nor
+ *  MAX_TURNS: the owner's daily "Copilot gathers, Claude makes the deck" ran out at 12 turns / 110 s with the material
+ *  pasted and the deck not asked for yet (2027-01-02: "make sure they can finish"). Everything together stops here. */
+export const LONG_MAX_MS = 300_000;
+/** At most this many turns that only waited are not counted. */
+const MAX_WAIT_TURNS = 18;
 /** Time kept for the last look at the time limit: a Finder list alone takes up to 7 s, and the app's 125 s cap cut the
  *  check off when it started at 121 s (finder-005, 2026-12-29). */
 const LIMIT_CHECK_MS = 12_000;
@@ -121,10 +127,12 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
     return end("limit", text, turns);
   };
 
-  for (let turn = 1; turn <= MAX_TURNS; turn++) {
+  let waitedMs = 0, waitTurns = 0;
+  for (let turn = 1; turn <= MAX_TURNS + waitTurns; turn++) {
     const linesBefore = lines;
     if (d.stopped()) return end("stopped", "", turn - 1);
-    if (Date.now() - t0 > MAX_MS - (d.check ? LIMIT_CHECK_MS : 0)) return atLimit(tr("时间到了，还没做完", "Out of time before it was done"), turn - 1);
+    const spent = Date.now() - t0;
+    if (spent - waitedMs > MAX_MS - (d.check ? LIMIT_CHECK_MS : 0) || spent > LONG_MAX_MS - (d.check ? LIMIT_CHECK_MS : 0)) return atLimit(tr("时间到了，还没做完", "Out of time before it was done"), turn - 1);
     const tList = Date.now();
     const list = await d.list();
     if (!list) return end("failed", tr("读不到当前应用", "Could not read the app in use"), turn - 1);
@@ -165,6 +173,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       .catch((e) => { if (!ctrl.signal.aborted) throw e; })
       .finally(() => { if (pending.trim()) takeLine(pending); pending = ""; streamDone = true; wake?.(); });
 
+    let waitedNow = 0;
     let acted = false, actedUi = false, changed = false, finished: { status: PlannerResult["status"]; text: string } | null = null;
     try {
       while (!finished) {
@@ -189,6 +198,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
           finished = out.final;
           break;
         }
+        if (out.waited) waitedNow += out.waited;
         if (out.acted) { acted = true; verifyDone = false; if (p.verb !== "script") actedUi = true; }
         if (out.changesScreen) { changed = true; break; } // a big change: stop this turn, look again
         if (!out.ok && out.stop) break;
@@ -225,6 +235,8 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
     }
     if (finished) return end(finished.status, finished.text, turn);
     if (handoffReason !== null) return end("handoff", handoffReason, turn);
+    waitedMs += waitedNow;
+    if (waitedNow > 0 && !acted && waitTurns < MAX_WAIT_TURNS) { waitTurns++; d.log("planner.waiting", { turn, ms: waitedNow, waitTurns }); }
     if (!acted && !changed && !verifyDone) {
       // A turn with nothing done: once more with the rejection in view, then give up to Codex.
       if (history.slice(-3).every((h) => h.includes("rejected")) && turn >= 2) return end("handoff", tr("规划没有给出能执行的步骤", "The planner gave no step that could run"), turn);
@@ -234,7 +246,7 @@ export async function runPlanner(task: string, d: PlannerDeps): Promise<PlannerR
       if (why !== "still") d.log("planner.settle", { turn, why });
     }
   }
-  return atLimit(tr("步数到了上限，还没做完", "Reached the step limit before it was done"), MAX_TURNS);
+  return atLimit(tr("步数到了上限，还没做完", "Reached the step limit before it was done"), MAX_TURNS + waitTurns);
 }
 
 /** A script action for the log: its name and what a read looked for (the words a search used), never the text it
@@ -251,7 +263,7 @@ export function scriptForLog(raw: string): string {
   }
 }
 
-type Outcome = { ok: boolean; note: string; acted?: boolean; changesScreen?: boolean; stop?: boolean; final?: { status: PlannerResult["status"]; text: string } };
+type Outcome = { ok: boolean; note: string; acted?: boolean; changesScreen?: boolean; stop?: boolean; waited?: number; final?: { status: PlannerResult["status"]; text: string } };
 
 async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, AxElement>, shot: Shot | null, d: PlannerDeps, ctx: { risky: boolean; quits: boolean; sleep: (ms: number) => Promise<void> }): Promise<Outcome> {
   const el = typeof c.args.el === "number" ? byNumber.get(c.args.el) : undefined;
@@ -299,7 +311,7 @@ async function runCommand(c: Command, list: PlannerList, byNumber: Map<number, A
       const r = await d.open(String(c.args.text), true);
       return r.ok ? { ok: true, note: `ok${r.app ? ` (${r.app})` : ""}`, acted: true, changesScreen: true } : { ok: false, note: `failed: ${r.error}`, stop: true };
     }
-    case "wait": await ctx.sleep(Math.min(Number(c.args.ms), 10_000)); return { ok: true, note: "ok" };
+    case "wait": { const ms = Math.min(Number(c.args.ms), 10_000); await ctx.sleep(ms); return { ok: true, note: "ok", waited: ms }; }
     case "say": d.say(String(c.args.text)); return { ok: true, note: "said", final: { status: "asked", text: String(c.args.text) } };
     case "note": return { ok: true, note: "noted" };
     // `menu "View > Show Path Bar"`: the app's own menu command by its path (no pointer, works behind other windows).

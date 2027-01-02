@@ -513,3 +513,20 @@ describe("an AI assistant's Send is a prompt, not a message (2027-01-02)", () =>
   });
 });
 
+describe("waiting for another app does not use up the turns (2027-01-02)", () => {
+  it("14 turns that only wait, then done: finished, not stopped at 12", async () => {
+    const turns = [...Array(14).fill("wait 5000"), 'done "Claude made the deck"'];
+    const t = deps(turns);
+    const r = await runPlanner("让 Claude 做一个五页的 PPT", t.d);
+    expect(r.status).toBe("done");
+    expect(t.turns()).toBe(15);
+  });
+  it("turns that act still count: acting every turn stops at 12", async () => {
+    const t = deps(["press #1"]);
+    t.d.list = async () => ({ app: "Notes", pid: 42, window: `Notes ${t.acts.length}`, elements: ELS });
+    const r = await runPlanner("do something long", t.d);
+    expect(r.status).toBe("limit");
+    expect(t.turns()).toBe(12);
+  }, 30000);
+});
+
